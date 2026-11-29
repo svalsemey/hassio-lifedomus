@@ -1,7 +1,5 @@
 """Runtime data attached to a Lifedomus config entry."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 

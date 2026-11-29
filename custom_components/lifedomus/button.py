@@ -10,8 +10,6 @@ It also exposes 3 alarm actions per alarm device (CLSID-DEVC-S-PR):
  - "Acknowledge events": CLSID-ACTION-ALARM-ACKNOWLEDGE-EVENTS on prop CLSID-DEVC-PROP-ALARM-ACKNOWLEDGE-EVENTS
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from dataclasses import dataclass
 from operator import attrgetter
@@ -170,7 +168,9 @@ class LifedomusAlarmActionButton(LifedomusEntity[LdAlarmDevice], ButtonEntity):
     @property
     def _prop_clsid(self) -> str | None:
         """Return the property carrying the action, when the alarm exposes it."""
-        return self._spec.prop_of(device) if (device := self.device) is not None else None
+        return (
+            self._spec.prop_of(device) if (device := self.device) is not None else None
+        )
 
     @property
     def available(self) -> bool:

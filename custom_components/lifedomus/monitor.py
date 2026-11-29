@@ -10,8 +10,6 @@ Initial states and regular polling remain handled by the existing platform
 coordinators, which expose async_fetch_device_snapshot() helpers.
 """
 
-from __future__ import annotations
-
 import asyncio
 from contextlib import suppress
 import logging

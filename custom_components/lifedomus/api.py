@@ -5,8 +5,6 @@ It exposes minimal helpers to validate connectivity and retrieve basic info
 (e.g., version and UUID) and specific helpers to list sites and users.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Final
@@ -26,8 +24,8 @@ from .const import (
     LD_HTTP_HEADERS,
     LD_MONTH_MAPPING,
     LD_PORT,
-    LD_STATE_VALUE,
     LD_REQUEST_TIMEOUT_S,
+    LD_STATE_VALUE,
     PATTERN_DEVICE_KEY,
     PATTERN_SESSION_KEY,
     PATTERN_SITE_KEY,
@@ -38,6 +36,7 @@ from .const import (
 HTTP_RESPONSE_OK: Final = 200
 # HTTP statuses the gateway returns when a session key is no longer accepted.
 SESSION_RETRY_STATUSES: Final[frozenset[int]] = frozenset({401, 403, 500})
+
 
 @dataclass(slots=True)
 class SiteInfo:
@@ -66,7 +65,7 @@ class LifedomusApiError(Exception):
 
 
 class LifedomusAuthError(LifedomusApiError):
-   """Authentication refused by the gateway."""
+    """Authentication refused by the gateway."""
 
 
 type SystemVariableValue = bool | date | datetime | int | float | str | None
@@ -286,9 +285,7 @@ class LifedomusApi:
         users.sort(key=lambda u: u.order_view)
         return users
 
-    def set_auth_context(
-        self, *, site_key: str, user_key: str, password: str
-    ) -> None:
+    def set_auth_context(self, *, site_key: str, user_key: str, password: str) -> None:
         """Set the authentication context used for User/Login and session refresh.
 
         Args:
@@ -583,7 +580,7 @@ class LifedomusApi:
 
                 parsed_date = date(year, month, day)
                 return parsed_date.isoformat()
-            except (ValueError, KeyError):
+            except ValueError, KeyError:
                 return None
 
         return {
@@ -685,7 +682,7 @@ class LifedomusApi:
 
                     return f"{hour:02d}:{minute:02d}{offset_sign}{offset_hours:02d}:{offset_minutes:02d}"
 
-            except (ValueError, OverflowError):
+            except ValueError, OverflowError:
                 return None
 
         if value_type == "DATE":
@@ -711,7 +708,7 @@ class LifedomusApi:
                 if config.value_type is date:
                     return date(year, month, day)
 
-            except (ValueError, KeyError):
+            except ValueError, KeyError:
                 return None
 
         if value_type == "DAY_OF_WEEK":

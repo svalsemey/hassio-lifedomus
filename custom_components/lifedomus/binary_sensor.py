@@ -21,8 +21,6 @@ State handling:
  Alarm boolean mapping comes from alarm.ALARM_BOOL_STATES.
 """
 
-from __future__ import annotations
-
 import asyncio
 from dataclasses import dataclass
 import logging

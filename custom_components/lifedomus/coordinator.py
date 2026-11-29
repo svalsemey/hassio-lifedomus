@@ -5,8 +5,6 @@ from the Lifedomus API, supporting different device categories through
 configurable SOAP actions and parsing functions.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable, Iterable
 from dataclasses import Field, dataclass
 from datetime import timedelta

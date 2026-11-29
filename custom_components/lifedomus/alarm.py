@@ -4,8 +4,6 @@ Parses alarm devices (category CLSID-DEVC-S-PR) and exposes a snapshot
 containing boolean states, operating mode, and zone list with labels.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 import logging
 from typing import Final

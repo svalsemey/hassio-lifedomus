@@ -12,8 +12,7 @@ Behavior when state is missing:
    unknown (is_on=None, assumed_state=True; brightness and color stay None).
 """
 
-from __future__ import annotations
-
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, Final
 from xml.etree.ElementTree import Element
@@ -94,6 +93,7 @@ RGBWW_FALLBACK_COLOR: Final[RgbwwColor] = (255, 255, 255, 255, 255)
 # the strip on and is visually negligible.
 RGBWW_WARM_WHITE_MIN: Final[int] = 1
 
+
 def _scale_rgbww(color: RgbwwColor, numerator: int, denominator: int) -> RgbwwColor:
     """Scale each channel by numerator/denominator, clamped to the 0-255 range."""
     red, green, blue, cold_white, warm_white = (
@@ -161,15 +161,11 @@ def _parse_light_states(
         ):
             bool_state = val_txt == "true"
         elif is_dimmer and pct is None and state_clsid == LD_STATE_POSITION_PERCENTAGE:
-            try:
+            with suppress(ValueError):
                 pct = max(0, min(100, int(val_txt)))
-            except ValueError:
-                pass
         elif is_rgb and state_clsid in RGBWW_CHANNEL_STATES:
-            try:
+            with suppress(ValueError):
                 channels[state_clsid] = max(0, min(255, int(val_txt)))
-            except ValueError:
-                pass
 
     if is_rgb:
         rgbww: RgbwwColor | None = None
@@ -297,7 +293,7 @@ class LifedomusDimmerLight(_LdBaseLight):
 
         try:
             brightness = int(kwargs[ATTR_BRIGHTNESS])
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             brightness = 255
         percentage = round(max(0, min(255, brightness)) * 100 / 255)
 

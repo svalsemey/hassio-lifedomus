@@ -7,8 +7,6 @@ category CLSID-DEVC-S-PR. Toggling the switch sends:
 on prop CLSID-DEVC-PROP-ALARM-ZONE-SW with descriptor including the 'index'.
 """
 
-from __future__ import annotations
-
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity

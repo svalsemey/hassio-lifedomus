@@ -33,8 +33,8 @@ It offers zero-configuration discovery, secure local communication, efficient co
 
 ## Requirements
 
-- Home Assistant 2026.8+
-- Python 3.13+
+- Home Assistant 2026.11+
+- Python 3.14+ (required by Home Assistant)
 - Lifedomus gateway (reachable on your LAN for discovery)
 - asyncssh >=2.14.2, <3.0.0 (installed automatically by Home Assistant)
 - defusedxml >=0.7.1 (installed automatically by Home Assistant)

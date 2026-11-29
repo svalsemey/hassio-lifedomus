@@ -5,8 +5,6 @@ configuration keys, default values, and Lifedomus-specific CLSIDs for
 devices, actions, properties, and states.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
@@ -122,7 +120,7 @@ LD_ACTION_SETPOINT_6POS_STOP: Final[str] = "CLSID-ACTION-SETPOINT-6POS-STOP"
 
 # --- Device categories and models recognized by the gateway ---
 # Note that CLSID definitions returned by the gateway are sometimes derived from French
-# (e.g. "ÉClairage" for lighting, "Entrée" for input, "Traitement de l’Eau" for water
+# (e.g. "ÉClairage" for lighting, "Entrée" for input, "Traitement de l'Eau" for water
 # treatment).
 
 
@@ -143,7 +141,7 @@ class LdDeviceCategory(StrEnum):
     ACTUATOR_MOTOR = "CLSID-DEVC-A-MO"
     # Actuator / Push contact
     ACTUATOR_REMOTE_CONTROL = "CLSID-DEVC-A-PC"
-    # Actuator / "Traitement de l’eau" in French
+    # Actuator / "Traitement de l'eau" in French
     ACTUATOR_WATER_TREATMENT = "CLSID-DEVC-A-TE"
     # Actuator / Universal
     ACTUATOR_GENERIC = "CLSID-DEVC-A-UN"

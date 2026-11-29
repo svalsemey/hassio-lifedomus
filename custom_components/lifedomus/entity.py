@@ -1,7 +1,5 @@
 """Base entities for the Lifedomus integration."""
 
-from __future__ import annotations
-
 import logging
 
 from homeassistant.core import callback

@@ -13,8 +13,6 @@ State mapping:
    (current_cover_position=None, assumed_state=True).
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Any, Final
 from xml.etree.ElementTree import Element

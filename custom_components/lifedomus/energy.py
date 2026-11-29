@@ -4,8 +4,6 @@ Parses energy meter devices (category CLSID-DEVC-M-CP) and enriches heating
 managers with the totals returned by Mobile/GetTotalDataValue.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass, replace
 import logging
 from typing import Final

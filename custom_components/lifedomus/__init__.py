@@ -5,8 +5,6 @@ creates the device coordinators shared by the platforms, starts the push
 monitor and forwards the config entry to the platforms.
 """
 
-from __future__ import annotations
-
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
@@ -131,9 +129,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
     return True
 
 
-async def async_unload_entry(
-    hass: HomeAssistant, entry: LifedomusConfigEntry
-) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> bool:
     """Unload the platforms; the monitor is stopped by its unload callback."""
     return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
 

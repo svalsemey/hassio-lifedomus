@@ -7,18 +7,20 @@ Flows provided by this module:
  - reauth: ask for a new password once the gateway rejects the stored one.
  - reconfigure: change the gateway host and keep, replace or clear the stored
    alarm code.
- """
-
-from __future__ import annotations
+"""
 
 from collections.abc import Mapping
 import logging
 import re
 from typing import Any, Final
 
-import voluptuous as vol
+import probatio
 
-from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigFlow,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 
 from .api import LifedomusApi, LifedomusApiError, LifedomusAuthError
@@ -43,10 +45,14 @@ _LOGGER = logging.getLogger(__name__)
 CLEAR_ALARM_CODE: Final = "clear_alarm_code"
 ALARM_CODE_PATTERN: Final = re.compile(r"[0-9]{6}")
 
-STEP_HOST_SCHEMA: Final = vol.Schema(
-    {vol.Required(CONF_HOST): vol.All(str, vol.Strip, vol.Length(min=1))}
+STEP_HOST_SCHEMA: Final = probatio.Schema(
+    {
+        probatio.Required(CONF_HOST): probatio.All(
+            str, probatio.Strip, probatio.Length(min=1)
+        )
+    }
 )
-STEP_PASSWORD_SCHEMA: Final = vol.Schema({vol.Required(CONF_PASSWORD): str})
+STEP_PASSWORD_SCHEMA: Final = probatio.Schema({probatio.Required(CONF_PASSWORD): str})
 
 
 class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -129,8 +135,8 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             }
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {vol.Required(CONF_HOST): vol.In(self._gateway_choices)}
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_HOST): probatio.In(self._gateway_choices)}
             ),
             errors=errors,
         )
@@ -156,8 +162,8 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is None:
             return self.async_show_form(
                 step_id="site_select",
-                data_schema=vol.Schema(
-                    {vol.Required(CONF_SITE_KEY): vol.In(self._sites)}
+                data_schema=probatio.Schema(
+                    {probatio.Required(CONF_SITE_KEY): probatio.In(self._sites)}
                 ),
             )
         self._site_key = user_input[CONF_SITE_KEY]
@@ -181,7 +187,9 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="no_user_configured")
         return self.async_show_form(
             step_id="user_select",
-            data_schema=vol.Schema({vol.Required(CONF_USER_KEY): vol.In(choices)}),
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_USER_KEY): probatio.In(choices)}
+            ),
         )
 
     async def async_step_password(
@@ -198,7 +206,9 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="password", data_schema=STEP_PASSWORD_SCHEMA, errors=errors
         )
 
-    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
         """Start a reauthentication flow once the gateway rejects the stored password."""
         self._host = entry_data[CONF_HOST]
         self._site_key = entry_data[CONF_SITE_KEY]
@@ -298,13 +308,13 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         self, errors: dict[str, str] | None = None
     ) -> ConfigFlowResult:
         """Show the alarm code form; a clear checkbox is offered when a code is stored."""
-        schema: dict[Any, Any] = {vol.Optional(CONF_ALARM_CODE, default=""): str}
+        schema: dict[Any, Any] = {probatio.Optional(CONF_ALARM_CODE, default=""): str}
         if self.source == SOURCE_RECONFIGURE and self._get_reconfigure_entry().data.get(
             CONF_ALARM_CODE
         ):
-            schema[vol.Optional(CLEAR_ALARM_CODE, default=False)] = bool
+            schema[probatio.Optional(CLEAR_ALARM_CODE, default=False)] = bool
         return self.async_show_form(
-            step_id="alarm_code", data_schema=vol.Schema(schema), errors=errors
+            step_id="alarm_code", data_schema=probatio.Schema(schema), errors=errors
         )
 
     async def async_step_alarm_code(

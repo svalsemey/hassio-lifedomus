@@ -40,8 +40,6 @@ State handling:
    may change without any command from Home Assistant.
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 import html
@@ -328,7 +326,10 @@ def _parse_climate_actions_capabilities(
         prop_clsid = api.txt("prop_clsid", action_el)
         action_clsid = api.txt("action_clsid", action_el)
 
-        if prop_clsid == LD_PROP_THERMOSTAT_SETPOINT and action_clsid == LD_ACTION_VALUE:
+        if (
+            prop_clsid == LD_PROP_THERMOSTAT_SETPOINT
+            and action_clsid == LD_ACTION_VALUE
+        ):
             caps.supports_generalconst = True
             caps.min_temp, caps.max_temp = _parse_climate_descriptor_limits(
                 api.txt_path(action_el, "descriptor")
@@ -510,7 +511,8 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
         if (family := device.preset_family) is not None:
             return (
                 HVACMode.OFF
-                if family.off_value is not None and device.preset_raw == family.off_value
+                if family.off_value is not None
+                and device.preset_raw == family.off_value
                 else HVACMode.HEAT
             )
         if device.regulation_on is not None:

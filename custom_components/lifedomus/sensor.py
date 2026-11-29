@@ -19,8 +19,6 @@ Notes:
    measurement devices.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Final
@@ -54,6 +52,7 @@ from .entity import LifedomusEntity, LifedomusSystemVariableEntity
 
 # Read-only entities fed by shared coordinators
 PARALLEL_UPDATES = 0
+
 
 def normalize_operating_mode_value(mode: str | None) -> str | None:
     """Normalize raw operating mode values to translation state keys.

@@ -5,8 +5,6 @@ respond with their name, IP, and UUID. It is used by the config flow and
 startup routine to propose zero-configuration setup.
 """
 
-from __future__ import annotations
-
 import asyncio
 from dataclasses import dataclass
 import socket
@@ -72,7 +70,7 @@ def _extract_name(data: bytes) -> str | None:
         if end > len(data):
             return None
         return data[start:end].decode("ascii")
-    except (IndexError, UnicodeDecodeError):
+    except IndexError, UnicodeDecodeError:
         return None
 
 

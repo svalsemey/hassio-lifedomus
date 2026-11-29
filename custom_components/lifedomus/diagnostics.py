@@ -7,8 +7,6 @@ diagnostics include the snapshots and the raw Mobile/GetDeviceState response
 of one device; the hub device yields the config entry diagnostics.
 """
 
-from __future__ import annotations
-
 from dataclasses import asdict
 from typing import Any, Final
 
@@ -42,7 +40,9 @@ async def _async_raw_response(
 ) -> str:
     """Return the raw body of a gateway request with entry secrets blanked, or the error."""
     try:
-        text = await entry.runtime_data.api.async_request_text(namespace, action, params)
+        text = await entry.runtime_data.api.async_request_text(
+            namespace, action, params
+        )
     except LifedomusApiError as err:
         return f"ERROR: {err}"
     for secret in (str(entry.data.get(key) or "") for key in TO_REDACT):
