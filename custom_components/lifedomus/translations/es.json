@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Detectar pasarelas Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Dirección IP o nombre de host de la pasarela; se utiliza el puerto 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Pasarela Lifedomus detectada",
+        "description": "¿Desea configurar la pasarela {name} ({host})? A continuación elegirá un sitio y un usuario."
       },
       "site_select": {
         "title": "Seleccionar un sitio",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Este sitio ya está configurado.",
+      "already_in_progress": "Ya hay una configuración de esta pasarela en curso.",
       "cannot_connect": "No se pudo conectar con la pasarela.",
       "no_user_configured": "No hay ningún usuario configurado para este sitio.",
       "reauth_successful": "Reautenticación completada.",

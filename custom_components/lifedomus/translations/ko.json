@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Lifedomus 게이트웨이 검색",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "게이트웨이의 IP 주소 또는 호스트 이름이며, 포트 8443이 사용됩니다."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus 게이트웨이 발견됨",
+        "description": "게이트웨이 {name} ({host})을(를) 설정하시겠습니까? 다음 단계에서 사이트와 사용자를 선택합니다."
       },
       "site_select": {
         "title": "사이트 선택",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "이 사이트는 이미 구성되어 있습니다.",
+      "already_in_progress": "이 게이트웨이의 구성이 이미 진행 중입니다.",
       "cannot_connect": "게이트웨이에 연결하지 못했습니다.",
       "no_user_configured": "이 사이트에 구성된 사용자가 없습니다.",
       "reauth_successful": "재인증이 완료되었습니다.",

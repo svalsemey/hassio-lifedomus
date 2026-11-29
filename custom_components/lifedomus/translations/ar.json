@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "اكتشاف بوابات Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "عنوان IP أو اسم المضيف للبوابة؛ يتم استخدام المنفذ 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "تم اكتشاف بوابة Lifedomus",
+        "description": "هل تريد إعداد البوابة {name} ({host})؟ ستختار بعد ذلك موقعًا ومستخدمًا."
       },
       "site_select": {
         "title": "اختيار موقع",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "تم تهيئة هذا الموقع مسبقًا.",
+      "already_in_progress": "تهيئة هذه البوابة قيد التنفيذ بالفعل.",
       "cannot_connect": "فشل الاتصال بالبوابة.",
       "no_user_configured": "لا يوجد مستخدم مهيأ لهذا الموقع.",
       "reauth_successful": "اكتملت إعادة المصادقة.",

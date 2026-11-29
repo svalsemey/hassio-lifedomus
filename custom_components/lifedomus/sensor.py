@@ -48,7 +48,11 @@ from .const import (
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
 from .energy import LdEnergyMeter
-from .entity import LifedomusEntity, LifedomusSystemVariableEntity
+from .entity import (
+    LifedomusEntity,
+    LifedomusSystemVariableEntity,
+    async_track_device_entities,
+)
 
 # Read-only entities fed by shared coordinators
 PARALLEL_UPDATES = 0
@@ -248,22 +252,36 @@ async def async_setup_entry(
 ) -> None:
     """Set up the Lifedomus sensor platform from a config entry."""
     runtime = entry.runtime_data
-    entities: list[SensorEntity] = [
-        LifedomusRawSensor(runtime.sensor, device, runtime)
-        for device in runtime.sensor.data.values()
-    ]
-    entities.extend(
-        LifedomusAlarmOperatingModeSensor(runtime.alarm, device, runtime)
-        for device in runtime.alarm.data.values()
+    async_add_entities(
+        [
+            *async_track_device_entities(
+                entry,
+                runtime.sensor,
+                async_add_entities,
+                lambda device: (LifedomusRawSensor(runtime.sensor, device, runtime),),
+            ),
+            *async_track_device_entities(
+                entry,
+                runtime.alarm,
+                async_add_entities,
+                lambda device: (
+                    LifedomusAlarmOperatingModeSensor(runtime.alarm, device, runtime),
+                ),
+            ),
+            *async_track_device_entities(
+                entry,
+                runtime.energy,
+                async_add_entities,
+                lambda device: (
+                    (LifedomusEnergyMeterSensor(runtime.energy, device, runtime),)
+                    if device.device_clsid == LD_DEVICE_TYPE_HEATING_MANAGER
+                    else ()
+                ),
+            ),
+            *(
+                LifedomusSystemVariableSensor(entry, variable_key)
+                for variable_key, config in LD_CLSID_SYSTEM_VARIABLES.items()
+                if config.value_type is not bool
+            ),
+        ]
     )
-    entities.extend(
-        LifedomusEnergyMeterSensor(runtime.energy, device, runtime)
-        for device in runtime.energy.data.values()
-        if device.device_clsid == LD_DEVICE_TYPE_HEATING_MANAGER
-    )
-    entities.extend(
-        LifedomusSystemVariableSensor(entry, variable_key)
-        for variable_key, config in LD_CLSID_SYSTEM_VARIABLES.items()
-        if config.value_type is not bool
-    )
-    async_add_entities(entities)

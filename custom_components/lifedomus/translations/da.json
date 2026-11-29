@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Find Lifedomus-gateways",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "IP-adresse eller værtsnavn for gatewayen; port 8443 bruges."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus-gateway fundet",
+        "description": "Vil du konfigurere gatewayen {name} ({host})? Du vælger derefter et site og en bruger."
       },
       "site_select": {
         "title": "Vælg et site",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Dette site er allerede konfigureret.",
+      "already_in_progress": "En konfiguration af denne gateway er allerede i gang.",
       "cannot_connect": "Kunne ikke oprette forbindelse til gatewayen.",
       "no_user_configured": "Ingen bruger konfigureret til dette site.",
       "reauth_successful": "Ny godkendelse fuldført.",

@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Upptäck Lifedomus-gateways",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Gatewayens IP-adress eller värdnamn; port 8443 används."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus-gateway upptäckt",
+        "description": "Vill du konfigurera gatewayen {name} ({host})? Du väljer sedan en plats och en användare."
       },
       "site_select": {
         "title": "Välj en plats",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Denna plats är redan konfigurerad.",
+      "already_in_progress": "En konfiguration av denna gateway pågår redan.",
       "cannot_connect": "Det gick inte att ansluta till gatewayen.",
       "no_user_configured": "Ingen användare konfigurerad för denna plats.",
       "reauth_successful": "Omautentisering slutförd.",

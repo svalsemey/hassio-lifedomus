@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Lifedomus ağ geçitlerini keşfet",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Ağ geçidinin IP adresi veya ana bilgisayar adı; 8443 numaralı bağlantı noktası kullanılır."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus ağ geçidi bulundu",
+        "description": "{name} ({host}) ağ geçidini kurmak istiyor musunuz? Ardından bir site ve bir kullanıcı seçeceksiniz."
       },
       "site_select": {
         "title": "Bir site seçin",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Bu site zaten yapılandırılmış.",
+      "already_in_progress": "Bu ağ geçidinin yapılandırması zaten devam ediyor.",
       "cannot_connect": "Ağ geçidine bağlanılamadı.",
       "no_user_configured": "Bu site için yapılandırılmış kullanıcı yok.",
       "reauth_successful": "Yeniden kimlik doğrulama tamamlandı.",

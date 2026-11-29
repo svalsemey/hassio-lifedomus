@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Lifedomus ゲートウェイを検出",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "ゲートウェイの IP アドレスまたはホスト名。ポート 8443 が使用されます。"
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus ゲートウェイを検出しました",
+        "description": "ゲートウェイ {name} ({host}) を設定しますか？次にサイトとユーザーを選択します。"
       },
       "site_select": {
         "title": "サイトを選択",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "このサイトはすでに設定されています。",
+      "already_in_progress": "このゲートウェイの設定はすでに進行中です。",
       "cannot_connect": "ゲートウェイへの接続に失敗しました。",
       "no_user_configured": "このサイトにはユーザーが設定されていません。",
       "reauth_successful": "再認証が完了しました。",

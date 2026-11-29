@@ -6,7 +6,7 @@ devices, actions, properties, and states.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 import re
 from typing import Final
@@ -22,6 +22,8 @@ MODEL: Final = "Lifedomus"
 DISCOVERY_MCAST_ADDR: Final = "229.51.0.13"
 DISCOVERY_MCAST_PORT: Final = 51013
 DISCOVERY_TIMEOUT_S: Final = 5.0
+# Interval of the background discovery run while the integration is loaded.
+DISCOVERY_INTERVAL: Final = timedelta(minutes=15)
 DISCOVERY_PACKET_PREFIX: Final = b"\x04\x01\x07\x01\x03"
 DISCOVERY_PACKET_SUFFIX: Final = b"\x01"
 

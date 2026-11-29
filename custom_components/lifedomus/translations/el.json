@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Εντοπισμός πυλών Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Διεύθυνση IP ή όνομα κεντρικού υπολογιστή της πύλης· χρησιμοποιείται η θύρα 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Εντοπίστηκε πύλη Lifedomus",
+        "description": "Θέλετε να ρυθμίσετε την πύλη {name} ({host}); Στη συνέχεια θα επιλέξετε ιστότοπο και χρήστη."
       },
       "site_select": {
         "title": "Επιλέξτε ιστότοπο",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Αυτός ο ιστότοπος έχει ήδη ρυθμιστεί.",
+      "already_in_progress": "Η ρύθμιση αυτής της πύλης βρίσκεται ήδη σε εξέλιξη.",
       "cannot_connect": "Αποτυχία σύνδεσης με την πύλη.",
       "no_user_configured": "Δεν έχει ρυθμιστεί χρήστης για αυτόν τον ιστότοπο.",
       "reauth_successful": "Η επαναπιστοποίηση ολοκληρώθηκε.",

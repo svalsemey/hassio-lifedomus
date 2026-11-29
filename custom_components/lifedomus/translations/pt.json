@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Detetar gateways Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Endereço IP ou nome do host da gateway; é utilizada a porta 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Gateway Lifedomus detetada",
+        "description": "Pretende configurar a gateway {name} ({host})? Em seguida, escolherá um site e um utilizador."
       },
       "site_select": {
         "title": "Selecionar um site",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Este site já está configurado.",
+      "already_in_progress": "Já está em curso uma configuração desta gateway.",
       "cannot_connect": "Falha ao ligar à gateway.",
       "no_user_configured": "Nenhum utilizador configurado para este site.",
       "reauth_successful": "Reautenticação concluída.",

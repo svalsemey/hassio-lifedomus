@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Lifedomus-Gateways entdecken",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "IP-Adresse oder Hostname des Gateways; Port 8443 wird verwendet."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus-Gateway entdeckt",
+        "description": "Möchten Sie das Gateway {name} ({host}) einrichten? Anschließend wählen Sie einen Standort und einen Benutzer."
       },
       "site_select": {
         "title": "Standort auswählen",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Dieser Standort ist bereits konfiguriert.",
+      "already_in_progress": "Eine Konfiguration dieses Gateways läuft bereits.",
       "cannot_connect": "Verbindung zum Gateway fehlgeschlagen.",
       "no_user_configured": "Für diesen Standort ist kein Benutzer konfiguriert.",
       "reauth_successful": "Erneute Authentifizierung abgeschlossen.",

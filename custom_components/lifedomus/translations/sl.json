@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Zaznaj prehode Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "IP naslov ali ime gostitelja prehoda; uporabljajo se vrata 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Zaznan prehod Lifedomus",
+        "description": "Ali želite nastaviti prehod {name} ({host})? Nato boste izbrali mesto in uporabnika."
       },
       "site_select": {
         "title": "Izberite mesto",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "To mesto je že konfigurirano.",
+      "already_in_progress": "Konfiguracija tega prehoda že poteka.",
       "cannot_connect": "Povezava s prehodom ni uspela.",
       "no_user_configured": "Za to mesto ni konfiguriran uporabnik.",
       "reauth_successful": "Ponovna avtentikacija končana.",

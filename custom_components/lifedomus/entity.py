@@ -1,5 +1,6 @@
 """Base entities for the Lifedomus integration."""
 
+from collections.abc import Callable, Iterable
 import logging
 
 from homeassistant.const import EntityCategory
@@ -8,6 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import LifedomusApiError, SystemVariableValue
@@ -88,6 +90,40 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
                     "error": str(err),
                 },
             ) from err
+
+
+@callback
+def async_track_device_entities[TDev: LdDeviceSnapshot](
+    entry: LifedomusConfigEntry,
+    coordinator: LdCoordinator[TDev],
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    entities_for: Callable[[TDev], Iterable[Entity]],
+) -> list[Entity]:
+    """Return the entities of the known devices and add those of devices reported later.
+
+    Devices are tracked by key until the entry is unloaded, so the entities of a
+    device are created once even if it temporarily disappears from the gateway
+    responses.
+    """
+    known = set(coordinator.data)
+
+    @callback
+    def _async_add_new_devices() -> None:
+        """Add the entities of the devices reported since the last update."""
+        if new_keys := coordinator.data.keys() - known:
+            known.update(new_keys)
+            async_add_entities(
+                entity
+                for key in new_keys
+                for entity in entities_for(coordinator.data[key])
+            )
+
+    entry.async_on_unload(coordinator.async_add_listener(_async_add_new_devices))
+    return [
+        entity
+        for device in coordinator.data.values()
+        for entity in entities_for(device)
+    ]
 
 
 class LifedomusSystemVariableEntity(Entity):

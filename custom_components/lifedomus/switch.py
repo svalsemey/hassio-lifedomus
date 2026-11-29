@@ -18,7 +18,7 @@ from .api import build_action_descriptor
 from .const import LD_ACTION_ALARM_ZONE_DISABLE, LD_ACTION_ALARM_ZONE_ENABLE
 from .coordinator import LdCoordinator
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
-from .entity import LifedomusEntity
+from .entity import LifedomusEntity, async_track_device_entities
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -91,7 +91,13 @@ async def async_setup_entry(
     """Set up Lifedomus alarm zone switches from a config entry."""
     runtime = entry.runtime_data
     async_add_entities(
-        LifedomusAlarmZoneSwitch(runtime.alarm, device, zone, runtime)
-        for device in runtime.alarm.data.values()
-        for zone in device.zones
+        async_track_device_entities(
+            entry,
+            runtime.alarm,
+            async_add_entities,
+            lambda device: (
+                LifedomusAlarmZoneSwitch(runtime.alarm, device, zone, runtime)
+                for zone in device.zones
+            ),
+        )
     )

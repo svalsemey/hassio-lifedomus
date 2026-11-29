@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Lifedomus átjárók felderítése",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Az átjáró IP-címe vagy hostneve; a 8443-as portot használja."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus átjáró észlelve",
+        "description": "Szeretné beállítani a(z) {name} ({host}) átjárót? Ezután kiválaszt egy helyszínt és egy felhasználót."
       },
       "site_select": {
         "title": "Helyszín kiválasztása",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Ez a helyszín már konfigurálva van.",
+      "already_in_progress": "Ennek az átjárónak a konfigurálása már folyamatban van.",
       "cannot_connect": "Nem sikerült csatlakozni az átjáróhoz.",
       "no_user_configured": "Ehhez a helyszínhez nincs konfigurált felhasználó.",
       "reauth_successful": "Az újrahitelesítés befejeződött.",

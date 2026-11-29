@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Виявити шлюзи Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "IP-адреса або ім’я хоста шлюзу; використовується порт 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Виявлено шлюз Lifedomus",
+        "description": "Налаштувати шлюз {name} ({host})? Потім ви виберете сайт і користувача."
       },
       "site_select": {
         "title": "Виберіть сайт",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Цей сайт уже налаштовано.",
+      "already_in_progress": "Налаштування цього шлюзу вже триває.",
       "cannot_connect": "Не вдалося під’єднатися до шлюзу.",
       "no_user_configured": "Для цього сайту не налаштовано користувача.",
       "reauth_successful": "Повторну автентифікацію завершено.",

@@ -14,6 +14,8 @@ It offers zero-configuration discovery, secure local communication, efficient co
 ## Features
 
 - Native config flow with automatic discovery (UDP multicast) and manual host fallback
+- Automatic discovery (DHCP and periodic multicast probe): gateways are offered for setup, and entries follow the gateway when its IP address changes
+- New devices added to the gateway are picked up automatically, without reloading the entry
 - Per-site and per-user selection with authentication
 - Optional 6-digit alarm access code management (with verification and reconfigure flow)
 - Reauthentication flow when the gateway rejects the stored password, and reconfiguration flow to change the gateway host
@@ -79,9 +81,15 @@ Step overview:
 
 Errors are reported on the form so the input can be corrected; the flow only aborts when no action is possible (site already configured, no user on the site).
 
+Automatic discovery:
+- Home Assistant's DHCP discovery recognizes the network interface of the gateway hardware, including before any entry exists. Other devices built on the same hardware are checked through the gateway API and silently skipped.
+- While at least one entry is configured, the integration also repeats the multicast probe at startup and every 15 minutes, which covers gateways with a static IP address.
+- A gateway that is not configured yet is shown under *Discovered* in Settings → Devices & services; confirming it continues with the site selection. It can also be ignored.
+- When a configured gateway is found at a new IP address, its entries are updated and reloaded automatically; no reconfiguration is needed. Entries configured with a hostname are left unchanged, since name resolution already follows the gateway.
+
 Afterwards:
 - **Reauthenticate**: offered automatically when the gateway rejects the stored password.
-- **Reconfigure**: change the gateway host (e.g. after an IP change) and keep, replace or clear the alarm code.
+- **Reconfigure**: change the gateway host manually (e.g. when multicast is blocked) and keep, replace or clear the alarm code.
 - **Download diagnostics**: available on the integration entry and on each device; secrets are redacted, including inside the raw XML.
 - **Delete device**: available for devices the gateway no longer reports.
 
@@ -89,6 +97,7 @@ Afterwards:
 
 - The push monitor (see below) delivers device changes in near real time.
 - Each device category is additionally polled every 60 seconds as a fallback.
+- Devices added to the gateway are detected by this polling and their entities are created automatically.
 - Following Home Assistant guidelines, the polling interval is not configurable. To use a
   different rhythm, disable polling in the system options of the entry
   (Settings → Devices & services → Lifedomus → ⋮ → System options → *Enable polling for updates*)
@@ -161,7 +170,9 @@ automation:
 
 ## Known limitations
 
-- Entities are created when the integration starts; devices added to the gateway afterwards appear after a reload of the entry.
+- New alarm zones or alarm states reported by an existing alarm panel appear after a reload of the entry; new devices are added automatically.
+- A device deleted from its device page while missing from the gateway reappears only after a reload of the entry if the gateway reports it again.
+- The periodic multicast probe only runs while at least one entry is configured; DHCP discovery does not have this limitation.
 - Alarm actions (arming, stop, acknowledge, zone switches) require the 6-digit access code to be stored; without it they fail with an error.
 - Partial arming is not exposed.
 - The push monitor needs TCP port 51023 of the gateway to be reachable; when it is not, updates rely on polling only.
@@ -182,12 +193,13 @@ All devices and entities of the entry are removed. Nothing is changed on the gat
   - Site key, user key, and password used to obtain a session key.
   - Optional alarm access code (6 digits) if you choose to store it.
 - Do not expose your Lifedomus gateway or Home Assistant instance directly to the internet.
+- The gateway identity is checked through its UUID before an entry follows a new IP address; as the gateway certificate is self-signed and not verified, keep the gateway on a trusted network.
 - The SSH key for monitoring is fetched from the gateway SecureConnect endpoint and used only for the monitoring tunnel.
 
 ## Troubleshooting
 
 - Discovery not finding gateways:
-  - Ensure multicast traffic is not blocked on your network.
+  - Ensure the DHCP discovery of Home Assistant is enabled (part of the default configuration) and that multicast traffic is not blocked on your network.
   - Use manual host entry as a fallback.
 - Authentication failures:
   - Double-check user credentials and gateway reachability.

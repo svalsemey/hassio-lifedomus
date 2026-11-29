@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Etsi Lifedomus-yhdyskäytäviä",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Yhdyskäytävän IP-osoite tai isäntänimi; käytetään porttia 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus-yhdyskäytävä löydetty",
+        "description": "Haluatko määrittää yhdyskäytävän {name} ({host})? Valitset seuraavaksi sivuston ja käyttäjän."
       },
       "site_select": {
         "title": "Valitse sivusto",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Tämä sivusto on jo määritetty.",
+      "already_in_progress": "Tämän yhdyskäytävän määritys on jo käynnissä.",
       "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui.",
       "no_user_configured": "Tälle sivustolle ei ole määritetty käyttäjää.",
       "reauth_successful": "Uudelleentodennus valmis.",

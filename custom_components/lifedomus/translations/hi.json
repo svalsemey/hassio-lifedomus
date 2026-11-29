@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Lifedomus गेटवे खोजें",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "गेटवे का IP पता या होस्टनेम; पोर्ट 8443 का उपयोग किया जाता है।"
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus गेटवे मिला",
+        "description": "क्या आप गेटवे {name} ({host}) सेट अप करना चाहते हैं? इसके बाद आप एक साइट और एक उपयोगकर्ता चुनेंगे।"
       },
       "site_select": {
         "title": "साइट चुनें",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "यह साइट पहले से कॉन्फ़िगर है।",
+      "already_in_progress": "इस गेटवे का कॉन्फ़िगरेशन पहले से प्रगति पर है।",
       "cannot_connect": "गेटवे से कनेक्ट करने में विफल।",
       "no_user_configured": "इस साइट के लिए कोई उपयोगकर्ता कॉन्फ़िगर नहीं है।",
       "reauth_successful": "पुन: प्रमाणीकरण पूर्ण।",

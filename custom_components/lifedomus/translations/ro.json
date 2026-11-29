@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Detectați gateway-urile Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Adresa IP sau numele gazdei gateway-ului; se utilizează portul 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Gateway Lifedomus detectat",
+        "description": "Doriți să configurați gateway-ul {name} ({host})? Apoi veți alege un site și un utilizator."
       },
       "site_select": {
         "title": "Selectați un site",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Acest site este deja configurat.",
+      "already_in_progress": "O configurare a acestui gateway este deja în curs.",
       "cannot_connect": "Conectarea la gateway a eșuat.",
       "no_user_configured": "Niciun utilizator configurat pentru acest site.",
       "reauth_successful": "Reautentificare finalizată.",

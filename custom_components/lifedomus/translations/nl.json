@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Lifedomus-gateways detecteren",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "IP-adres of hostnaam van de gateway; poort 8443 wordt gebruikt."
         }
+      },
+      "discovery_confirm": {
+        "title": "Lifedomus-gateway gevonden",
+        "description": "Wilt u de gateway {name} ({host}) instellen? U kiest daarna een site en een gebruiker."
       },
       "site_select": {
         "title": "Selecteer een site",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Deze site is al geconfigureerd.",
+      "already_in_progress": "Er is al een configuratie van deze gateway bezig.",
       "cannot_connect": "Kan geen verbinding maken met de gateway.",
       "no_user_configured": "Geen gebruiker geconfigureerd voor deze site.",
       "reauth_successful": "Herauthenticatie voltooid.",

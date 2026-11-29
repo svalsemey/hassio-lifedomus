@@ -4,6 +4,9 @@ Flows provided by this module:
  - user: pick a discovered gateway (or enter its host), select a site and a
    user, enter the password, then register the 6-digit access code of the
    alarm panel when the site has one.
+ - dhcp / integration_discovery: move the entries of a known gateway to the
+   host it was discovered at, or offer an unknown gateway for setup and
+   continue as the user flow from the site selection.
  - reauth: ask for a new password once the gateway rejects the stored one.
  - reconfigure: change the gateway host and keep, replace or clear the stored
    alarm code.
@@ -12,16 +15,20 @@ Flows provided by this module:
 from collections.abc import Mapping
 import logging
 import re
-from typing import Any, Final
+from typing import Any, Final, Self
 
 import probatio
 
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+from homeassistant.helpers.typing import DiscoveryInfoType
+from homeassistant.util.network import is_ip_address
 
 from .api import LifedomusApi, LifedomusApiError, LifedomusAuthError
 from .const import (
@@ -36,6 +43,7 @@ from .const import (
     DOMAIN,
     MANUAL_SELECT_LABEL,
     MANUAL_SELECT_VALUE,
+    MODEL,
     LdDeviceCategory,
 )
 from .discovery import async_discover_lifedomus
@@ -153,6 +161,80 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = error
         return self.async_show_form(
             step_id="gateway_manual", data_schema=STEP_HOST_SCHEMA, errors=errors
+        )
+
+    def is_matching(self, other_flow: Self) -> bool:
+        """Return True when another flow targets the same gateway."""
+        return other_flow._uuid == self._uuid
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle a device carrying the MAC prefix of the gateway hardware."""
+        return await self._async_handle_discovery(discovery_info.ip, MODEL)
+
+    async def async_step_integration_discovery(
+        self, discovery_info: DiscoveryInfoType
+    ) -> ConfigFlowResult:
+        """Handle a gateway found by the background multicast discovery."""
+        return await self._async_handle_discovery(
+            discovery_info[CONF_HOST], discovery_info[CONF_NAME]
+        )
+
+    async def _async_handle_discovery(self, host: str, name: str) -> ConfigFlowResult:
+        """Handle a gateway discovered at host.
+
+        Hosts already used by an entry are skipped. Otherwise the gateway is
+        identified through its API, like the configured entries, which also
+        rejects other devices sharing the MAC prefix of the gateway hardware.
+        Entries of a known gateway configured with an IP address are moved to
+        the host and reloaded; an unknown gateway is offered for setup.
+        """
+        self._async_abort_entries_match({CONF_HOST: host})
+        self._host = host
+        try:
+            self._uuid = await self._new_api().async_get_uuid()
+        except LifedomusApiError:
+            return self.async_abort(reason="cannot_connect")
+
+        if entries := [
+            entry
+            for entry in self._async_current_entries(include_ignore=False)
+            if entry.data[CONF_UUID] == self._uuid
+        ]:
+            for entry in entries:
+                # Entries configured with a hostname rely on name resolution.
+                if is_ip_address(entry.data[CONF_HOST]):
+                    self.hass.config_entries.async_update_entry(
+                        entry, data={**entry.data, CONF_HOST: host}
+                    )
+                    if entry.state in (
+                        ConfigEntryState.LOADED,
+                        ConfigEntryState.SETUP_RETRY,
+                    ):
+                        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_abort(reason="already_configured")
+
+        await self.async_set_unique_id(self._uuid)
+        self._abort_if_unique_id_configured()
+        if self.hass.config_entries.flow.async_has_matching_flow(self):
+            return self.async_abort(reason="already_in_progress")
+        self.context["title_placeholders"] = {"name": name, "host": host}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm the setup of a discovered gateway, then select a site."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if (error := await self._async_load_gateway()) is None:
+                return await self.async_step_site_select()
+            errors["base"] = error
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            description_placeholders=self.context["title_placeholders"],
+            errors=errors,
         )
 
     async def async_step_site_select(

@@ -1,8 +1,8 @@
 """Lifedomus multicast discovery helpers.
 
 This module implements the UDP multicast probe used by Lifedomus gateways to
-respond with their name, IP, and UUID. It is used by the config flow and
-startup routine to propose zero-configuration setup.
+respond with their name, IP, and UUID. It is used by the config flow and by
+the background discovery run while the integration is loaded.
 """
 
 import asyncio
@@ -117,77 +117,46 @@ def _parse_response(
 
 
 class _DiscoveryProtocol(asyncio.DatagramProtocol):
-    """Datagram protocol to collect discovery responses."""
+    """Datagram protocol collecting discovery responses, deduplicated by UUID."""
 
     def __init__(self) -> None:
-        self.transport: asyncio.DatagramTransport | None = None
+        """Initialize the response store."""
         self.results: dict[str, LifedomusDiscoveredDevice] = {}
-        self.on_connection = asyncio.get_running_loop().create_future()
-
-    def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        self.transport = transport  # type: ignore[assignment]
-        if not self.on_connection.done():
-            self.on_connection.set_result(True)
 
     def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
-        parsed = _parse_response(data, addr)
-        if parsed is None:
-            return
-        # Use UUID as unique key to deduplicate responses.
-        self.results[parsed.uuid] = parsed
-
-    def error_received(self, exc: Exception) -> None:
-        # Ignore individual datagram errors; discovery is best-effort.
-        return
-
-    def connection_lost(self, exc: Exception | None) -> None:
-        return
+        """Store the gateway described by a valid response."""
+        if (parsed := _parse_response(data, addr)) is not None:
+            self.results[parsed.uuid] = parsed
 
 
 async def async_discover_lifedomus(
     hass: HomeAssistant, timeout: float = DISCOVERY_TIMEOUT_S
 ) -> list[LifedomusDiscoveredDevice]:
-    """Send a multicast probe and collect Lifedomus discovery responses."""
-    loop = asyncio.get_running_loop()
+    """Send a multicast probe and collect Lifedomus discovery responses.
 
-    # Create and configure UDP socket
+    Discovery is best effort: a socket error returns an empty list.
+    """
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     try:
-        # Bind to an ephemeral port to embed it in the payload
+        # The ephemeral source port is embedded in the probe payload.
         sock.bind(("", 0))
-        # Set TTL to 1 to limit to local segment
+        # A TTL of 1 keeps the probe on the local segment.
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, struct.pack("b", 1))
-        # Make socket non-blocking for asyncio
         sock.setblocking(False)
-
-        # Build asyncio transport/protocol
-        protocol = _DiscoveryProtocol()
-        transport, _ = await loop.create_datagram_endpoint(
-            lambda: protocol,
-            sock=sock,
+        transport, protocol = await asyncio.get_running_loop().create_datagram_endpoint(
+            _DiscoveryProtocol, sock=sock
         )
-
-        try:
-            # Wait until protocol is ready
-            await protocol.on_connection
-
-            # Build payload containing the bound source port
-            port = sock.getsockname()[1]
-            payload = _build_probe_payload(port)
-
-            # Send probe to multicast group
-            transport.sendto(payload, (DISCOVERY_MCAST_ADDR, DISCOVERY_MCAST_PORT))
-
-            try:
-                # Collect responses for the given timeout window
-                await asyncio.sleep(timeout)
-            finally:
-                transport.close()
-        finally:
-            # Transport owns the socket; no manual close here.
-            pass
     except OSError:
-        # Best-effort discovery: return empty on socket errors
+        sock.close()
         return []
 
+    # The transport owns the socket from here on.
+    try:
+        transport.sendto(
+            _build_probe_payload(sock.getsockname()[1]),
+            (DISCOVERY_MCAST_ADDR, DISCOVERY_MCAST_PORT),
+        )
+        await asyncio.sleep(timeout)
+    finally:
+        transport.close()
     return list(protocol.results.values())

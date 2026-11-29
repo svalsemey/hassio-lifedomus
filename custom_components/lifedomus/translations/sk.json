@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Zistiť brány Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "IP adresa alebo názov hostiteľa brány; používa sa port 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Zistená brána Lifedomus",
+        "description": "Chcete nastaviť bránu {name} ({host})? Potom vyberiete lokalitu a používateľa."
       },
       "site_select": {
         "title": "Vybrať lokalitu",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Táto lokalita je už nakonfigurovaná.",
+      "already_in_progress": "Konfigurácia tejto brány už prebieha.",
       "cannot_connect": "Nepodarilo sa pripojiť k bráne.",
       "no_user_configured": "Pre túto lokalitu nie je nakonfigurovaný používateľ.",
       "reauth_successful": "Opätovné overenie dokončené.",

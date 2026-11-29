@@ -1,14 +1,23 @@
 """Lifedomus integration setup.
 
-This module validates connectivity to the gateway, registers the hub device,
-creates the device coordinators shared by the platforms, starts the push
-monitor and forwards the config entry to the platforms.
+This module runs the background gateway discovery, validates connectivity to
+the gateway, registers the hub device, creates the device coordinators shared
+by the platforms, starts the push monitor and forwards the config entry to the
+platforms.
 """
 
+from typing import Any
+
+from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    discovery_flow,
+)
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .alarm import ALARM_COORDINATOR_CONFIG
@@ -23,6 +32,7 @@ from .const import (
     CONF_PASSWORD,
     CONF_SITE_KEY,
     CONF_USER_KEY,
+    DISCOVERY_INTERVAL,
     DOMAIN,
     LD_PORT,
     MANUFACTURER,
@@ -31,6 +41,7 @@ from .const import (
 from .coordinator import LdCoordinator
 from .cover import COVER_COORDINATOR_CONFIG
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
+from .discovery import async_discover_lifedomus
 from .energy import ENERGY_COORDINATOR_CONFIG, LifedomusEnergyCoordinator
 from .light import LIGHT_COORDINATOR_CONFIG
 from .monitor import LifedomusMonitor
@@ -51,7 +62,27 @@ _PLATFORMS: list[Platform] = [
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the Lifedomus integration at Home Assistant start."""
+    """Discover gateways in the background at start and every DISCOVERY_INTERVAL.
+
+    Each gateway answering the multicast probe is handed to the config flow,
+    which skips hosts already used by an entry, moves the entries of a known
+    gateway to its new host and offers an unknown gateway for setup.
+    """
+
+    async def _async_discover(*_: Any) -> None:
+        """Probe the network and start a discovery flow per answering gateway."""
+        for device in await async_discover_lifedomus(hass):
+            discovery_flow.async_create_flow(
+                hass,
+                DOMAIN,
+                context={"source": SOURCE_INTEGRATION_DISCOVERY},
+                data={CONF_HOST: device.host, CONF_NAME: device.name},
+            )
+
+    hass.async_create_background_task(_async_discover(), "lifedomus discovery")
+    async_track_time_interval(
+        hass, _async_discover, DISCOVERY_INTERVAL, cancel_on_shutdown=True
+    )
     return True
 
 

@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Wykryj bramki Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Adres IP lub nazwa hosta bramki; używany jest port 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "Wykryto bramkę Lifedomus",
+        "description": "Czy chcesz skonfigurować bramkę {name} ({host})? Następnie wybierzesz witrynę i użytkownika."
       },
       "site_select": {
         "title": "Wybierz witrynę",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Ta witryna jest już skonfigurowana.",
+      "already_in_progress": "Konfiguracja tej bramki jest już w toku.",
       "cannot_connect": "Nie udało się połączyć z bramką.",
       "no_user_configured": "Dla tej witryny nie skonfigurowano użytkownika.",
       "reauth_successful": "Ponowne uwierzytelnienie zakończone.",

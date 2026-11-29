@@ -31,7 +31,7 @@ from .const import (
 )
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
-from .entity import LifedomusEntity
+from .entity import LifedomusEntity, async_track_device_entities
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -196,13 +196,26 @@ async def async_setup_entry(
 ) -> None:
     """Set up Lifedomus buttons from a config entry."""
     runtime = entry.runtime_data
-    entities: list[ButtonEntity] = [
-        LifedomusPushButton(runtime.push_button, device, runtime)
-        for device in runtime.push_button.data.values()
-    ]
-    entities.extend(
-        LifedomusAlarmActionButton(runtime.alarm, device, runtime, description)
-        for device in runtime.alarm.data.values()
-        for description in ALARM_BUTTONS
+    async_add_entities(
+        [
+            *async_track_device_entities(
+                entry,
+                runtime.push_button,
+                async_add_entities,
+                lambda device: (
+                    LifedomusPushButton(runtime.push_button, device, runtime),
+                ),
+            ),
+            *async_track_device_entities(
+                entry,
+                runtime.alarm,
+                async_add_entities,
+                lambda device: (
+                    LifedomusAlarmActionButton(
+                        runtime.alarm, device, runtime, description
+                    )
+                    for description in ALARM_BUTTONS
+                ),
+            ),
+        ]
     )
-    async_add_entities(entities)

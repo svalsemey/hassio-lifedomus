@@ -66,7 +66,7 @@ class LifedomusEnergyCoordinator(LdCoordinator[LdEnergyMeter]):
             return meter
         try:
             data = await self.api.async_get_total_data_value(
-                site_key=str(self.config_entry.data.get(CONF_SITE_KEY) or ""),
+                site_key=self.config_entry.data[CONF_SITE_KEY],
                 device_key=meter.device_key,
             )
         except LifedomusApiError as err:

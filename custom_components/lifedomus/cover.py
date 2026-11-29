@@ -40,7 +40,7 @@ from .const import (
 )
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
-from .entity import LifedomusEntity
+from .entity import LifedomusEntity, async_track_device_entities
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -185,6 +185,10 @@ async def async_setup_entry(
     """Set up the Lifedomus cover platform from a config entry."""
     runtime = entry.runtime_data
     async_add_entities(
-        LifedomusCover(runtime.cover, device, runtime)
-        for device in runtime.cover.data.values()
+        async_track_device_entities(
+            entry,
+            runtime.cover,
+            async_add_entities,
+            lambda device: (LifedomusCover(runtime.cover, device, runtime),),
+        )
     )

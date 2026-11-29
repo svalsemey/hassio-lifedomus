@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "גילוי שערי Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "כתובת IP או שם מארח של השער; נעשה שימוש ביציאה 8443."
         }
+      },
+      "discovery_confirm": {
+        "title": "נמצא שער Lifedomus",
+        "description": "להגדיר את השער {name} ({host})? לאחר מכן תבחרו אתר ומשתמש."
       },
       "site_select": {
         "title": "בחרו אתר",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "אתר זה כבר הוגדר.",
+      "already_in_progress": "הגדרה של שער זה כבר מתבצעת.",
       "cannot_connect": "החיבור לשער נכשל.",
       "no_user_configured": "לא הוגדר משתמש עבור אתר זה.",
       "reauth_successful": "האימות מחדש הושלם.",

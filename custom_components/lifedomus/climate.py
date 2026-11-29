@@ -120,7 +120,7 @@ from .const import (
 )
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
-from .entity import LifedomusEntity
+from .entity import LifedomusEntity, async_track_device_entities
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -633,14 +633,23 @@ async def async_setup_entry(
     """
     runtime = entry.runtime_data
     registry = er.async_get(hass)
-
-    entities: list[ClimateEntity] = []
     for device in runtime.climate.data.values():
-        if device.device_clsid != LD_DEVICE_TYPE_FLOOR_HEATING:
-            entities.append(LifedomusClimate(runtime.climate, device, runtime))
-        elif entity_id := registry.async_get_entity_id(
-            Platform.CLIMATE, DOMAIN, device.device_key
+        if device.device_clsid == LD_DEVICE_TYPE_FLOOR_HEATING and (
+            entity_id := registry.async_get_entity_id(
+                Platform.CLIMATE, DOMAIN, device.device_key
+            )
         ):
             registry.async_remove(entity_id)
 
-    async_add_entities(entities)
+    async_add_entities(
+        async_track_device_entities(
+            entry,
+            runtime.climate,
+            async_add_entities,
+            lambda device: (
+                ()
+                if device.device_clsid == LD_DEVICE_TYPE_FLOOR_HEATING
+                else (LifedomusClimate(runtime.climate, device, runtime),)
+            ),
+        )
+    )

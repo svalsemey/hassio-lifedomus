@@ -3,6 +3,11 @@
   "name": "Lifedomus",
   "codeowners": ["@svalsemey"],
   "config_flow": true,
+  "dhcp": [
+    {
+      "macaddress": "94C691*"
+    }
+  ],
   "documentation": "https://github.com/svalsemey/hassio-lifedomus#readme",
   "integration_type": "hub",
   "iot_class": "local_push",
@@ -11,5 +16,5 @@
     "asyncssh>=2.14.2,<3.0.0",
     "defusedxml>=0.7.1"
   ],
-  "version": "0.2.4"
+  "version": "0.2.5"
 }

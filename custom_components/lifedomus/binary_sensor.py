@@ -52,7 +52,11 @@ from .const import (
 )
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
-from .entity import LifedomusEntity, LifedomusSystemVariableEntity
+from .entity import (
+    LifedomusEntity,
+    LifedomusSystemVariableEntity,
+    async_track_device_entities,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -485,24 +489,46 @@ async def async_setup_entry(
 ) -> None:
     """Set up the Lifedomus binary_sensor platform from a config entry."""
     runtime = entry.runtime_data
-    entities: list[BinarySensorEntity] = [
-        LifedomusBinarySensor(runtime.detector, device, runtime)
-        for device in runtime.detector.data.values()
-    ]
-    entities.extend(
-        LifedomusAlarmBinarySensor(runtime.alarm, device, runtime, description)
-        for device in runtime.alarm.data.values()
-        for description in ALARM_BOOL_STATES.values()
-        if description.key in device.bool_states
+    async_add_entities(
+        [
+            *async_track_device_entities(
+                entry,
+                runtime.detector,
+                async_add_entities,
+                lambda device: (
+                    LifedomusBinarySensor(runtime.detector, device, runtime),
+                ),
+            ),
+            *async_track_device_entities(
+                entry,
+                runtime.alarm,
+                async_add_entities,
+                lambda device: (
+                    LifedomusAlarmBinarySensor(
+                        runtime.alarm, device, runtime, description
+                    )
+                    for description in ALARM_BOOL_STATES.values()
+                    if description.key in device.bool_states
+                ),
+            ),
+            *async_track_device_entities(
+                entry,
+                runtime.climate,
+                async_add_entities,
+                lambda device: (
+                    (
+                        LifedomusHeatingDemandBinarySensor(
+                            runtime.climate, device, runtime
+                        ),
+                    )
+                    if device.device_clsid == LD_DEVICE_TYPE_FLOOR_HEATING
+                    else ()
+                ),
+            ),
+            *(
+                LifedomusSystemVariableBinarySensor(entry, variable_key)
+                for variable_key, config in LD_CLSID_SYSTEM_VARIABLES.items()
+                if config.value_type is bool
+            ),
+        ]
     )
-    entities.extend(
-        LifedomusHeatingDemandBinarySensor(runtime.climate, device, runtime)
-        for device in runtime.climate.data.values()
-        if device.device_clsid == LD_DEVICE_TYPE_FLOOR_HEATING
-    )
-    entities.extend(
-        LifedomusSystemVariableBinarySensor(entry, variable_key)
-        for variable_key, config in LD_CLSID_SYSTEM_VARIABLES.items()
-        if config.value_type is bool
-    )
-    async_add_entities(entities)

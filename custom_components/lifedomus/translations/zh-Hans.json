@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "发现 Lifedomus 网关",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "网关的 IP 地址或主机名；使用端口 8443。"
         }
+      },
+      "discovery_confirm": {
+        "title": "发现 Lifedomus 网关",
+        "description": "是否设置网关 {name} ({host})？接下来您将选择站点和用户。"
       },
       "site_select": {
         "title": "选择站点",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "此站点已配置。",
+      "already_in_progress": "此网关的配置已在进行中。",
       "cannot_connect": "无法连接到网关。",
       "no_user_configured": "此站点未配置任何用户。",
       "reauth_successful": "重新验证身份已完成。",

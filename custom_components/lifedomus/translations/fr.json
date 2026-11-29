@@ -1,6 +1,7 @@
 {
   "title": "Lifedomus",
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Découvrir les passerelles Lifedomus",
@@ -21,6 +22,10 @@
         "data_description": {
           "host": "Adresse IP ou nom d’hôte de la passerelle ; le port 8443 est utilisé."
         }
+      },
+      "discovery_confirm": {
+        "title": "Passerelle Lifedomus découverte",
+        "description": "Voulez-vous configurer la passerelle {name} ({host}) ? Vous choisirez ensuite un site et un utilisateur."
       },
       "site_select": {
         "title": "Sélectionner un site",
@@ -94,6 +99,7 @@
     },
     "abort": {
       "already_configured": "Ce site est déjà configuré.",
+      "already_in_progress": "Une configuration de cette passerelle est déjà en cours.",
       "cannot_connect": "Impossible de se connecter à la passerelle.",
       "no_user_configured": "Aucun utilisateur configuré sur ce site.",
       "reauth_successful": "Ré-authentification terminée.",
