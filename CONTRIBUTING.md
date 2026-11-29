@@ -19,6 +19,20 @@ Thank you for your interest in improving Lifedomus for Home Assistant.
 - hassfest: `python3 -m script.hassfest` (from a HA devcontainer or CI)
 - Optional: `pyright`/`pylance` locally in your IDE
 
+## Tests
+
+- Tests use [`pytest-homeassistant`](https://pypi.org/project/pytest-homeassistant/), released with Home Assistant; its version in `requirements_test.txt` matches the minimum supported Home Assistant version.
+- The gateway is simulated at the HTTP level (`FakeGateway` in `tests/conftest.py`); responses live in `tests/fixtures`.
+- Run them in a dedicated virtual environment:
+
+  ```shell
+  uv venv .venv --python 3.14
+  VIRTUAL_ENV=.venv uv pip install -r requirements_test.txt
+  .venv/bin/pytest --cov
+  ```
+
+- The config flow must stay fully covered.
+
 ## Local development
 
 - Use a Home Assistant devcontainer or a test HA instance.
@@ -30,7 +44,7 @@ Thank you for your interest in improving Lifedomus for Home Assistant.
 - Use descriptive commit messages.
 - Reference issues in commits/PRs when applicable.
 - One feature/fix per PR is preferred.
-- Add tests when applicable and update docs (README, translations) as relevant.
+- Add or update tests with every change and update docs (README, translations) as relevant.
 
 ## Security
 

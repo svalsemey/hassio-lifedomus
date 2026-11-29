@@ -104,8 +104,7 @@
       "no_user_configured": "このサイトにはユーザーが設定されていません。",
       "reauth_successful": "再認証が完了しました。",
       "reconfigure_successful": "再設定が完了しました。エントリが更新されました。",
-      "unique_id_mismatch": "このホストは、このエントリのゲートウェイおよびサイトに対応していません。",
-      "unknown": "不明なエラー。"
+      "unique_id_mismatch": "このホストは、このエントリのゲートウェイおよびサイトに対応していません。"
     }
   },
   "exceptions": {

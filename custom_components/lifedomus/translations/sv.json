@@ -104,8 +104,7 @@
       "no_user_configured": "Ingen användare konfigurerad för denna plats.",
       "reauth_successful": "Omautentisering slutförd.",
       "reconfigure_successful": "Omkonfiguration slutförd. Posten uppdaterades.",
-      "unique_id_mismatch": "Värden leder inte till gatewayen och platsen för denna post.",
-      "unknown": "Okänt fel."
+      "unique_id_mismatch": "Värden leder inte till gatewayen och platsen för denna post."
     }
   },
   "exceptions": {

@@ -1,0 +1,9 @@
+<return>
+  <site_key>SITE_00000000000000000000000000000000001</site_key>
+  <label>Home</label>
+  <currency>EUR</currency>
+  <dateFormat>dd/MM/yyyy</dateFormat>
+  <timeFormat>HH:mm</timeFormat>
+  <order_view>1</order_view>
+  <deft>true</deft>
+</return>

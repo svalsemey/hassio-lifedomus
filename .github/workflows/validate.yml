@@ -30,6 +30,23 @@ jobs:
         with:
           category: integration
 
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - name: Install test requirements
+        run: pip install -r requirements_test.txt
+      - name: Run tests
+        run: pytest --cov --cov-report=term-missing
+
   json-validate:
     name: Validate translation JSON
     runs-on: ubuntu-latest

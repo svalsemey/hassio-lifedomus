@@ -104,8 +104,7 @@
       "no_user_configured": "No hay ningún usuario configurado para este sitio.",
       "reauth_successful": "Reautenticación completada.",
       "reconfigure_successful": "Reconfiguración completada. La entrada se actualizó.",
-      "unique_id_mismatch": "El host no corresponde a la pasarela y al sitio de esta entrada.",
-      "unknown": "Error desconocido."
+      "unique_id_mismatch": "El host no corresponde a la pasarela y al sitio de esta entrada."
     }
   },
   "exceptions": {

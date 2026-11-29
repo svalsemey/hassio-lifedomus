@@ -104,8 +104,7 @@
       "no_user_configured": "此站点未配置任何用户。",
       "reauth_successful": "重新验证身份已完成。",
       "reconfigure_successful": "重新配置完成。条目已更新。",
-      "unique_id_mismatch": "该主机无法连接到此条目的网关和站点。",
-      "unknown": "未知错误。"
+      "unique_id_mismatch": "该主机无法连接到此条目的网关和站点。"
     }
   },
   "exceptions": {

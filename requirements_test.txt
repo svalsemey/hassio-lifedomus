@@ -1,0 +1,6 @@
+# Test dependencies, aligned with the minimum supported Home Assistant version.
+pytest-homeassistant==2026.11.3
+pytest-cov==7.1.0
+# Integration requirements (manifest.json), installed explicitly for the tests.
+asyncssh==2.24.2
+defusedxml==0.7.1

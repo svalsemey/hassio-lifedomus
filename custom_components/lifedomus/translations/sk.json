@@ -104,8 +104,7 @@
       "no_user_configured": "Pre túto lokalitu nie je nakonfigurovaný používateľ.",
       "reauth_successful": "Opätovné overenie dokončené.",
       "reconfigure_successful": "Rekonfigurácia dokončená. Položka bola aktualizovaná.",
-      "unique_id_mismatch": "Hostiteľ nevedie k bráne a lokalite tejto položky.",
-      "unknown": "Neznáma chyba."
+      "unique_id_mismatch": "Hostiteľ nevedie k bráne a lokalite tejto položky."
     }
   },
   "exceptions": {

@@ -104,8 +104,7 @@
       "no_user_configured": "No user configured on this site.",
       "reauth_successful": "Reauthentication completed.",
       "reconfigure_successful": "Reconfiguration completed. The entry was updated.",
-      "unique_id_mismatch": "The host does not lead to the gateway and site of this entry.",
-      "unknown": "Unknown error."
+      "unique_id_mismatch": "The host does not lead to the gateway and site of this entry."
     }
   },
   "exceptions": {

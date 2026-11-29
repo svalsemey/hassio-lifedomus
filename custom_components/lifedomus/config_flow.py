@@ -68,6 +68,10 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    # Authenticated client, set once the password is accepted; the alarm code
+    # step is only reached afterwards.
+    _api: LifedomusApi
+
     def __init__(self) -> None:
         """Initialize the flow state collected across steps."""
         self._host = ""
@@ -79,8 +83,6 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         self._password = ""
         self._gateway_choices: dict[str, str] = {}
         self._sites: dict[str, str] = {}
-        # Authenticated client, available once the password step succeeded.
-        self._api: LifedomusApi | None = None
         self._alarm_device_key: str | None = None
         # None keeps the stored code during reconfiguration; "" clears it.
         self._alarm_code: str | None = None
@@ -346,10 +348,10 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def _async_detect_alarm_device(self, api: LifedomusApi) -> str | None:
+    async def _async_detect_alarm_device(self) -> str | None:
         """Return the key of the first alarm panel of the site, if any."""
         try:
-            returns = await api.async_request(
+            returns = await self._api.async_request(
                 namespace="Mobile",
                 action="GetDevicesFromCatg",
                 params={"category_clsid": LdDeviceCategory.SURVEILLANCE_PROTECTION},
@@ -359,20 +361,18 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             return None
         return next(
             (
-                api.txt("device_key", dev_el)
+                self._api.txt("device_key", dev_el)
                 for ret in returns
                 for dev_el in ret.findall("device")
-                if api.txt("device_key", dev_el)
+                if self._api.txt("device_key", dev_el)
             ),
             None,
         )
 
-    async def _async_verify_alarm_code(
-        self, api: LifedomusApi, code: str
-    ) -> str | None:
+    async def _async_verify_alarm_code(self, code: str) -> str | None:
         """Check that the gateway grants USER access for the code; return an error key otherwise."""
         try:
-            returns = await api.async_request(
+            returns = await self._api.async_request(
                 namespace="Mobile",
                 action="GetAlarmeAccessLevel",
                 params={
@@ -408,11 +408,8 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         during reconfiguration unless clearing is requested. A non-empty code
         must be 6 digits and is verified against the gateway before being saved.
         """
-        if (api := self._api) is None:
-            return self.async_abort(reason="unknown")
-
         if user_input is None:
-            self._alarm_device_key = await self._async_detect_alarm_device(api)
+            self._alarm_device_key = await self._async_detect_alarm_device()
             if self._alarm_device_key is None:
                 return await self._async_finish()
             return self._show_alarm_code_form()
@@ -425,7 +422,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self._async_finish()
         if not ALARM_CODE_PATTERN.fullmatch(code):
             return self._show_alarm_code_form({CONF_ALARM_CODE: "invalid_alarm_code"})
-        if (error := await self._async_verify_alarm_code(api, code)) is not None:
+        if (error := await self._async_verify_alarm_code(code)) is not None:
             return self._show_alarm_code_form({"base": error})
         self._alarm_code = code
         return await self._async_finish()

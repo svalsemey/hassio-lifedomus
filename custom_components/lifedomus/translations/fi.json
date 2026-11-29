@@ -104,8 +104,7 @@
       "no_user_configured": "Tälle sivustolle ei ole määritetty käyttäjää.",
       "reauth_successful": "Uudelleentodennus valmis.",
       "reconfigure_successful": "Uudelleenkonfigurointi valmis. Tietue päivitettiin.",
-      "unique_id_mismatch": "Isäntä ei johda tämän tietueen yhdyskäytävään ja sivustoon.",
-      "unknown": "Tuntematon virhe."
+      "unique_id_mismatch": "Isäntä ei johda tämän tietueen yhdyskäytävään ja sivustoon."
     }
   },
   "exceptions": {

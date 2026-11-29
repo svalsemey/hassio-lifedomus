@@ -104,8 +104,7 @@
       "no_user_configured": "לא הוגדר משתמש עבור אתר זה.",
       "reauth_successful": "האימות מחדש הושלם.",
       "reconfigure_successful": "ההגדרה מחדש הושלמה. הערך עודכן.",
-      "unique_id_mismatch": "המארח אינו מוביל לשער ולאתר של ערך זה.",
-      "unknown": "שגיאה לא ידועה."
+      "unique_id_mismatch": "המארח אינו מוביל לשער ולאתר של ערך זה."
     }
   },
   "exceptions": {

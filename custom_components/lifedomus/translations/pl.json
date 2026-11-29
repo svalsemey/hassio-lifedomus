@@ -104,8 +104,7 @@
       "no_user_configured": "Dla tej witryny nie skonfigurowano użytkownika.",
       "reauth_successful": "Ponowne uwierzytelnienie zakończone.",
       "reconfigure_successful": "Rekonfiguracja zakończona. Wpis został zaktualizowany.",
-      "unique_id_mismatch": "Host nie prowadzi do bramki i witryny tego wpisu.",
-      "unknown": "Nieznany błąd."
+      "unique_id_mismatch": "Host nie prowadzi do bramki i witryny tego wpisu."
     }
   },
   "exceptions": {

@@ -104,8 +104,7 @@
       "no_user_configured": "Bu site için yapılandırılmış kullanıcı yok.",
       "reauth_successful": "Yeniden kimlik doğrulama tamamlandı.",
       "reconfigure_successful": "Yeniden yapılandırma tamamlandı. Girdi güncellendi.",
-      "unique_id_mismatch": "Ana bilgisayar bu girdinin ağ geçidine ve sitesine ulaşmıyor.",
-      "unknown": "Bilinmeyen hata."
+      "unique_id_mismatch": "Ana bilgisayar bu girdinin ağ geçidine ve sitesine ulaşmıyor."
     }
   },
   "exceptions": {

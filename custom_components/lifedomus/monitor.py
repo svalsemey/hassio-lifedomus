@@ -130,8 +130,8 @@ class LifedomusMonitor:
         """Start the background monitor task."""
         if self._task is None:
             self._stopping.clear()
-            self._task = self._hass.loop.create_task(
-                self._runner(), name="lifedomus_monitor"
+            self._task = self._entry.async_create_background_task(
+                self._hass, self._runner(), "lifedomus_monitor"
             )
 
     @property
