@@ -104,8 +104,7 @@
       "no_user_configured": "Aucun utilisateur configuré sur ce site.",
       "reauth_successful": "Ré-authentification terminée.",
       "reconfigure_successful": "Reconfiguration terminée. L’entrée a été mise à jour.",
-      "unique_id_mismatch": "Cet hôte ne correspond pas à la passerelle et au site de cette entrée.",
-      "unknown": "Erreur inconnue."
+      "unique_id_mismatch": "Cet hôte ne correspond pas à la passerelle et au site de cette entrée."
     }
   },
   "exceptions": {

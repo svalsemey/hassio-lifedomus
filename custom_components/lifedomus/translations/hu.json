@@ -104,8 +104,7 @@
       "no_user_configured": "Ehhez a helyszínhez nincs konfigurált felhasználó.",
       "reauth_successful": "Az újrahitelesítés befejeződött.",
       "reconfigure_successful": "Újrakonfigurálás befejeződött. A bejegyzés frissítve lett.",
-      "unique_id_mismatch": "A host nem ehhez a bejegyzéshez tartozó átjáróhoz és helyszínhez vezet.",
-      "unknown": "Ismeretlen hiba."
+      "unique_id_mismatch": "A host nem ehhez a bejegyzéshez tartozó átjáróhoz és helyszínhez vezet."
     }
   },
   "exceptions": {

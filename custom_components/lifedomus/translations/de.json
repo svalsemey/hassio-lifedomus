@@ -104,8 +104,7 @@
       "no_user_configured": "Für diesen Standort ist kein Benutzer konfiguriert.",
       "reauth_successful": "Erneute Authentifizierung abgeschlossen.",
       "reconfigure_successful": "Neukonfiguration abgeschlossen. Der Eintrag wurde aktualisiert.",
-      "unique_id_mismatch": "Der Host führt nicht zum Gateway und Standort dieses Eintrags.",
-      "unknown": "Unbekannter Fehler."
+      "unique_id_mismatch": "Der Host führt nicht zum Gateway und Standort dieses Eintrags."
     }
   },
   "exceptions": {

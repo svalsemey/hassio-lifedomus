@@ -104,8 +104,7 @@
       "no_user_configured": "لا يوجد مستخدم مهيأ لهذا الموقع.",
       "reauth_successful": "اكتملت إعادة المصادقة.",
       "reconfigure_successful": "اكتملت إعادة التهيئة. تم تحديث الإدخال.",
-      "unique_id_mismatch": "المضيف لا يؤدي إلى بوابة وموقع هذا الإدخال.",
-      "unknown": "خطأ غير معروف."
+      "unique_id_mismatch": "المضيف لا يؤدي إلى بوابة وموقع هذا الإدخال."
     }
   },
   "exceptions": {

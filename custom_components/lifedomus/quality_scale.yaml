@@ -8,7 +8,7 @@ rules:
     status: todo
     comment: Submit the logo and icon to the custom_integrations folder of home-assistant/brands.
   common-modules: done
-  config-flow-test-coverage: todo
+  config-flow-test-coverage: done
   config-flow: done
   dependency-transparency: done
   docs-actions:
@@ -37,7 +37,9 @@ rules:
   log-when-unavailable: done
   parallel-updates: done
   reauthentication-flow: done
-  test-coverage: todo
+  test-coverage:
+    status: todo
+    comment: The config flow and the setup are covered; platforms, coordinators, diagnostics and the push monitor still need tests.
 
   # Gold
   devices: done

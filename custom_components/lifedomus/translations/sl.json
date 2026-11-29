@@ -104,8 +104,7 @@
       "no_user_configured": "Za to mesto ni konfiguriran uporabnik.",
       "reauth_successful": "Ponovna avtentikacija končana.",
       "reconfigure_successful": "Ponovna konfiguracija končana. Vnos je bil posodobljen.",
-      "unique_id_mismatch": "Gostitelj ne vodi do prehoda in mesta tega vnosa.",
-      "unknown": "Neznana napaka."
+      "unique_id_mismatch": "Gostitelj ne vodi do prehoda in mesta tega vnosa."
     }
   },
   "exceptions": {

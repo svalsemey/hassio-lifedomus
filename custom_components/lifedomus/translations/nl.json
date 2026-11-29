@@ -104,8 +104,7 @@
       "no_user_configured": "Geen gebruiker geconfigureerd voor deze site.",
       "reauth_successful": "Herauthenticatie voltooid.",
       "reconfigure_successful": "Herconfiguratie voltooid. De invoer is bijgewerkt.",
-      "unique_id_mismatch": "De host leidt niet naar de gateway en site van deze invoer.",
-      "unknown": "Onbekende fout."
+      "unique_id_mismatch": "De host leidt niet naar de gateway en site van deze invoer."
     }
   },
   "exceptions": {

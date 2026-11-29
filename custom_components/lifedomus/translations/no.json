@@ -104,8 +104,7 @@
       "no_user_configured": "Ingen bruker konfigurert for dette området.",
       "reauth_successful": "Ny autentisering fullført.",
       "reconfigure_successful": "Rekonfigurering fullført. Oppføringen ble oppdatert.",
-      "unique_id_mismatch": "Verten fører ikke til gatewayen og området for denne oppføringen.",
-      "unknown": "Ukjent feil."
+      "unique_id_mismatch": "Verten fører ikke til gatewayen og området for denne oppføringen."
     }
   },
   "exceptions": {

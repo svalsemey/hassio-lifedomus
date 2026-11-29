@@ -104,8 +104,7 @@
       "no_user_configured": "Nessun utente configurato per questo sito.",
       "reauth_successful": "Riautenticazione completata.",
       "reconfigure_successful": "Riconfigurazione completata. La voce è stata aggiornata.",
-      "unique_id_mismatch": "L'host non porta al gateway e al sito di questa voce.",
-      "unknown": "Errore sconosciuto."
+      "unique_id_mismatch": "L'host non porta al gateway e al sito di questa voce."
     }
   },
   "exceptions": {

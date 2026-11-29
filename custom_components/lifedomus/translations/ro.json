@@ -104,8 +104,7 @@
       "no_user_configured": "Niciun utilizator configurat pentru acest site.",
       "reauth_successful": "Reautentificare finalizată.",
       "reconfigure_successful": "Reconfigurare finalizată. Intrarea a fost actualizată.",
-      "unique_id_mismatch": "Gazda nu duce la gateway-ul și site-ul acestei intrări.",
-      "unknown": "Eroare necunoscută."
+      "unique_id_mismatch": "Gazda nu duce la gateway-ul și site-ul acestei intrări."
     }
   },
   "exceptions": {

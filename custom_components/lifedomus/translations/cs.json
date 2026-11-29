@@ -104,8 +104,7 @@
       "no_user_configured": "Na této lokalitě není nakonfigurován žádný uživatel.",
       "reauth_successful": "Opětovné ověření dokončeno.",
       "reconfigure_successful": "Překonfigurování dokončeno. Položka byla aktualizována.",
-      "unique_id_mismatch": "Hostitel nevede k bráně a lokalitě tohoto záznamu.",
-      "unknown": "Neznámá chyba."
+      "unique_id_mismatch": "Hostitel nevede k bráně a lokalitě tohoto záznamu."
     }
   },
   "exceptions": {

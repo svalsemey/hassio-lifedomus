@@ -104,8 +104,7 @@
       "no_user_configured": "Ingen bruger konfigureret til dette site.",
       "reauth_successful": "Ny godkendelse fuldført.",
       "reconfigure_successful": "Rekonfiguration fuldført. Posten blev opdateret.",
-      "unique_id_mismatch": "Værten fører ikke til gatewayen og sitet for denne post.",
-      "unknown": "Ukendt fejl."
+      "unique_id_mismatch": "Værten fører ikke til gatewayen og sitet for denne post."
     }
   },
   "exceptions": {
