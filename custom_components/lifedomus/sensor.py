@@ -54,22 +54,13 @@ from .entity import LifedomusEntity, LifedomusSystemVariableEntity
 PARALLEL_UPDATES = 0
 
 
-def normalize_operating_mode_value(mode: str | None) -> str | None:
-    """Normalize raw operating mode values to translation state keys.
-
-    Translations are defined with lowercase keys using snake-case for consistency.
-    """
-    if not mode:
-        return None
-    raw = mode.strip().upper()
-    mapping = {
-        LD_VALUE_ALARM_MODE_ARMED_FULL: "full_arming",
-        LD_VALUE_ALARM_MODE_ARMED_PARTIAL: "partial_arming",
-        LD_VALUE_ALARM_MODE_STOP: "stop",
-        LD_VALUE_ALARM_MODE_MAINTENANCE: "maintenance",
-    }
-    # Default: fall back to lowercase of the raw value to keep a stable key
-    return mapping.get(raw, raw.lower())
+# Translation state keys of the alarm operating modes, keyed by raw gateway value.
+ALARM_OPERATING_MODE_STATES: Final[dict[str, str]] = {
+    LD_VALUE_ALARM_MODE_ARMED_FULL: "full_arming",
+    LD_VALUE_ALARM_MODE_ARMED_PARTIAL: "partial_arming",
+    LD_VALUE_ALARM_MODE_STOP: "stop",
+    LD_VALUE_ALARM_MODE_MAINTENANCE: "maintenance",
+}
 
 
 @dataclass(slots=True)
@@ -169,9 +160,11 @@ class LifedomusRawSensor(LifedomusEntity[LdRawSensor], SensorEntity):
 
 
 class LifedomusAlarmOperatingModeSensor(LifedomusEntity[LdAlarmDevice], SensorEntity):
-    """Alarm 'Operating mode' sensor (text)."""
+    """Alarm 'Operating mode' sensor, one enumerated state per known mode."""
 
     _attr_translation_key = "operating_mode"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(ALARM_OPERATING_MODE_STATES.values())
 
     def __init__(
         self,
@@ -185,8 +178,10 @@ class LifedomusAlarmOperatingModeSensor(LifedomusEntity[LdAlarmDevice], SensorEn
         self._apply_device_snapshot(device)
 
     def _apply_device_snapshot(self, device: LdAlarmDevice) -> None:
-        """Normalize the mode to its translation state key."""
-        self._attr_native_value = normalize_operating_mode_value(device.operating_mode)
+        """Map the raw mode to its state key; an unknown mode leaves the state unknown."""
+        self._attr_native_value = ALARM_OPERATING_MODE_STATES.get(
+            (device.operating_mode or "").strip().upper()
+        )
 
 
 class LifedomusEnergyMeterSensor(LifedomusEntity[LdEnergyMeter], SensorEntity):

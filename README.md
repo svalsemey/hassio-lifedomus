@@ -26,7 +26,7 @@ It offers zero-configuration discovery, secure local communication, efficient co
   - Climate: thermostats (direct setpoint, 6-position and heat mode presets, on/off regulation)
   - Cover: motors (shutters) with UP/DOWN/STOP and exact position
   - Light: RGBWW LED strips, dimmable and on/off devices
-  - Sensor: raw measurement devices, alarm “Operating mode” sensors and hub system variables
+  - Sensor: raw measurement devices, heating manager energy consumption, alarm “Operating mode” sensors and hub system variables
   - Switch: alarm zones enable/disable
 - Translations available (en, fr, and many others)
 - iot_class: local_push (with a resilient SSH monitoring tunnel)
@@ -145,7 +145,8 @@ automation:
 
 - Sensor
   - Raw measurement devices in category CLSID-DEVC-M-CS (value + unit)
-  - Alarm Operating mode as text sensor with a mode-dependent icon
+  - Heating manager energy consumption (CLSID-DEVC-M-CP13): cumulative total in Wh from `Mobile/GetTotalDataValue`, usable in the Energy dashboard; the measurement date and the value and date of the last reset are exposed as attributes
+  - Alarm Operating mode as an enumerated sensor (Disarmed, Partially armed, All zones armed, Maintenance mode) with a mode-dependent icon; an unrecognized mode is reported as unknown
   - Hub system variables as diagnostic entities: uptime, plus date, time, sun position and sun times (disabled by default)
 
 - Switch

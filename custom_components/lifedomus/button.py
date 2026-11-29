@@ -16,7 +16,7 @@ from operator import attrgetter
 from typing import Final
 from xml.etree.ElementTree import Element
 
-from homeassistant.components.button import ButtonEntity
+from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -48,38 +48,37 @@ class LdPushButtonDevice:
     push_prop_clsid: str | None
 
 
-@dataclass(frozen=True, slots=True)
-class _AlarmActionSpec:
-    """Specification of one alarm action button.
+@dataclass(frozen=True, kw_only=True)
+class LdAlarmButtonEntityDescription(ButtonEntityDescription):
+    """Describe an alarm action button.
 
-    Attributes:
-        key: Suffix of the unique id.
-        translation_key: Key of the entity name in the translation files.
-        action_clsid: Action sent on press.
-        prop_of: Returns the property CLSID carrying the action, from the alarm snapshot.
+    The key is the suffix of the unique id. action_clsid is the action sent on
+    press; prop_of returns the property CLSID carrying it, from the alarm
+    snapshot.
     """
 
-    key: str
-    translation_key: str
     action_clsid: str
     prop_of: Callable[[LdAlarmDevice], str | None]
 
 
-ALARM_ACTION_SPECS: Final[tuple[_AlarmActionSpec, ...]] = (
-    _AlarmActionSpec(
-        "full_arming",
-        "alarm_full_arming",
-        LD_ACTION_ALARM_FULL_ARMING,
-        attrgetter("prop_operating_mode"),
+ALARM_BUTTONS: Final[tuple[LdAlarmButtonEntityDescription, ...]] = (
+    LdAlarmButtonEntityDescription(
+        key="full_arming",
+        translation_key="alarm_full_arming",
+        action_clsid=LD_ACTION_ALARM_FULL_ARMING,
+        prop_of=attrgetter("prop_operating_mode"),
     ),
-    _AlarmActionSpec(
-        "stop", "alarm_stop", LD_ACTION_ALARM_STOP, attrgetter("prop_operating_mode")
+    LdAlarmButtonEntityDescription(
+        key="stop",
+        translation_key="alarm_stop",
+        action_clsid=LD_ACTION_ALARM_STOP,
+        prop_of=attrgetter("prop_operating_mode"),
     ),
-    _AlarmActionSpec(
-        "ack_events",
-        "alarm_ack_events",
-        LD_ACTION_ALARM_EVENTS_ACKNOWLEDGE,
-        attrgetter("prop_ack_events"),
+    LdAlarmButtonEntityDescription(
+        key="ack_events",
+        translation_key="alarm_ack_events",
+        action_clsid=LD_ACTION_ALARM_EVENTS_ACKNOWLEDGE,
+        prop_of=attrgetter("prop_ack_events"),
     ),
 )
 
@@ -151,25 +150,28 @@ class LifedomusPushButton(LifedomusEntity[LdPushButtonDevice], ButtonEntity):
 class LifedomusAlarmActionButton(LifedomusEntity[LdAlarmDevice], ButtonEntity):
     """Alarm action button (Full arming, Stop, Acknowledge events)."""
 
+    entity_description: LdAlarmButtonEntityDescription
+
     def __init__(
         self,
         coordinator: LdCoordinator[LdAlarmDevice],
         device: LdAlarmDevice,
         runtime: LifedomusRuntimeData,
-        spec: _AlarmActionSpec,
+        description: LdAlarmButtonEntityDescription,
     ) -> None:
         """Initialize the alarm action button."""
         super().__init__(coordinator, device, runtime)
-        self._spec = spec
+        self.entity_description = description
         self._alarm_code = runtime.alarm_code
-        self._attr_unique_id = f"{device.device_key}::alarm_btn::{spec.key}"
-        self._attr_translation_key = spec.translation_key
+        self._attr_unique_id = f"{device.device_key}::alarm_btn::{description.key}"
 
     @property
     def _prop_clsid(self) -> str | None:
         """Return the property carrying the action, when the alarm exposes it."""
         return (
-            self._spec.prop_of(device) if (device := self.device) is not None else None
+            self.entity_description.prop_of(device)
+            if (device := self.device) is not None
+            else None
         )
 
     @property
@@ -182,7 +184,7 @@ class LifedomusAlarmActionButton(LifedomusEntity[LdAlarmDevice], ButtonEntity):
         if (prop_clsid := self._prop_clsid) is not None:
             await self._async_execute_action(
                 prop_clsid,
-                self._spec.action_clsid,
+                self.entity_description.action_clsid,
                 build_action_descriptor({"password": self._alarm_code}),
             )
 
@@ -199,8 +201,8 @@ async def async_setup_entry(
         for device in runtime.push_button.data.values()
     ]
     entities.extend(
-        LifedomusAlarmActionButton(runtime.alarm, device, runtime, spec)
+        LifedomusAlarmActionButton(runtime.alarm, device, runtime, description)
         for device in runtime.alarm.data.values()
-        for spec in ALARM_ACTION_SPECS
+        for description in ALARM_BUTTONS
     )
     async_add_entities(entities)

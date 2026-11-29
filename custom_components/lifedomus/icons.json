@@ -104,6 +104,17 @@
         }
       }
     },
+    "button": {
+      "alarm_ack_events": {
+        "default": "mdi:bell-check"
+      },
+      "alarm_full_arming": {
+        "default": "mdi:shield-lock"
+      },
+      "alarm_stop": {
+        "default": "mdi:shield-off"
+      }
+    },
     "sensor": {
       "operating_mode": {
         "default": "mdi:shield-home",
