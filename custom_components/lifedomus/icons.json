@@ -1,0 +1,158 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "state_alarm_alert_delayed": {
+        "default": "mdi:timer-outline",
+        "state": {
+          "on": "mdi:timer-alert"
+        }
+      },
+      "state_alarm_alert_silent": {
+        "default": "mdi:bell",
+        "state": {
+          "on": "mdi:bell-off"
+        }
+      },
+      "state_alarm_intrusion": {
+        "default": "mdi:home-outline",
+        "state": {
+          "on": "mdi:home-alert"
+        }
+      },
+      "state_alarm_warn_battery": {
+        "default": "mdi:battery",
+        "state": {
+          "on": "mdi:battery-alert"
+        }
+      },
+      "state_alarm_warn_entrances_open": {
+        "default": "mdi:door-closed",
+        "state": {
+          "on": "mdi:door-open"
+        }
+      },
+      "state_alarm_warn_event_unacknowledged": {
+        "default": "mdi:bell-outline",
+        "state": {
+          "on": "mdi:bell-alert"
+        }
+      },
+      "state_alarm_warn_fault_technical": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:alert-circle"
+        }
+      },
+      "state_alarm_warn_link_video": {
+        "default": "mdi:video-check",
+        "state": {
+          "on": "mdi:video-off"
+        }
+      },
+      "state_alarm_warn_monitoring": {
+        "default": "mdi:access-point-check",
+        "state": {
+          "on": "mdi:access-point-remove"
+        }
+      },
+      "state_alarm_warn_power": {
+        "default": "mdi:power-plug",
+        "state": {
+          "on": "mdi:power-plug-off"
+        }
+      },
+      "state_alarm_warn_products_inhibited": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:cancel"
+        }
+      },
+      "state_alarm_warn_removal_doubt": {
+        "default": "mdi:shield-check",
+        "state": {
+          "on": "mdi:shield-alert"
+        }
+      },
+      "state_alarm_warn_self_protection": {
+        "default": "mdi:shield-check",
+        "state": {
+          "on": "mdi:shield-alert"
+        }
+      },
+      "state_alarm_warn_sim": {
+        "default": "mdi:sim",
+        "state": {
+          "on": "mdi:sim-alert"
+        }
+      },
+      "state_alarm_warn_telecommunication": {
+        "default": "mdi:lan-connect",
+        "state": {
+          "on": "mdi:lan-disconnect"
+        }
+      },
+      "state_alarm_warn_telemonitoring": {
+        "default": "mdi:account-eye-outline",
+        "state": {
+          "on": "mdi:account-eye"
+        }
+      },
+      "state_triggered": {
+        "default": "mdi:alarm-light-off",
+        "state": {
+          "on": "mdi:alarm-light"
+        }
+      }
+    },
+    "sensor": {
+      "operating_mode": {
+        "default": "mdi:shield-home",
+        "state": {
+          "full_arming": "mdi:shield",
+          "maintenance": "mdi:wrench",
+          "partial_arming": "mdi:shield-half-full",
+          "stop": "mdi:shield-off-outline"
+        }
+      },
+      "system_var_date": {
+        "default": "mdi:calendar-today"
+      },
+      "system_var_day_of_month": {
+        "default": "mdi:calendar-today"
+      },
+      "system_var_day_of_week": {
+        "default": "mdi:calendar-today"
+      },
+      "system_var_month": {
+        "default": "mdi:calendar-month"
+      },
+      "system_var_solar_azimuth": {
+        "default": "mdi:sun-compass"
+      },
+      "system_var_solar_elevation": {
+        "default": "mdi:sun-angle"
+      },
+      "system_var_time": {
+        "default": "mdi:clock-outline"
+      },
+      "system_var_time_solarnoon": {
+        "default": "mdi:sun-clock"
+      },
+      "system_var_time_sunlight": {
+        "default": "mdi:sun-clock"
+      },
+      "system_var_time_sunrise": {
+        "default": "mdi:weather-sunset-up"
+      },
+      "system_var_time_sunset": {
+        "default": "mdi:weather-sunset-down"
+      },
+      "system_var_uptime": {
+        "default": "mdi:timer-outline"
+      },
+      "system_var_year": {
+        "default": "mdi:calendar"
+      }
+    }
+  }
+}

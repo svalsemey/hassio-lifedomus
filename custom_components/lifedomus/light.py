@@ -232,22 +232,18 @@ class _LdBaseLight(LifedomusEntity[LdLightDevice], LightEntity):
         self._apply_device_snapshot(device)
 
     def _apply_device_snapshot(self, device: LdLightDevice) -> None:
-        """Apply the coordinator snapshot to HA attributes."""
-        # is_on must always be bool for HA. When unknown, default to False and mark as assumed
-        if device.is_on is None:
-            self._attr_is_on = False
-            self._attr_assumed_state = True
-            self._attr_icon = "mdi:lightbulb-question"
-        else:
-            self._attr_is_on = device.is_on
-            self._attr_assumed_state = False
-            self._attr_icon = None
+        """Apply the coordinator snapshot to HA attributes.
+
+        An unknown power state is reported as unknown and flagged as assumed,
+        so both the turn on and turn off controls stay available.
+        """
+        self._attr_is_on = device.is_on
+        self._attr_assumed_state = device.is_on is None
 
     def _write_optimistic_power(self, is_on: bool) -> None:
-        """Publish an optimistic on/off state and restore the default icon."""
+        """Publish an optimistic on/off state."""
         self._attr_is_on = is_on
         self._attr_assumed_state = False
-        self._attr_icon = None
         self.async_write_ha_state()
 
     async def async_turn_on(self, **_kwargs: Any) -> None:

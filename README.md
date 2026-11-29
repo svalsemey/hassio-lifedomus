@@ -21,12 +21,12 @@ It offers zero-configuration discovery, secure local communication, efficient co
 - Manual removal of devices no longer reported by the gateway
 - Local push (SSH tunnel + XML dispatcher) to minimize polling where possible
 - Supported platforms:
-  - Binary Sensor: detectors, heat demand indicators, plus alarm boolean states with icon and fault attributes
+  - Binary Sensor: detectors, heat demand indicators, alarm boolean states with fault attributes, and hub Internet access
   - Button: native push buttons and alarm action buttons (Full arming, Stop, Acknowledge events)
   - Climate: thermostats (direct setpoint, 6-position and heat mode presets, on/off regulation)
   - Cover: motors (shutters) with UP/DOWN/STOP and exact position
   - Light: RGBWW LED strips, dimmable and on/off devices
-  - Sensor: raw measurement devices and alarm “Operating mode” sensors
+  - Sensor: raw measurement devices, alarm “Operating mode” sensors and hub system variables
   - Switch: alarm zones enable/disable
 - Translations available (en, fr, and many others)
 - iot_class: local_push (with a resilient SSH monitoring tunnel)
@@ -111,7 +111,9 @@ automation:
 - Binary Sensor
   - Detectors (category CLSID-DEVC-S-DT) with robust boolean parsing
   - Heat demand indicators (CLSID-DEVC-A-CC15): read-only `heat` binary sensor fed by the shared climate coordinator
-  - Alarm boolean states (mapping from CLSID states), with icons and extra attributes (fault objects) when authorized
+  - Alarm boolean states (mapping from CLSID states), with state-dependent icons and extra attributes (fault objects) when authorized
+    - Warning states (battery, power, SIM card, tampering, unreachable products, …) are diagnostic entities
+  - Hub Internet access (connectivity), diagnostic entity
 
 - Button
   - Native push buttons (CLSID-DEVC-A-PC), action: `CLSID-ACTION-PUSH`
@@ -139,10 +141,12 @@ automation:
     - The warm-white channel is never written at 0 (floored to 1): the gateway treats a zero warm-white level as a switch-off command, which saturated colours from the Home Assistant colour picker would otherwise trigger
   - Dimmable: value action on `CLSID-DEVC-PROP-DIMMER-VA-POS`
   - On/off: TOR switch on `CLSID-DEVC-PROP-TOR-SW`
+  - When the gateway reports no power state, the light state is unknown and both turn on and turn off controls are offered
 
 - Sensor
   - Raw measurement devices in category CLSID-DEVC-M-CS (value + unit)
-  - Alarm Operating mode as text sensor with a context-aware icon
+  - Alarm Operating mode as text sensor with a mode-dependent icon
+  - Hub system variables as diagnostic entities: uptime, plus date, time, sun position and sun times (disabled by default)
 
 - Switch
   - Alarm zone enable/disable with `CLSID-ACTION-ALARM-ZONE-ENABLE` / `…-DISABLE`

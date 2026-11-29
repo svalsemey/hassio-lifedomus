@@ -33,7 +33,7 @@ from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .alarm import ALARM_OPERATING_MODE_ICON_BY_VALUE, LdAlarmDevice
+from .alarm import LdAlarmDevice
 from .api import LifedomusApi, SystemVariableValue, parse_number
 from .const import (
     LD_CLSID_SYSTEM_VARIABLES,
@@ -169,7 +169,7 @@ class LifedomusRawSensor(LifedomusEntity[LdRawSensor], SensorEntity):
 
 
 class LifedomusAlarmOperatingModeSensor(LifedomusEntity[LdAlarmDevice], SensorEntity):
-    """Alarm 'Operating mode' sensor (text) with mode-specific icon."""
+    """Alarm 'Operating mode' sensor (text)."""
 
     _attr_translation_key = "operating_mode"
 
@@ -185,11 +185,8 @@ class LifedomusAlarmOperatingModeSensor(LifedomusEntity[LdAlarmDevice], SensorEn
         self._apply_device_snapshot(device)
 
     def _apply_device_snapshot(self, device: LdAlarmDevice) -> None:
-        """Normalize the mode for translations and pick the matching icon."""
+        """Normalize the mode to its translation state key."""
         self._attr_native_value = normalize_operating_mode_value(device.operating_mode)
-        self._attr_icon = ALARM_OPERATING_MODE_ICON_BY_VALUE.get(
-            (device.operating_mode or "").strip().upper(), "mdi:help-circle-outline"
-        )
 
 
 class LifedomusEnergyMeterSensor(LifedomusEntity[LdEnergyMeter], SensorEntity):

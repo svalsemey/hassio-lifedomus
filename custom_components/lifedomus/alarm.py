@@ -1,13 +1,20 @@
 """Alarm shared coordinator and models for Lifedomus.
 
 Parses alarm devices (category CLSID-DEVC-S-PR) and exposes a snapshot
-containing boolean states, operating mode, and zone list with labels.
+containing boolean states, operating mode, and zone list with labels. Also
+describes the alarm boolean states exposed as binary sensors.
 """
 
 from dataclasses import dataclass
 import logging
 from typing import Final
 from xml.etree.ElementTree import Element
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntityDescription,
+)
+from homeassistant.const import EntityCategory
 
 from .api import LifedomusApi, parse_bool
 from .const import (
@@ -41,10 +48,6 @@ from .const import (
     LD_STATE_ALARM_WARN_VIDEO_LINK,
     LD_STATE_ALARM_ZONESTATUS,
     LD_STATE_TRIGGERED,
-    LD_VALUE_ALARM_MODE_ARMED_FULL,
-    LD_VALUE_ALARM_MODE_ARMED_PARTIAL,
-    LD_VALUE_ALARM_MODE_MAINTENANCE,
-    LD_VALUE_ALARM_MODE_STOP,
     LdDeviceCategory,
 )
 from .coordinator import LdCoordinatorConfig
@@ -61,158 +64,127 @@ ALARM_FAULT_LABEL_TO_CATEGORY: Final[dict[str, str]] = {
     LD_LABEL_FAULT_TECHNICAL: "OTHERS",
 }
 
-# Icon mapping for alarm operating modes.
-ALARM_OPERATING_MODE_ICON_BY_VALUE: Final[dict[str, str]] = {
-    LD_VALUE_ALARM_MODE_ARMED_FULL: "mdi:shield",
-    LD_VALUE_ALARM_MODE_MAINTENANCE: "mdi:wrench",
-    LD_VALUE_ALARM_MODE_ARMED_PARTIAL: "mdi:shield-half-full",
-    LD_VALUE_ALARM_MODE_STOP: "mdi:shield-off-outline",
-}
-
-
 _LOGGER = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True)
-class AlarmBoolDef:
-    """Definition for an alarm boolean state mapping.
+@dataclass(frozen=True, kw_only=True)
+class LdAlarmBinarySensorEntityDescription(BinarySensorEntityDescription):
+    """Describe an alarm boolean state exposed as a binary sensor.
 
-    Fields:
-        translation_key: Key used by the translation files for the entity name.
-        device_class: Binary sensor device class name (string value) or None.
-        icon_on: Icon to display when the state is True.
-        icon_off: Icon to display when the state is False.
-        fault_label: Associated FAULT label used to fetch fault objects, or None.
+    The key is the state CLSID. fault_label is the FAULT label whose objects
+    are exposed while the state is active, or None.
     """
 
-    translation_key: str
-    device_class: str | None
-    icon_on: str
-    icon_off: str
-    fault_label: str | None
+    fault_label: str | None = None
 
 
-# Unified mapping for alarm-related boolean states.
-ALARM_BOOL_STATES: Final[dict[str, AlarmBoolDef]] = {
-    LD_STATE_ALARM_ALERT_DELAYED: AlarmBoolDef(
-        translation_key="state_alarm_alert_delayed",
-        device_class=None,
-        icon_on="mdi:timer-outline",
-        icon_off="mdi:timer-alert",
-        fault_label=None,
-    ),
-    LD_STATE_ALARM_ALERT_SILENT: AlarmBoolDef(
-        translation_key="state_alarm_alert_silent",
-        device_class=None,
-        icon_on="mdi:bell-off",
-        icon_off="mdi:bell",
-        fault_label=None,
-    ),
-    LD_STATE_ALARM_INTRUSION: AlarmBoolDef(
-        translation_key="state_alarm_intrusion",
-        device_class=None,
-        icon_on="mdi:home-alert",
-        icon_off="mdi:home-outline",
-        fault_label=None,
-    ),
-    LD_STATE_ALARM_WARN_BATTERY: AlarmBoolDef(
-        translation_key="state_alarm_warn_battery",
-        device_class="battery",
-        icon_on="mdi:battery-alert",
-        icon_off="mdi:battery",
-        fault_label=LD_LABEL_FAULT_BATTERY,
-    ),
-    LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED: AlarmBoolDef(
-        translation_key="state_alarm_warn_event_unacknowledged",
-        device_class="problem",
-        icon_on="mdi:bell-outline",
-        icon_off="mdi:bell-alert",
-        fault_label=None,
-    ),
-    LD_STATE_ALARM_WARN_INHIBITED: AlarmBoolDef(
-        translation_key="state_alarm_warn_products_inhibited",
-        device_class=None,
-        icon_on="mdi:cancel",
-        icon_off="mdi:check-circle-outline",
-        fault_label=LD_LABEL_FAULT_INHIBITION,
-    ),
-    LD_STATE_ALARM_WARN_MONITORING: AlarmBoolDef(
-        translation_key="state_alarm_warn_monitoring",
-        device_class="problem",
-        icon_on="mdi:access-point-remove",
-        icon_off="mdi:access-point-check",
-        fault_label=LD_LABEL_FAULT_MONITORING,
-    ),
-    LD_STATE_ALARM_WARN_OPENENTRANCES: AlarmBoolDef(
-        translation_key="state_alarm_warn_entrances_open",
-        device_class="opening",
-        icon_on="mdi:door-open",
-        icon_off="mdi:door-closed",
-        fault_label=LD_LABEL_FAULT_INTRUSION,
-    ),
-    LD_STATE_ALARM_WARN_POWER: AlarmBoolDef(
-        translation_key="state_alarm_warn_power",
-        device_class="problem",
-        icon_on="mdi:power-plug-off",
-        icon_off="mdi:power-plug",
-        fault_label=LD_LABEL_FAULT_POWER,
-    ),
-    LD_STATE_ALARM_WARN_REMOTE_COMMUNICATION: AlarmBoolDef(
-        translation_key="state_alarm_warn_telecommunication",
-        device_class="problem",
-        icon_on="mdi:lan-disconnect",
-        icon_off="mdi:lan-connect",
-        fault_label=LD_LABEL_FAULT_IP,
-    ),
-    LD_STATE_ALARM_WARN_REMOTE_MONITORING: AlarmBoolDef(
-        translation_key="state_alarm_warn_telemonitoring",
-        device_class="problem",
-        icon_on="mdi:account-eye",
-        icon_off="mdi:account-eye-outline",
-        fault_label=None,
-    ),
-    LD_STATE_ALARM_WARN_REMOVAL: AlarmBoolDef(
-        translation_key="state_alarm_warn_removal_doubt",
-        device_class="tamper",
-        icon_on="mdi:shield-alert",
-        icon_off="mdi:shield-check",
-        fault_label=None,
-    ),
-    LD_STATE_ALARM_WARN_SIM: AlarmBoolDef(
-        translation_key="state_alarm_warn_sim",
-        device_class="problem",
-        icon_on="mdi:sim-alert",
-        icon_off="mdi:sim",
-        fault_label=None,
-    ),
-    LD_STATE_ALARM_WARN_TAMPERING: AlarmBoolDef(
-        translation_key="state_alarm_warn_self_protection",
-        device_class="tamper",
-        icon_on="mdi:shield-alert",
-        icon_off="mdi:shield-check",
-        fault_label=LD_LABEL_FAULT_SELFPROTECTION,
-    ),
-    LD_STATE_ALARM_WARN_TECHNICALFAULT: AlarmBoolDef(
-        translation_key="state_alarm_warn_fault_technical",
-        device_class="problem",
-        icon_on="mdi:alert-circle",
-        icon_off="mdi:check-circle-outline",
-        fault_label=LD_LABEL_FAULT_TECHNICAL,
-    ),
-    LD_STATE_ALARM_WARN_VIDEO_LINK: AlarmBoolDef(
-        translation_key="state_alarm_warn_link_video",
-        device_class="problem",
-        icon_on="mdi:video-off",
-        icon_off="mdi:video-check",
-        fault_label=None,
-    ),
-    LD_STATE_TRIGGERED: AlarmBoolDef(
-        translation_key="state_triggered",
-        device_class=None,
-        icon_on="mdi:alarm-light",
-        icon_off="mdi:alarm-light-off",
-        fault_label=None,
-    ),
+# Alarm boolean states exposed as binary sensors, keyed by state CLSID.
+# Warning states describe the health of the alarm system and are diagnostic.
+ALARM_BOOL_STATES: Final[dict[str, LdAlarmBinarySensorEntityDescription]] = {
+    description.key: description
+    for description in (
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_ALERT_DELAYED,
+            translation_key="state_alarm_alert_delayed",
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_ALERT_SILENT,
+            translation_key="state_alarm_alert_silent",
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_INTRUSION,
+            translation_key="state_alarm_intrusion",
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_BATTERY,
+            translation_key="state_alarm_warn_battery",
+            device_class=BinarySensorDeviceClass.BATTERY,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_BATTERY,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED,
+            translation_key="state_alarm_warn_event_unacknowledged",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_INHIBITED,
+            translation_key="state_alarm_warn_products_inhibited",
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_INHIBITION,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_MONITORING,
+            translation_key="state_alarm_warn_monitoring",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_MONITORING,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_OPENENTRANCES,
+            translation_key="state_alarm_warn_entrances_open",
+            device_class=BinarySensorDeviceClass.OPENING,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_INTRUSION,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_POWER,
+            translation_key="state_alarm_warn_power",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_POWER,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_REMOTE_COMMUNICATION,
+            translation_key="state_alarm_warn_telecommunication",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_IP,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_REMOTE_MONITORING,
+            translation_key="state_alarm_warn_telemonitoring",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_REMOVAL,
+            translation_key="state_alarm_warn_removal_doubt",
+            device_class=BinarySensorDeviceClass.TAMPER,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_SIM,
+            translation_key="state_alarm_warn_sim",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_TAMPERING,
+            translation_key="state_alarm_warn_self_protection",
+            device_class=BinarySensorDeviceClass.TAMPER,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_SELFPROTECTION,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_TECHNICALFAULT,
+            translation_key="state_alarm_warn_fault_technical",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            fault_label=LD_LABEL_FAULT_TECHNICAL,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_ALARM_WARN_VIDEO_LINK,
+            translation_key="state_alarm_warn_link_video",
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        ),
+        LdAlarmBinarySensorEntityDescription(
+            key=LD_STATE_TRIGGERED,
+            translation_key="state_triggered",
+        ),
+    )
 }
 
 

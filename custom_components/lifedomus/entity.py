@@ -2,6 +2,7 @@
 
 import logging
 
+from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -99,6 +100,7 @@ class LifedomusSystemVariableEntity(Entity):
 
     _attr_should_poll = False
     _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, entry: LifedomusConfigEntry, variable_key: str) -> None:
         """Initialize the entity from the system variable configuration."""
@@ -111,7 +113,6 @@ class LifedomusSystemVariableEntity(Entity):
 
         self._attr_unique_id = f"{runtime.uuid}::system::{variable_key}"
         self._attr_translation_key = self._config.translation_key
-        self._attr_icon = self._config.icon
         self._attr_entity_registry_enabled_default = self._config.enabled
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, runtime.uuid)})
 

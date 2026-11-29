@@ -58,16 +58,12 @@ rules:
   dynamic-devices:
     status: todo
     comment: Entities are created at setup only; devices added to the gateway afterwards require a reload.
-  entity-category:
-    status: todo
-    comment: System variables and alarm warning states should be tagged DIAGNOSTIC.
+  entity-category: done
   entity-device-class: done
   entity-disabled-by-default: done
   entity-translations: done
   exception-translations: done
-  icon-translations:
-    status: todo
-    comment: Icons are set from code; move them to icons.json with state-based icons.
+  icon-translations: done
   reconfiguration-flow: done
   repair-issues:
     status: exempt

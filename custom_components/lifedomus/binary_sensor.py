@@ -37,7 +37,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .alarm import (
     ALARM_BOOL_STATES,
     ALARM_FAULT_LABEL_TO_CATEGORY,
-    AlarmBoolDef,
+    LdAlarmBinarySensorEntityDescription,
     LdAlarmDevice,
 )
 from .api import LifedomusApi, LifedomusApiError, SystemVariableValue
@@ -184,22 +184,6 @@ def _parse_alarm_history_objects(returns: list[Element]) -> list[dict[str, str]]
     return parsed
 
 
-def _device_class_from_string(name: str | None) -> BinarySensorDeviceClass | None:
-    """Return BinarySensorDeviceClass from its standard string value, or None on invalid input.
-
-    The alarm module stores device class as a string to avoid import cycles.
-    This helper converts those strings (e.g. 'battery', 'tamper') into the HA enum.
-    """
-    if not name:
-        return None
-    try:
-        # BinarySensorDeviceClass members have string values (e.g. 'battery');
-        # constructing the enum from the value is supported.
-        return BinarySensorDeviceClass(name)
-    except ValueError:
-        return None
-
-
 @dataclass(slots=True)
 class LdDetectorDevice:
     """Container for a parsed Lifedomus binary sensor."""
@@ -322,55 +306,46 @@ class LifedomusHeatingDemandBinarySensor(
 
 
 class LifedomusAlarmBinarySensor(LifedomusEntity[LdAlarmDevice], BinarySensorEntity):
-    """Alarm boolean state as a binary sensor with type-specific icon and detail attributes.
+    """Alarm boolean state as a binary sensor with detail attributes.
 
     Warning states tied to a fault label expose the matching fault objects in the
     'items' attribute; the unacknowledged events state exposes the alarm history
     entries. Details are fetched only while the state is active.
     """
 
+    entity_description: LdAlarmBinarySensorEntityDescription
+
     def __init__(
         self,
         coordinator: LdCoordinator[LdAlarmDevice],
         device: LdAlarmDevice,
         runtime: LifedomusRuntimeData,
-        state_clsid: str,
-        definition: AlarmBoolDef,
+        description: LdAlarmBinarySensorEntityDescription,
     ) -> None:
         """Initialize the alarm boolean entity."""
         super().__init__(coordinator, device, runtime)
+        self.entity_description = description
         self._api = runtime.api
         self._site_key = runtime.site_key
         self._alarm_code = runtime.alarm_code
-        self._state_clsid = state_clsid
-        self._definition = definition
-
-        self._fault_label = definition.fault_label
         self._fault_category = (
-            ALARM_FAULT_LABEL_TO_CATEGORY.get(definition.fault_label)
-            if definition.fault_label
+            ALARM_FAULT_LABEL_TO_CATEGORY.get(description.fault_label)
+            if description.fault_label
             else None
         )
         self._tracks_faults = self._fault_category is not None
-        self._tracks_history = state_clsid == LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED
+        self._tracks_history = (
+            description.key == LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED
+        )
         self._items: list[dict[str, str | int | None]] | list[dict[str, str]] = []
         self._items_lock = asyncio.Lock()
 
-        self._attr_unique_id = f"{device.device_key}::{state_clsid}"
-        self._attr_translation_key = definition.translation_key
-        self._attr_device_class = _device_class_from_string(definition.device_class)
+        self._attr_unique_id = f"{device.device_key}::{description.key}"
         self._apply_device_snapshot(device)
 
     def _apply_device_snapshot(self, device: LdAlarmDevice) -> None:
-        """Copy the boolean state and derive the matching icon."""
-        self._attr_is_on = device.bool_states.get(self._state_clsid)
-        self._attr_icon = (
-            "mdi:help-circle-outline"
-            if self._attr_is_on is None
-            else self._definition.icon_on
-            if self._attr_is_on
-            else self._definition.icon_off
-        )
+        """Copy the boolean state from the snapshot."""
+        self._attr_is_on = device.bool_states.get(self.entity_description.key)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -428,7 +403,7 @@ class LifedomusAlarmBinarySensor(LifedomusEntity[LdAlarmDevice], BinarySensorEnt
                 _LOGGER.debug(
                     "Failed to fetch alarm faults (%s/%s) for %s: %s",
                     self._fault_category,
-                    self._fault_label,
+                    self.entity_description.fault_label,
                     self._device_key,
                     err,
                 )
@@ -436,7 +411,7 @@ class LifedomusAlarmBinarySensor(LifedomusEntity[LdAlarmDevice], BinarySensorEnt
 
             parsed, unknown = _parse_alarm_fault_objects(
                 returns,
-                expected_label=self._fault_label,
+                expected_label=self.entity_description.fault_label,
                 allowed_labels={
                     label
                     for label, category in ALARM_FAULT_LABEL_TO_CATEGORY.items()
@@ -515,12 +490,10 @@ async def async_setup_entry(
         for device in runtime.detector.data.values()
     ]
     entities.extend(
-        LifedomusAlarmBinarySensor(
-            runtime.alarm, device, runtime, state_clsid, definition
-        )
+        LifedomusAlarmBinarySensor(runtime.alarm, device, runtime, description)
         for device in runtime.alarm.data.values()
-        for state_clsid, definition in ALARM_BOOL_STATES.items()
-        if state_clsid in device.bool_states
+        for description in ALARM_BOOL_STATES.values()
+        if description.key in device.bool_states
     )
     entities.extend(
         LifedomusHeatingDemandBinarySensor(runtime.climate, device, runtime)
