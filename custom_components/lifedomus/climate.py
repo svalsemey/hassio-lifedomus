@@ -552,11 +552,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set the target temperature on direct setpoint devices."""
-        if (
-            self._device.supports_generalconst
-            and (temperature := kwargs.get(ATTR_TEMPERATURE)) is not None
-        ):
-            await self._async_send_setpoint(float(temperature))
+        await self._async_send_setpoint(kwargs[ATTR_TEMPERATURE])
 
     async def async_turn_on(self) -> None:
         """Handle climate.turn_on by switching HVAC to HEAT."""

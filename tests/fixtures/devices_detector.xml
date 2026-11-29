@@ -1,0 +1,92 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000801</device_key>
+    <device_clsid>CLSID-DEVC-S-DT01</device_clsid>
+    <room_label>Plant room</room_label>
+    <category_clsid>CLSID-DEVC-S-DT</category_clsid>
+    <label>Water pressure</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-TRIGGERRED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-DT-ALARM</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-ON</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000802</device_key>
+    <device_clsid>CLSID-DEVC-S-DT05</device_clsid>
+    <room_label>Laundry</room_label>
+    <category_clsid>CLSID-DEVC-S-DT</category_clsid>
+    <label>Laundry leak</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-TRIGGERRED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-DT-ALARM</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-ON</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000803</device_key>
+    <device_clsid>CLSID-DEVC-S-DT08</device_clsid>
+    <room_label>Landing</room_label>
+    <category_clsid>CLSID-DEVC-S-DT</category_clsid>
+    <label>Landing smoke</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-TRIGGERRED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-DT-ALARM</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-ON</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000804</device_key>
+    <device_clsid>CLSID-DEVC-S-DT09</device_clsid>
+    <room_label>Garage</room_label>
+    <category_clsid>CLSID-DEVC-S-DT</category_clsid>
+    <label>Garage motion</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-TRIGGERRED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-DT-ALARM</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-ON</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000805</device_key>
+    <device_clsid>CLSID-DEVC-S-DT10</device_clsid>
+    <room_label>Kitchen</room_label>
+    <category_clsid>CLSID-DEVC-S-DT</category_clsid>
+    <label>Kitchen window</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-TRIGGERRED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-DT-ALARM</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-ON</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000806</device_key>
+    <device_clsid>CLSID-DEVC-S-DT99</device_clsid>
+    <room_label>Hall</room_label>
+    <category_clsid>CLSID-DEVC-S-DT</category_clsid>
+    <label>Hall sensor</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-TRIGGERRED</state_clsid><type>BOOLEAN</type></state>
+      <state><state_clsid>CLSID-STATE-DT-ALARM</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DT-ALARM</prop_clsid><action_clsid>CLSID-ACTION-ALERT-ON</action_clsid></action>
+    </actions>
+  </device>
+</return>

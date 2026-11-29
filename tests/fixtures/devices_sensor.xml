@@ -1,0 +1,35 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000701</device_key>
+    <device_clsid>CLSID-DEVC-M-CS15</device_clsid>
+    <room_label>Outdoor</room_label>
+    <category_clsid>CLSID-DEVC-M-CS</category_clsid>
+    <label>Outdoor temperature</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-VALUE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>3,2</value><description>&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot; ?&gt;&lt;description&gt;&lt;type&gt;double&lt;/type&gt;&lt;/description&gt;</description><unit>°C</unit></value></values></state>
+    </states>
+    <actions/>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000702</device_key>
+    <device_clsid>CLSID-DEVC-M-CS22</device_clsid>
+    <room_label>Outdoor</room_label>
+    <category_clsid>CLSID-DEVC-M-CS</category_clsid>
+    <label>Solar irradiance</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-VALUE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>412</value><description></description><unit>W/m²</unit></value></values></state>
+    </states>
+    <actions/>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000703</device_key>
+    <device_clsid>CLSID-DEVC-M-CS30</device_clsid>
+    <room_label>Garage</room_label>
+    <category_clsid>CLSID-DEVC-M-CS</category_clsid>
+    <label>Pressure</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-VALUE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>2,7</value><description></description><unit>bar</unit></value></values></state>
+    </states>
+    <actions/>
+  </device>
+</return>

@@ -1,0 +1,16 @@
+{
+  "CLSID-SYSTEM-DATE": "<return><type>DATE</type><value><dayInMonth>29</dayInMonth><month>NOVEMBER</month><year>2026</year></value></return>",
+  "CLSID-SYSTEM-DAY-OF-MONTH": "<return><type>DAY_OF_MONTH</type><value>29</value></return>",
+  "CLSID-SYSTEM-DAY-OF-WEEK": "<return><type>DAY_OF_WEEK</type><value>1</value></return>",
+  "CLSID-SYSTEM-MONTH": "<return><type>NUMERIC</type><value>11</value></return>",
+  "CLSID-SYSTEM-SOLAR-ELEVATION": "<return><type>NUMERIC</type><value>18,4</value></return>",
+  "CLSID-SYSTEM-SOLAR-AZIMUTH": "<return><type>NUMERIC</type><value>201,7</value></return>",
+  "CLSID-SYSTEM-TIME": "<return><type>TIME</type><value><hour>14</hour><minute>5</minute><GMTOffsetInMinute>60</GMTOffsetInMinute></value></return>",
+  "CLSID-SYSTEM-TIME-SOLARNOON": "<return><type>TIME</type><value><hour>12</hour><minute>41</minute><GMTOffsetInMinute>60</GMTOffsetInMinute></value></return>",
+  "CLSID-SYSTEM-TIME-SUNLIGHT": "<return><type>TIME</type><value><hour>8</hour><minute>45</minute><GMTOffsetInMinute>60</GMTOffsetInMinute></value></return>",
+  "CLSID-SYSTEM-TIME-SUNRISE": "<return><type>TIME</type><value><hour>8</hour><minute>12</minute><GMTOffsetInMinute>60</GMTOffsetInMinute></value></return>",
+  "CLSID-SYSTEM-TIME-SUNSET": "<return><type>TIME</type><value><hour>17</hour><minute>2</minute><GMTOffsetInMinute>60</GMTOffsetInMinute></value></return>",
+  "CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP": "<return><type>NUMERIC</type><value>12345</value></return>",
+  "CLSID-SYSTEM-WEB": "<return><type>BOOLEAN</type><value>true</value></return>",
+  "CLSID-SYSTEM-YEAR": "<return><type>NUMERIC</type><value>2026</value></return>"
+}

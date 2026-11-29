@@ -1,0 +1,106 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000201</device_key>
+    <device_clsid>CLSID-DEVC-A-CC03</device_clsid>
+    <room_label>Cellar</room_label>
+    <category_clsid>CLSID-DEVC-A-CC</category_clsid>
+    <label>Cellar</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-FAULT-TSOC</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-FLAG-ANTI-FROST</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-THERMOSTAT</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-AUTH-HEAT</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-AMBIANT-TEMPERATURE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>14,4</value><description>&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot; ?&gt;&lt;description&gt;&lt;type&gt;double&lt;/type&gt;&lt;/description&gt;</description><unit>°C</unit></value></values></state>
+      <state><state_clsid>CLSID-STATE-SETPOINT-TEMPERATURE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>14</value><description>&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot; ?&gt;&lt;description&gt;&lt;type&gt;double&lt;/type&gt;&lt;/description&gt;</description><unit>°C</unit></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-STOP</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid><label>{CLSID-LBL-ENVIRONMENTTHERMOSTAT-OFF}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-SW-AUTH-HEAT</prop_clsid><action_clsid>CLSID-ACTION-AUTH-HEATING</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-AUTH-HEATING}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-GOTOPLANNIF</prop_clsid><action_clsid>CLSID-ACTION-GOTO-PLANNIF</action_clsid><label>{CLSID-LBL-GO-TO-PLANNIF}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-GENERALCONST</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid><label>{CLSID-LBL-SET-COMFORT-GENERAL-SETPOINT}</label><descriptor>&lt;actionType name=&quot;SetGeneralConsigneTemperature&quot;&gt;&lt;parameter name=&quot;temperature&quot; type=&quot;DOUBLE&quot; label=&quot;temperature&quot; min=&quot;10&quot; max=&quot;30&quot; component=&quot;TEMPERATURE&quot; default=&quot;22.0&quot; /&gt;&lt;/actionType&gt;</descriptor></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000202</device_key>
+    <device_clsid>CLSID-DEVC-A-CC03</device_clsid>
+    <room_label>Landing</room_label>
+    <category_clsid>CLSID-DEVC-A-CC</category_clsid>
+    <label>Landing</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-FLAG-ANTI-FROST</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-FLAG-ENTRANCE</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-AMBIANT-TEMPERATURE</state_clsid><type>NUMERIC</type></state>
+      <state><state_clsid>CLSID-STATE-SETPOINT-6POS</state_clsid><type>SETPOINT_6POS</type><values><value><index>0</index><value>STOP</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-ANTI-FROST</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-FROST-MODE}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-COMFORT</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-COMFORT-MODE}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-REDUCED</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-REDUCED-MODE}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-STOP</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-STOP-MODE}</label></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000203</device_key>
+    <device_clsid>CLSID-DEVC-A-CC03</device_clsid>
+    <room_label>Bathroom</room_label>
+    <category_clsid>CLSID-DEVC-A-CC</category_clsid>
+    <label>Bathroom</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-SETPOINT-6POS</state_clsid><type>SETPOINT_6POS</type><values><value><index>0</index><value>REDUCED</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-ANTI-FROST</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-FROST-MODE}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-COMFORT</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-COMFORT-MODE}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-REDUCED</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-REDUCED-MODE}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS</prop_clsid><action_clsid>CLSID-ACTION-SETPOINT-6POS-STOP</action_clsid><label>{CLSID-LBL-ROOM-THERMOSTAT-STOP-MODE}</label></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000204</device_key>
+    <device_clsid>CLSID-DEVC-A-CC07</device_clsid>
+    <room_label>Office</room_label>
+    <category_clsid>CLSID-DEVC-A-CC</category_clsid>
+    <label>Office</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-TEMPERATURE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>19,5</value><description></description><unit>°C</unit></value></values></state>
+      <state><state_clsid>CLSID-STATE-COMFORT-TEMPERATURE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>18</value><description></description><unit>°C</unit></value></values></state>
+      <state><state_clsid>CLSID-STATE-HEATMODE</state_clsid><type>HEATMODE</type><values><value><index>0</index><value>HEATMODE_ECO</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-HEATMODE</prop_clsid><action_clsid>CLSID-ACTION-HEATMODE-COMFORT</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-HEATMODE</prop_clsid><action_clsid>CLSID-ACTION-HEATMODE-ECONOMIC</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-HEATMODE</prop_clsid><action_clsid>CLSID-ACTION-HEATMODE-FROST</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-HEATMODE</prop_clsid><action_clsid>CLSID-ACTION-HEATMODE-REDUCED</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000205</device_key>
+    <device_clsid>CLSID-DEVC-A-CC11</device_clsid>
+    <room_label>Living room</room_label>
+    <category_clsid>CLSID-DEVC-A-CC</category_clsid>
+    <label>Living room</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-REGULATION-ON</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-THERMOSTAT</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-THERMOSTAT-THERM-MODE</state_clsid><type>STRING</type><values><value><index>0</index><value>MANUAL</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-AMBIANT-TEMPERATURE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>20,8</value><description></description><unit>°C</unit></value></values></state>
+      <state><state_clsid>CLSID-STATE-SETPOINT-TEMPERATURE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>21</value><description></description><unit>°C</unit></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-THERMOSTAT-REGULATION-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-THERMOSTAT-REGULATION-SW</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-GENERALCONST</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid><descriptor>&lt;actionType name=&quot;SetGeneralConsigneTemperature&quot;&gt;&lt;parameter name=&quot;temperature&quot; type=&quot;DOUBLE&quot; label=&quot;temperature&quot; min=&quot;7&quot; max=&quot;28&quot; component=&quot;TEMPERATURE&quot; default=&quot;20.0&quot; /&gt;&lt;/actionType&gt;</descriptor></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000206</device_key>
+    <device_clsid>CLSID-DEVC-A-CC15</device_clsid>
+    <room_label>Living room</room_label>
+    <category_clsid>CLSID-DEVC-A-CC</category_clsid>
+    <label>Floor heating</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-DEVC-FLOOR-HEATING</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+    </states>
+    <actions/>
+  </device>
+</return>

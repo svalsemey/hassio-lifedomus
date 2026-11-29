@@ -1,0 +1,47 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000900</device_key>
+    <device_clsid>CLSID-DEVC-S-PR08</device_clsid>
+    <category_clsid>CLSID-DEVC-S-PR</category_clsid>
+    <label>Alarm panel</label>
+    <alarm>true</alarm>
+    <feedback_enbl>true</feedback_enbl>
+    <states>
+      <state><state_clsid>CLSID-STATE-TRIGGERRED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-ALERTE-RETARDEE</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-ALERTE-SILENCIEUSE</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-INTRUSION</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-OPERATING-MODE</state_clsid><type>OPERATING_MODE</type><values><value><index>0</index><value>STOP</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-BATTERY</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-DOUBT-REMOVAL</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-INHIBITED-PRODUCTS</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-MONITORING</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-OPEN-ENTRANCES</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-POWER</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-SELF-PROTECTION</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-SIM</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-TECHNICAL-FAULTS</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-TELECOMMUNICATION</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-TELEMONITORING</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-UNACKNOWLEDGED-EVENTS</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-ALARM-WARN-VIDEO-LINK</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+      <state>
+        <state_clsid>CLSID-STATE-ALARM-ZONESTATUS</state_clsid>
+        <type>BOOLEAN</type>
+        <values>
+          <value><index>2</index><value>true</value><description></description><label>Outdoor zone</label></value>
+          <value><index>1</index><value>false</value><description></description><label>Indoor zone</label></value>
+          <value xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"/>
+          <value xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"/>
+        </values>
+      </state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-ALARM-ACKNOWLEDGE-EVENTS</prop_clsid><action_clsid>CLSID-ACTION-ALARM-ACKNOWLEDGE-EVENTS</action_clsid><label>{CLSID-LBL-ACTION-ACKNOWLEDGE-EVENTS}</label><descriptor>&lt;actionType name=&quot;AcknowledgeEvents&quot;&gt;&lt;parameter name=&quot;password&quot; type=&quot;STRING&quot; label=&quot;password&quot; min=&quot;0&quot; max=&quot;0&quot; component=&quot;PASSWORD&quot; default=&quot;&quot; /&gt;&lt;/actionType&gt;</descriptor></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ALARM-OPERATING-MODE</prop_clsid><action_clsid>CLSID-ACTION-ALARM-FULL-ARMING</action_clsid><label>{CLSID-LBL-ACTION-ALARM-FULL-ARMING}</label><descriptor>&lt;actionType name=&quot;SetOperatingMode&quot;&gt;&lt;parameter name=&quot;password&quot; type=&quot;STRING&quot; label=&quot;password&quot; min=&quot;0&quot; max=&quot;2&quot; component=&quot;PASSWORD&quot; default=&quot;&quot; /&gt;&lt;/actionType&gt;</descriptor></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ALARM-OPERATING-MODE</prop_clsid><action_clsid>CLSID-ACTION-ALARM-STOP</action_clsid><label>{CLSID-LBL-ACTION-ALARM-STOP}</label><descriptor>&lt;actionType name=&quot;SetOperatingMode&quot;&gt;&lt;parameter name=&quot;password&quot; type=&quot;STRING&quot; label=&quot;password&quot; min=&quot;0&quot; max=&quot;2&quot; component=&quot;PASSWORD&quot; default=&quot;&quot; /&gt;&lt;/actionType&gt;</descriptor></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ALARM-ZONE-SW</prop_clsid><action_clsid>CLSID-ACTION-ALARM-ZONE-DISABLE</action_clsid><label>{CLSID-LBL-ACTION-ZONE-DISABLE}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-ALARM-ZONE-SW</prop_clsid><action_clsid>CLSID-ACTION-ALARM-ZONE-ENABLE</action_clsid><label>{CLSID-LBL-ACTION-ZONE-ENABLE}</label></action>
+    </actions>
+  </device>
+</return>

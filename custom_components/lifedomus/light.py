@@ -287,11 +287,7 @@ class LifedomusDimmerLight(_LdBaseLight):
             await super().async_turn_on()
             return
 
-        try:
-            brightness = int(kwargs[ATTR_BRIGHTNESS])
-        except TypeError, ValueError:
-            brightness = 255
-        percentage = round(max(0, min(255, brightness)) * 100 / 255)
+        percentage = round(kwargs[ATTR_BRIGHTNESS] * 100 / 255)
 
         self._attr_brightness = round(percentage * 255 / 100)
         self._write_optimistic_power(percentage > 0)
@@ -376,7 +372,6 @@ class LifedomusRgbLight(_LdBaseLight):
         color: RgbwwColor = rgbww or self._attr_rgbww_color or RGBWW_FALLBACK_COLOR
         if brightness is None:
             brightness = self._attr_brightness or 255
-        brightness = max(1, min(255, brightness))
 
         needs_switch_on = self._attr_is_on is not True
 

@@ -1,8 +1,0 @@
-<return>
-  <device>
-    <device_key>DEVC_00000000000000000000000000000000900</device_key>
-    <device_clsid>CLSID-DEVC-S-PR01</device_clsid>
-    <label>Alarm panel</label>
-    <room_label>Entrance</room_label>
-  </device>
-</return>

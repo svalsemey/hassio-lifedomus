@@ -1,0 +1,3 @@
+<return><label>{CLSID-LBL-XXD-FAULTS-BATTERY-CELL}</label><productId>12</productId><productName>Entrance detector</productName><productType>DETECTOR</productType><zone>1</zone></return>
+<return><label>{CLSID-LBL-XXD-FAULTS-POWER}</label><productId>3</productId><productName>Siren</productName><productType>SIREN</productType><zone>2</zone></return>
+<return><label>{CLSID-LBL-XXD-FAULTS-UNEXPECTED}</label><productId>4</productId><productName>Keypad</productName><productType>KEYPAD</productType><zone></zone></return>

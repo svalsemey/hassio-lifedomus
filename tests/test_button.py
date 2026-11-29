@@ -1,0 +1,73 @@
+"""Tests for the Lifedomus buttons."""
+
+import pytest
+from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
+from syrupy.assertion import SnapshotAssertion
+
+from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
+from homeassistant.const import ATTR_ENTITY_ID, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from .conftest import ALARM_CODE, ALARM_DEVICE_KEY, FakeGateway
+
+
+@pytest.fixture
+def platforms() -> list[Platform]:
+    """Set up the button platform only."""
+    return [Platform.BUTTON]
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_entities(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    snapshot: SnapshotAssertion,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test the button entities and their states."""
+    await snapshot_platform(hass, entity_registry, snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_press(hass: HomeAssistant, gateway: FakeGateway) -> None:
+    """Test the push button and the alarm actions sent with the access code."""
+    for entity_id in (
+        "button.kitchen_coffee_machine",
+        "button.alarm_panel_full_arming",
+        "button.alarm_panel_stop",
+        "button.alarm_panel_acknowledge_events",
+    ):
+        await hass.services.async_call(
+            BUTTON_DOMAIN, SERVICE_PRESS, {ATTR_ENTITY_ID: entity_id}, blocking=True
+        )
+
+    password = (
+        f"<args><arg><name>password</name><value>{ALARM_CODE}</value></arg></args>"
+    )
+    assert gateway.actions() == [
+        (
+            "DEVC_00000000000000000000000000000000501",
+            "CLSID-DEVC-PROP-MOTOR-ONOFF",
+            "CLSID-ACTION-PUSH",
+            None,
+        ),
+        (
+            ALARM_DEVICE_KEY,
+            "CLSID-DEVC-PROP-ALARM-OPERATING-MODE",
+            "CLSID-ACTION-ALARM-FULL-ARMING",
+            password,
+        ),
+        (
+            ALARM_DEVICE_KEY,
+            "CLSID-DEVC-PROP-ALARM-OPERATING-MODE",
+            "CLSID-ACTION-ALARM-STOP",
+            password,
+        ),
+        (
+            ALARM_DEVICE_KEY,
+            "CLSID-DEVC-PROP-ALARM-ACKNOWLEDGE-EVENTS",
+            "CLSID-ACTION-ALARM-ACKNOWLEDGE-EVENTS",
+            password,
+        ),
+    ]

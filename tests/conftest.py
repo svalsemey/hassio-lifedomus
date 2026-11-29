@@ -1,10 +1,11 @@
 """Fixtures for the Lifedomus tests."""
 
-from collections.abc import Generator
+from collections.abc import AsyncGenerator, Generator
 from http import HTTPStatus
 import re
 from unittest.mock import AsyncMock, patch
 
+from custom_components.lifedomus import _PLATFORMS as _INTEGRATION_PLATFORMS
 from custom_components.lifedomus.const import (
     CONF_ALARM_CODE,
     CONF_HOST,
@@ -17,14 +18,23 @@ from custom_components.lifedomus.const import (
     CONF_VERSION,
     DOMAIN,
     SOAP_NAMESPACE,
+    LdDeviceCategory,
 )
+from defusedxml import ElementTree as ET
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, load_fixture
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    load_fixture,
+    load_json_object_fixture,
+)
 from pytest_homeassistant.test_util.aiohttp import (
     AiohttpClientMocker,
     AiohttpClientMockResponse,
 )
 from yarl import URL
+
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
 
 HOST = "192.168.1.10"
 UUID = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
@@ -46,12 +56,24 @@ ENTRY_DATA = {
     CONF_SITE_LABEL: SITE_LABEL,
     CONF_USER_KEY: USER_KEY,
     CONF_PASSWORD: PASSWORD,
-    CONF_ALARM_CODE: "",
+    CONF_ALARM_CODE: ALARM_CODE,
 }
 
 type GatewayResponse = str | HTTPStatus | Exception
 
-_CATEGORY_PATTERN = re.compile(r"<category_clsid>([^<]+)</category_clsid>")
+# Parameters telling apart the requests sent to a shared endpoint.
+_DISCRIMINATOR_PATTERN = re.compile(r"<(category_clsid|target_key)>([^<]+)</\1>")
+
+DEVICE_FIXTURES = {
+    LdDeviceCategory.ACTUATOR_CLIMATECONTROL: "devices_climate.xml",
+    LdDeviceCategory.ACTUATOR_LIGHT: "devices_light.xml",
+    LdDeviceCategory.ACTUATOR_MOTOR: "devices_cover.xml",
+    LdDeviceCategory.ACTUATOR_REMOTE_CONTROL: "devices_push_button.xml",
+    LdDeviceCategory.MEASURE_CONSUMPTION: "devices_energy.xml",
+    LdDeviceCategory.MEASURE_SENSOR: "devices_sensor.xml",
+    LdDeviceCategory.SURVEILLANCE_DETECTOR: "devices_detector.xml",
+    LdDeviceCategory.SURVEILLANCE_PROTECTION: "devices_alarm.xml",
+}
 
 
 def soap_envelope(returns: str) -> str:
@@ -66,11 +88,11 @@ def soap_envelope(returns: str) -> str:
 class FakeGateway:
     """Lifedomus gateway answering the HTTP API from canned responses.
 
-    Responses are keyed by "Namespace/Action", extended with the category for
-    Mobile/GetDevicesFromCatg, and may be restricted to one host by prefixing
-    the key with "host/". A response is the inner XML of the SOAP body, an
-    HTTP status, or an exception raised by the HTTP client. Requests without a
-    response get an empty SOAP body.
+    Responses are keyed by "Namespace/Action", optionally extended with the
+    category or target key of the request, and may be restricted to one host
+    by prefixing the key with "host/"; the most specific key wins. A response
+    is the inner XML of the SOAP body, an HTTP status, or an exception raised
+    by the HTTP client. Requests without a response get an empty SOAP body.
     """
 
     def __init__(self, aioclient_mock: AiohttpClientMocker) -> None:
@@ -92,6 +114,32 @@ class FakeGateway:
         """Set the response of an endpoint."""
         self.responses[key] = response
 
+    def actions(self) -> list[tuple[str, str, str, str | None]]:
+        """Return the target, property, action and descriptor of each executed action."""
+        return [
+            (
+                root.findtext(".//target_key", ""),
+                root.findtext(".//prop_clsid", ""),
+                root.findtext(".//action_clsid", ""),
+                root.findtext(".//descriptor"),
+            )
+            for root in map(
+                ET.fromstring, self.requests("CoreServices/ExecuteOneAction")
+            )
+        ]
+
+    def load_devices(self) -> None:
+        """Answer the device, energy, system variable and alarm detail requests."""
+        for category, filename in DEVICE_FIXTURES.items():
+            self.set(f"Mobile/GetDevicesFromCatg/{category}", load_fixture(filename))
+        for variable, returns in load_json_object_fixture(
+            "system_variables.json"
+        ).items():
+            self.set(f"State/GetNewValue/{variable}", str(returns))
+        self.set("Mobile/GetTotalDataValue", load_fixture("total_data.xml"))
+        self.set("Mobile/GetAlarmFaultObjectList", load_fixture("alarm_faults.xml"))
+        self.set("Mobile/GetAlarmHistoryObjectList", load_fixture("alarm_history.xml"))
+
     def requests(self, key: str) -> list[str]:
         """Return the SOAP payloads sent to an endpoint."""
         return [
@@ -105,9 +153,18 @@ class FakeGateway:
     ) -> AiohttpClientMockResponse:
         """Answer a request from the canned responses."""
         key = url.path.removeprefix("/DomoBox/").strip("/")
-        if (category := _CATEGORY_PATTERN.search(data or "")) is not None:
-            key = f"{key}/{category.group(1)}"
-        response = self.responses.get(f"{url.host}/{key}", self.responses.get(key, ""))
+        keys = [key]
+        if (match := _DISCRIMINATOR_PATTERN.search(data or "")) is not None:
+            keys.insert(0, f"{key}/{match.group(2)}")
+        response = next(
+            (
+                self.responses[candidate]
+                for name in keys
+                for candidate in (f"{url.host}/{name}", name)
+                if candidate in self.responses
+            ),
+            "",
+        )
         if isinstance(response, Exception):
             raise response
         if isinstance(response, HTTPStatus):
@@ -130,6 +187,28 @@ def mock_config_entry() -> MockConfigEntry:
         unique_id=f"{UUID}:{SITE_KEY}",
         data=ENTRY_DATA,
     )
+
+
+@pytest.fixture
+def platforms() -> list[Platform]:
+    """Return the platforms set up by init_integration."""
+    return _INTEGRATION_PLATFORMS
+
+
+@pytest.fixture
+async def init_integration(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    mock_config_entry: MockConfigEntry,
+    platforms: list[Platform],
+) -> AsyncGenerator[MockConfigEntry]:
+    """Set up the test site with every device and the requested platforms."""
+    gateway.load_devices()
+    mock_config_entry.add_to_hass(hass)
+    with patch("custom_components.lifedomus._PLATFORMS", platforms):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+        yield mock_config_entry
 
 
 @pytest.fixture

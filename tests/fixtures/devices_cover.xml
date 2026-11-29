@@ -1,0 +1,29 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000301</device_key>
+    <device_clsid>CLSID-DEVC-A-MO09</device_clsid>
+    <room_label>Kitchen</room_label>
+    <category_clsid>CLSID-DEVC-A-MO</category_clsid>
+    <label>Kitchen</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-POSITION-PERCENTAGE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>30</value><description></description><unit>%</unit></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-MOTOR-UD</prop_clsid><action_clsid>CLSID-ACTION-UP</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-MOTOR-UD</prop_clsid><action_clsid>CLSID-ACTION-DOWN</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-MOTOR-SW-STOP</prop_clsid><action_clsid>CLSID-ACTION-STOP</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-MOTOR-VA-POS</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid><descriptor>&lt;actionType name=&quot;SetPosition&quot;&gt;&lt;parameter name=&quot;position&quot; type=&quot;INTEGER&quot; label=&quot;position&quot; min=&quot;0&quot; max=&quot;100&quot; component=&quot;PERCENTAGE&quot; default=&quot;0&quot; /&gt;&lt;/actionType&gt;</descriptor></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000302</device_key>
+    <device_clsid>CLSID-DEVC-A-MO09</device_clsid>
+    <room_label>Bedroom</room_label>
+    <category_clsid>CLSID-DEVC-A-MO</category_clsid>
+    <label>Bedroom</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-POSITION-PERCENTAGE</state_clsid><type>NUMERIC</type></state>
+    </states>
+    <actions/>
+  </device>
+</return>

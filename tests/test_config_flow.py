@@ -297,7 +297,7 @@ async def test_alarm_code(
     hass: HomeAssistant, gateway: FakeGateway, mock_discovery: AsyncMock
 ) -> None:
     """Test the alarm code validation and its storage."""
-    gateway.set(ALARM_DEVICES, load_fixture("alarm_device.xml"))
+    gateway.set(ALARM_DEVICES, load_fixture("devices_alarm.xml"))
     gateway.set(ACCESS_LEVEL, "<return>NONE</return>")
 
     result = await hass.config_entries.flow.async_init(
@@ -340,7 +340,7 @@ async def test_alarm_code_skipped(
     hass: HomeAssistant, gateway: FakeGateway, mock_discovery: AsyncMock
 ) -> None:
     """Test the setup without alarm code when the field is left empty."""
-    gateway.set(ALARM_DEVICES, load_fixture("alarm_device.xml"))
+    gateway.set(ALARM_DEVICES, load_fixture("devices_alarm.xml"))
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -428,7 +428,7 @@ async def test_reconfigure_flow(
         data=ENTRY_DATA | {CONF_ALARM_CODE: ALARM_CODE, CONF_VERSION: "4.0"},
     )
     entry.add_to_hass(hass)
-    gateway.set(ALARM_DEVICES, load_fixture("alarm_device.xml"))
+    gateway.set(ALARM_DEVICES, load_fixture("devices_alarm.xml"))
     gateway.set(ACCESS_LEVEL, "<return>USER</return>")
 
     result = await entry.start_reconfigure_flow(hass)

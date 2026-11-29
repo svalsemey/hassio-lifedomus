@@ -1,0 +1,18 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000601</device_key>
+    <device_clsid>CLSID-DEVC-M-CP13</device_clsid>
+    <category_clsid>CLSID-DEVC-M-CP</category_clsid>
+    <label>Energy manager</label>
+    <states/>
+    <actions/>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000602</device_key>
+    <device_clsid>CLSID-DEVC-M-CP01</device_clsid>
+    <category_clsid>CLSID-DEVC-M-CP</category_clsid>
+    <label>Water meter</label>
+    <states/>
+    <actions/>
+  </device>
+</return>

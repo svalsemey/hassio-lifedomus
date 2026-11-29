@@ -1,0 +1,13 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000501</device_key>
+    <device_clsid>CLSID-DEVC-A-PC07</device_clsid>
+    <room_label>Kitchen</room_label>
+    <category_clsid>CLSID-DEVC-A-PC</category_clsid>
+    <label>Coffee machine</label>
+    <states/>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-MOTOR-ONOFF</prop_clsid><action_clsid>CLSID-ACTION-PUSH</action_clsid><label>{CLSID-LBL-PUSH}</label></action>
+    </actions>
+  </device>
+</return>

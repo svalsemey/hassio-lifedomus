@@ -168,7 +168,7 @@ class LifedomusCover(LifedomusEntity[LdCoverDevice], CoverEntity):
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Set the position using VALUE on MOTOR-VA-POS, inverting the HA scale."""
-        position = max(0, min(100, int(kwargs[ATTR_POSITION])))
+        position: int = kwargs[ATTR_POSITION]
         self._write_optimistic_position(position)
         await self._async_execute_action(
             LD_PROP_MOTOR_VA_POS,

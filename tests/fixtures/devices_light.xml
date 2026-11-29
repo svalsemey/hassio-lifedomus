@@ -1,0 +1,87 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000401</device_key>
+    <device_clsid>CLSID-DEVC-A-EC01</device_clsid>
+    <room_label>Laundry</room_label>
+    <category_clsid>CLSID-DEVC-A-EC</category_clsid>
+    <label>Laundry</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-LIGHT</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid><label>{CLSID-LBL-LIGHT-ON}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid><label>{CLSID-LBL-LIGHT-OFF}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-TOGGLE</action_clsid><label>{CLSID-LBL-TOGGLE-LIGHT}</label></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000402</device_key>
+    <device_clsid>CLSID-DEVC-A-EC02</device_clsid>
+    <room_label>Garden</room_label>
+    <category_clsid>CLSID-DEVC-A-EC</category_clsid>
+    <label>Garden socket</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-SOCKET</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000403</device_key>
+    <device_clsid>CLSID-DEVC-A-EC03</device_clsid>
+    <room_label>Kitchen</room_label>
+    <category_clsid>CLSID-DEVC-A-EC</category_clsid>
+    <label>Kitchen</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-LIGHT</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-POSITION-PERCENTAGE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>60</value><description>&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot; ?&gt;&lt;description&gt;&lt;type&gt;int&lt;/type&gt;&lt;/description&gt;</description><unit>%</unit></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DIMMER-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid><label>{CLSID-LBL-DIMMER-ON}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DIMMER-SW</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid><label>{CLSID-LBL-DIMMER-OFF}</label></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DIMMER-VA-POS</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid><label>{CLSID-LBL-POSITION-DIMMER}</label><descriptor>&lt;actionType name=&quot;SetValue&quot;&gt;&lt;parameter name=&quot;percentage&quot; type=&quot;INTEGER&quot; label=&quot;percentage&quot; min=&quot;0&quot; max=&quot;100&quot; component=&quot;PERCENTAGE&quot; default=&quot;0&quot; /&gt;&lt;/actionType&gt;</descriptor></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000404</device_key>
+    <device_clsid>CLSID-DEVC-A-EC03</device_clsid>
+    <room_label>Studio</room_label>
+    <category_clsid>CLSID-DEVC-A-EC</category_clsid>
+    <label>Studio lamp</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-LIGHT</state_clsid><type>BOOLEAN</type></state>
+      <state><state_clsid>CLSID-STATE-POSITION-PERCENTAGE</state_clsid><type>NUMERIC</type></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-DIMMER-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DIMMER-SW</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-DIMMER-VA-POS</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
+    </actions>
+  </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000405</device_key>
+    <device_clsid>CLSID-DEVC-A-EC05</device_clsid>
+    <room_label>Living room</room_label>
+    <category_clsid>CLSID-DEVC-A-EC</category_clsid>
+    <label>LED strip</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-LED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-VALUE-LED-RED</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>200</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-VALUE-LED-GREEN</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>100</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-VALUE-LED-BLUE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>0</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-VALUE-LED-COLD-WHITE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>0</value><description></description></value></values></state>
+      <state><state_clsid>CLSID-STATE-VALUE-LED-WARM-WHITE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>50</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-SW</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-VA-R</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-VA-G</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-VA-B</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-VA-CW</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-VA-WW</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
+    </actions>
+  </device>
+</return>

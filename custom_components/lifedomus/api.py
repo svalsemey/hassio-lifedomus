@@ -17,6 +17,7 @@ from defusedxml import ElementTree as ET
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from .const import (
     LD_CLSID_SYSTEM_VARIABLES,
@@ -660,12 +661,12 @@ class LifedomusApi:
                     return f"{hour:02d}:{minute:02d}"
 
                 # Handle full datetime for timestamp variables
-                if config.value_type is datetime:
+                if issubclass(config.value_type, datetime):
                     if offset_txt is None:
                         return None
                     gmt_offset_min = int(offset_txt)
                     tz_offset = timezone(timedelta(minutes=gmt_offset_min))
-                    return datetime.now(tz=tz_offset).replace(
+                    return dt_util.now(tz_offset).replace(
                         hour=hour, minute=minute, second=0, microsecond=0
                     )
 
@@ -705,7 +706,7 @@ class LifedomusApi:
                 if month is None:
                     return None
 
-                if config.value_type is date:
+                if issubclass(config.value_type, date):
                     return date(year, month, day)
 
             except ValueError, KeyError:

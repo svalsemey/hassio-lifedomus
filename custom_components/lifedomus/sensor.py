@@ -58,6 +58,12 @@ from .entity import (
 PARALLEL_UPDATES = 0
 
 
+# Device classes of the date and time system variables, keyed by value type.
+SYSTEM_VARIABLE_DEVICE_CLASSES: Final[dict[type, SensorDeviceClass]] = {
+    date: SensorDeviceClass.DATE,
+    datetime: SensorDeviceClass.TIMESTAMP,
+}
+
 # Translation state keys of the alarm operating modes, keyed by raw gateway value.
 ALARM_OPERATING_MODE_STATES: Final[dict[str, str]] = {
     LD_VALUE_ALARM_MODE_ARMED_FULL: "full_arming",
@@ -224,24 +230,19 @@ class LifedomusSystemVariableSensor(LifedomusSystemVariableEntity, SensorEntity)
         """Initialize the entity and apply the configured classes and unit."""
         super().__init__(entry, variable_key)
         config = self._config
-        if config.value_type is datetime:
-            self._attr_device_class = SensorDeviceClass.TIMESTAMP
-        elif config.value_type is date:
-            self._attr_device_class = SensorDeviceClass.DATE
+        self._attr_device_class = SYSTEM_VARIABLE_DEVICE_CLASSES.get(config.value_type)
         if isinstance(config.sensor_class, SensorStateClass):
             self._attr_state_class = config.sensor_class
         self._attr_native_unit_of_measurement = config.unit
 
     def _apply_value(self, value: SystemVariableValue) -> None:
         """Keep the value only when it matches the declared type of the variable."""
-        config = self._config
-        if config.value_type is int and isinstance(value, (int, float)):
+        value_type = self._config.value_type
+        if value_type is int and isinstance(value, (int, float)):
             self._attr_native_value = int(value)
-        elif config.value_type is float and isinstance(value, (int, float)):
+        elif value_type is float and isinstance(value, (int, float)):
             self._attr_native_value = float(value)
-        elif config.value_type in (str, date, datetime) and isinstance(
-            value, config.value_type
-        ):
+        elif isinstance(value, value_type):
             self._attr_native_value = value
 
 
