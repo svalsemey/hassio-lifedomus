@@ -112,6 +112,7 @@ Afterwards:
   - Detectors (category CLSID-DEVC-S-DT) with robust boolean parsing
   - Heat demand indicators (CLSID-DEVC-A-CC15): read-only `heat` binary sensor fed by the shared climate coordinator
   - Alarm boolean states (mapping from CLSID states), with state-dependent icons and extra attributes (fault objects) when authorized
+    - When the alarm access code is stored, active warnings list the products concerned in an `items` attribute, with the keys `product_id`, `product_name`, `product_type` and `zone`; *Unacknowledged events* lists the events instead, with the non-empty fields among `date`, `label`, `product_name` and `comment`
     - Warning states (battery, power, SIM card, tampering, unreachable products, …) are diagnostic entities
   - Hub Internet access (connectivity), diagnostic entity
 

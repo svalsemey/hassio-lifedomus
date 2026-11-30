@@ -762,7 +762,7 @@
         dict({
           'date': '2026-11-28 21:14',
           'label': 'Intrusion',
-          'productName': 'Entrance detector',
+          'product_name': 'Entrance detector',
         }),
       ]),
     }),

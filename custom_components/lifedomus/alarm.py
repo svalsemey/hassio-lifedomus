@@ -9,6 +9,7 @@ exposed as binary sensors.
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 import logging
+import re
 from typing import Final, override
 from xml.etree.ElementTree import Element
 
@@ -72,8 +73,13 @@ ALARM_FAULT_LABEL_TO_CATEGORY: Final[dict[str, str]] = {
 
 _LOGGER = logging.getLogger(__name__)
 
-# Detail item of an alarm state: fault object or alarm history entry.
+# Detail item of an alarm state: fault object or alarm history entry, with
+# snake_case keys.
 type LdAlarmItem = Mapping[str, str | int | None]
+
+# Boundary between a lowercase letter or digit and an uppercase letter, where
+# camelCase field names of the gateway take an underscore.
+CAMEL_CASE_BOUNDARY: Final = re.compile(r"([a-z0-9])([A-Z])")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -342,15 +348,16 @@ def _parse_alarm_fault_objects(
 def _parse_alarm_history_objects(returns: list[Element]) -> list[LdAlarmItem]:
     """Convert alarm history entries to dictionaries of their non-empty fields.
 
-    The 'index' field is skipped, since the position in the list carries it, and
-    entries without any other field are dropped.
+    Field names are converted to snake_case. The 'index' field is skipped, since
+    the position in the list carries it, and entries without any other field
+    are dropped.
     """
     return [
         event
         for ret in returns
         if (
             event := {
-                child.tag: value
+                CAMEL_CASE_BOUNDARY.sub(r"\1_\2", child.tag).lower(): value
                 for child in ret
                 if child.tag != "index" and (value := (child.text or "").strip())
             }
