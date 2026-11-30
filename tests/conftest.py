@@ -59,7 +59,7 @@ ENTRY_DATA = {
     CONF_ALARM_CODE: ALARM_CODE,
 }
 
-type GatewayResponse = str | bytes | HTTPStatus | Exception
+type GatewayResponse = str | bytes | HTTPStatus | Exception | list[GatewayResponse]
 
 # Parameters telling apart the requests sent to a shared endpoint.
 _DISCRIMINATOR_PATTERN = re.compile(r"<(category_clsid|target_key)>([^<]+)</\1>")
@@ -91,9 +91,10 @@ class FakeGateway:
     Responses are keyed by "Namespace/Action", optionally extended with the
     category or target key of the request, and may be restricted to one host
     by prefixing the key with "host/"; the most specific key wins. A response
-    is the inner XML of the SOAP body, a raw body as bytes, an HTTP status, or
-    an exception raised by the HTTP client. Requests without a response get an
-    empty SOAP body.
+    is the inner XML of the SOAP body, a raw body as bytes, an HTTP status, an
+    exception raised by the HTTP client, or a list of responses served in order
+    whose last one is then repeated. Requests without a response get an empty
+    SOAP body.
     """
 
     def __init__(self, aioclient_mock: AiohttpClientMocker) -> None:
@@ -166,6 +167,8 @@ class FakeGateway:
             ),
             "",
         )
+        if isinstance(response, list):
+            response = response.pop(0) if len(response) > 1 else response[0]
         if isinstance(response, Exception):
             raise response
         if isinstance(response, HTTPStatus):
@@ -175,14 +178,14 @@ class FakeGateway:
         return AiohttpClientMockResponse(method, url, text=soap_envelope(response))
 
 
-@pytest.fixture
-def gateway(aioclient_mock: AiohttpClientMocker) -> FakeGateway:
+@pytest.fixture(name="gateway")
+def gateway_fixture(aioclient_mock: AiohttpClientMocker) -> FakeGateway:
     """Return the fake gateway answering the HTTP API."""
     return FakeGateway(aioclient_mock)
 
 
-@pytest.fixture
-def mock_config_entry() -> MockConfigEntry:
+@pytest.fixture(name="mock_config_entry")
+def mock_config_entry_fixture() -> MockConfigEntry:
     """Return the config entry of the test site."""
     return MockConfigEntry(
         domain=DOMAIN,
@@ -192,21 +195,30 @@ def mock_config_entry() -> MockConfigEntry:
     )
 
 
-@pytest.fixture
-def platforms() -> list[Platform]:
+@pytest.fixture(name="platforms")
+def platforms_fixture() -> list[Platform]:
     """Return the platforms set up by init_integration."""
     return _INTEGRATION_PLATFORMS
+
+
+@pytest.fixture(name="gateway_overrides")
+def gateway_overrides_fixture() -> dict[str, GatewayResponse]:
+    """Return the responses replacing the device fixtures in init_integration."""
+    return {}
 
 
 @pytest.fixture
 async def init_integration(
     hass: HomeAssistant,
     gateway: FakeGateway,
+    gateway_overrides: dict[str, GatewayResponse],
     mock_config_entry: MockConfigEntry,
     platforms: list[Platform],
 ) -> AsyncGenerator[MockConfigEntry]:
     """Set up the test site with every device and the requested platforms."""
     gateway.load_devices()
+    for key, response in gateway_overrides.items():
+        gateway.set(key, response)
     mock_config_entry.add_to_hass(hass)
     with patch("custom_components.lifedomus._PLATFORMS", platforms):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)

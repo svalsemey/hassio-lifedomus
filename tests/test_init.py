@@ -61,6 +61,9 @@ async def test_setup_and_unload(
     ("key", "response"),
     [
         ("Account/GetUUID", ClientError()),
+        ("Account/GetUUID", ""),
+        ("Account/GetUUID", b"not xml"),
+        ("Account/GetUUID", b"<html/>"),
         ("User/Login", HTTPStatus.SERVICE_UNAVAILABLE),
     ],
 )
@@ -96,13 +99,15 @@ async def test_setup_authentication_failed(
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
+@pytest.mark.parametrize("response", [HTTPStatus.INTERNAL_SERVER_ERROR, ""])
 async def test_setup_unknown_version_and_title(
     hass: HomeAssistant,
     gateway: FakeGateway,
     device_registry: dr.DeviceRegistry,
+    response: HTTPStatus | str,
 ) -> None:
     """Test the setup when the version is unavailable and the site was renamed."""
-    gateway.set("CoreServices/GetVersion", HTTPStatus.INTERNAL_SERVER_ERROR)
+    gateway.set("CoreServices/GetVersion", response)
     entry = MockConfigEntry(
         domain=DOMAIN, title="Old name", data=ENTRY_DATA | {CONF_NAME: "New name"}
     )

@@ -32,6 +32,7 @@ from .const import (
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
 from .entity import LifedomusEntity, async_track_device_entities
+from .helpers import parse_device_identity
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -85,17 +86,10 @@ ALARM_BUTTONS: Final[tuple[LdAlarmButtonEntityDescription, ...]] = (
 
 def _parse_push_button_device_element(
     api: LifedomusApi, dev_el: Element
-) -> LdPushButtonDevice | None:
+) -> LdPushButtonDevice:
     """Parse a <device> element returned by GetDevicesFromCatg into a push button snapshot."""
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
-
     return LdPushButtonDevice(
-        device_key=device_key,
-        device_clsid=api.txt("device_clsid", dev_el),
-        label=api.txt("label", dev_el) or device_key,
-        room_label=api.txt("room_label", dev_el),
+        **parse_device_identity(api, dev_el),
         push_prop_clsid=next(
             (
                 api.txt("prop_clsid", action_el) or None

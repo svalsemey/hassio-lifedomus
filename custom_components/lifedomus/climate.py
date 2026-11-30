@@ -121,6 +121,7 @@ from .const import (
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
 from .entity import LifedomusEntity, async_track_device_entities
+from .helpers import parse_device_identity
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -352,15 +353,8 @@ def _parse_climate_states(api: LifedomusApi, dev_el: Element) -> _LdClimateState
     """
     states = _LdClimateStates()
 
-    states_el = dev_el.find("./states")
-    if states_el is None:
-        return states
-
-    for st_el in states_el.findall("./state"):
+    for st_el in dev_el.findall("./states/state"):
         state_clsid = api.txt("state_clsid", st_el)
-        if not state_clsid:
-            continue
-
         val_txt = api.txt_path(st_el, "./values/value/value")
 
         if state_clsid in AMBIENT_TEMPERATURE_STATES:
@@ -389,20 +383,13 @@ def _parse_climate_states(api: LifedomusApi, dev_el: Element) -> _LdClimateState
 
 def _parse_climate_device_element(
     api: LifedomusApi, dev_el: Element
-) -> LdClimateDevice | None:
+) -> LdClimateDevice:
     """Parse a <device> element returned by GetDevicesFromCatg into a snapshot."""
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
-
     caps = _parse_climate_actions_capabilities(api, dev_el)
     states = _parse_climate_states(api, dev_el)
 
     return LdClimateDevice(
-        device_key=device_key,
-        device_clsid=api.txt("device_clsid", dev_el),
-        label=api.txt("label", dev_el) or device_key,
-        room_label=api.txt("room_label", dev_el),
+        **parse_device_identity(api, dev_el),
         supports_generalconst=caps.supports_generalconst,
         preset_family=caps.preset_family,
         on_prop_clsid=caps.on_prop_clsid,

@@ -10,7 +10,7 @@ from custom_components.lifedomus.const import (
 )
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import async_fire_time_changed, load_fixture
+from pytest_homeassistant.common import async_fire_time_changed, async_load_fixture
 
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, Platform
@@ -41,11 +41,13 @@ async def test_new_device(
 ) -> None:
     """Test that a device reported by a later poll gets its entities."""
     new_light = (
-        load_fixture("devices_light.xml").split("<device>")[1].split("</device>")[0]
+        (await async_load_fixture(hass, "devices_light.xml"))
+        .split("<device>")[1]
+        .split("</device>")[0]
     )
     gateway.set(
         LIGHTS,
-        load_fixture("devices_light.xml").replace(
+        (await async_load_fixture(hass, "devices_light.xml")).replace(
             "</return>",
             "<device>"
             + new_light.replace("0401", "0499").replace("Laundry", "Cellar")
@@ -67,9 +69,25 @@ async def test_update_failed(
     await _async_poll(hass, freezer)
     assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
 
-    gateway.set(LIGHTS, load_fixture("devices_light.xml"))
+    gateway.set(LIGHTS, await async_load_fixture(hass, "devices_light.xml"))
     await _async_poll(hass, freezer)
     assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_session_renewed(
+    hass: HomeAssistant, gateway: FakeGateway, freezer: FrozenDateTimeFactory
+) -> None:
+    """Test that an expired session is renewed and the request retried."""
+    gateway.set(
+        LIGHTS,
+        [HTTPStatus.FORBIDDEN, await async_load_fixture(hass, "devices_light.xml")],
+    )
+
+    await _async_poll(hass, freezer)
+
+    assert hass.states.get(LIGHT).state == STATE_OFF
+    assert len(gateway.requests("User/Login")) == 2
 
 
 @pytest.mark.usefixtures("init_integration")

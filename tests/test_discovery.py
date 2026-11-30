@@ -42,8 +42,10 @@ class FakeGatewayResponder(asyncio.DatagramProtocol):
             self.transport.sendto(response, addr)
 
 
-@pytest.fixture
-async def responder(socket_enabled: None) -> AsyncGenerator[FakeGatewayResponder]:
+@pytest.fixture(name="responder")
+async def responder_fixture(
+    socket_enabled: None,
+) -> AsyncGenerator[FakeGatewayResponder]:
     """Answer the probe from a local UDP port standing for the multicast group."""
     transport, protocol = await asyncio.get_running_loop().create_datagram_endpoint(
         FakeGatewayResponder, local_addr=(LOCALHOST, 0)

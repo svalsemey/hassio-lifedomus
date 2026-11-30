@@ -40,7 +40,7 @@ from .alarm import (
     LdAlarmBinarySensorEntityDescription,
     LdAlarmDevice,
 )
-from .api import LifedomusApi, LifedomusApiError, SystemVariableValue
+from .api import LifedomusApi, LifedomusApiError, SystemVariableValue, parse_bool
 from .climate import LdClimateDevice
 from .const import (
     LD_CLSID_SYSTEM_VARIABLES,
@@ -57,6 +57,7 @@ from .entity import (
     LifedomusSystemVariableEntity,
     async_track_device_entities,
 )
+from .helpers import parse_device_identity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,81 +75,34 @@ DEVICE_CLASS_BY_CLSID: Final[dict[str, BinarySensorDeviceClass]] = {
 
 
 def _parse_alarm_fault_objects(
-    returns: list[Element],
-    expected_label: str | None,
-    allowed_labels: set[str] | None = None,
+    returns: list[Element], expected_label: str | None, allowed_labels: set[str]
 ) -> tuple[list[dict[str, str | int | None]], set[str]]:
-    """Parse <return> entries from GetAlarmFaultObjectList into structured attributes.
+    """Parse the GetAlarmFaultObjectList entries carrying the expected label.
 
-    Only entries whose <label> matches expected_label are returned in the parsed list.
-    Labels which differ from expected_label but are part of allowed_labels are ignored
-    without warning to avoid false positives when a category groups several labels.
-
-    Args:
-        returns: List of <return> elements from the SOAP response body.
-        expected_label: Label used to select relevant fault entries for the sensor,
-            or None to disable parsing.
-        allowed_labels: Set of labels considered valid for the requested category.
-            When provided, labels not equal to expected_label but present in this set
-            will not be reported as unknown.
-
-    Returns:
-        A tuple (parsed, unknown_labels):
-          - parsed: list of dicts suitable to expose in entity attributes, each dict contains:
-              product_id, product_name, product_type, zone
-          - unknown_labels: set of labels seen which are not expected_label and not in allowed_labels
+    Return the parsed entries and the fault labels foreign to the requested
+    category. Other labels of the category are skipped silently, since a
+    category groups several labels.
     """
     parsed: list[dict[str, str | int | None]] = []
     unknown: set[str] = set()
-
-    if expected_label is None:
-        return parsed, unknown
-
     for ret in returns:
-        lbl_el = ret.find("label")
-        label = (
-            lbl_el.text.strip() if lbl_el is not None and lbl_el.text else ""
-        ) or ""
-
+        label = ret.findtext("label", "").strip()
         if label != expected_label:
-            # Accept other known labels from the same category without warning
-            if label.startswith("{CLSID-LBL-XXD-FAULTS-"):
-                if not allowed_labels or label not in allowed_labels:
-                    unknown.add(label)
+            if (
+                label.startswith("{CLSID-LBL-XXD-FAULTS-")
+                and label not in allowed_labels
+            ):
+                unknown.add(label)
             continue
-
-        pid_el = ret.find("productId")
-        pname_el = ret.find("productName")
-        ptype_el = ret.find("productType")
-        z_el = ret.find("zone")
-
-        zone_val: int | None = None
-        if z_el is not None and z_el.text:
-            ztxt = z_el.text.strip()
-            try:
-                zone_val = int(ztxt)
-            except ValueError:
-                zone_val = None
-
+        zone = ret.findtext("zone", "").strip()
         parsed.append(
             {
-                "product_id": pid_el.text.strip()
-                if (pid_el is not None and pid_el.text)
-                else "",
-                "product_name": (
-                    pname_el.text.strip()
-                    if (pname_el is not None and pname_el.text)
-                    else ""
-                ),
-                "product_type": (
-                    ptype_el.text.strip()
-                    if (ptype_el is not None and ptype_el.text)
-                    else ""
-                ),
-                "zone": zone_val,
+                "product_id": ret.findtext("productId", "").strip(),
+                "product_name": ret.findtext("productName", "").strip(),
+                "product_type": ret.findtext("productType", "").strip(),
+                "zone": int(zone) if zone.isdigit() else None,
             }
         )
-
     return parsed, unknown
 
 
@@ -201,52 +155,32 @@ class LdDetectorDevice:
 
 def _parse_detector_device_element(
     api: LifedomusApi, dev_el: Element
-) -> LdDetectorDevice | None:
-    """Parse a <device> element returned by GetDevicesFromCatg into a sensor snapshot."""
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
+) -> LdDetectorDevice:
+    """Parse a <device> element returned by GetDevicesFromCatg into a sensor snapshot.
 
-    device_clsid = api.txt("device_clsid", dev_el)
-    label = api.txt("label", dev_el) or device_key
-    room_label = api.txt("room_label", dev_el)
-
-    result: bool | None = None
-    states_el = dev_el.find("./states")
-    if states_el is not None:
-        triggered_el: Element | None = None
-        for st in states_el.findall("./state"):
-            if api.txt("state_clsid", st) == LD_STATE_TRIGGERED:
-                triggered_el = st
-                break
-
-        if triggered_el is not None:
-            val_txt = api.txt_path(triggered_el, "./values/value/value")
-            if val_txt is None:
-                result = None
-            else:
-                txt = val_txt.lower()
-                result = True if txt == "true" else False if txt == "false" else None
-        else:
-            for st_el in states_el.findall("./state"):
-                st_type = api.txt("type", st_el).upper()
-                if st_type != "BOOLEAN":
-                    continue
-                val_txt = api.txt_path(st_el, "./values/value/value")
-                if val_txt is None:
-                    continue
-                txt = val_txt.lower()
-                if txt in {"true", "false"}:
-                    result = txt == "true"
-                    break
-
-    return LdDetectorDevice(
-        device_key=device_key,
-        device_clsid=device_clsid,
-        label=label,
-        room_label=room_label,
-        is_on=result,
-    )
+    The triggered state wins, even without value; otherwise the first boolean
+    state reporting true or false is used.
+    """
+    states = dev_el.findall("./states/state")
+    if (
+        triggered := next(
+            (st for st in states if api.txt("state_clsid", st) == LD_STATE_TRIGGERED),
+            None,
+        )
+    ) is not None:
+        is_on = parse_bool(api.txt_path(triggered, "./values/value/value"))
+    else:
+        is_on = next(
+            (
+                value
+                for st in states
+                if api.txt("type", st).upper() == "BOOLEAN"
+                and (value := parse_bool(api.txt_path(st, "./values/value/value")))
+                is not None
+            ),
+            None,
+        )
+    return LdDetectorDevice(**parse_device_identity(api, dev_el), is_on=is_on)
 
 
 DETECTOR_COORDINATOR_CONFIG: Final[LdCoordinatorConfig[LdDetectorDevice]] = (

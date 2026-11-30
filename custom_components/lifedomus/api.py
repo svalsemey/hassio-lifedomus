@@ -32,6 +32,7 @@ from .const import (
     PATTERN_SITE_KEY,
     PATTERN_USER_KEY,
     SOAP_NAMESPACE,
+    SystemVariableConfig,
 )
 
 HTTP_RESPONSE_OK: Final = 200
@@ -73,41 +74,71 @@ type SystemVariableValue = bool | date | datetime | int | float | str | None
 
 
 def parse_bool(txt: str | None) -> bool | None:
-    """Convert a textual boolean to a Python boolean."""
-    if txt is None:
-        return None
-    s = txt.strip().lower()
-    if s == "true":
-        return True
-    if s == "false":
-        return False
-    return None
+    """Convert a textual boolean to a Python boolean, or None when it is not one."""
+    return {"true": True, "false": False}.get((txt or "").strip().lower())
 
 
 def parse_number(txt: str | None, *, prefer_int: bool = False) -> float | int | None:
     """Convert a string with optional comma decimal separator to a number.
 
-    Args:
-        txt: The text to parse.
-        prefer_int: When true, returns int for exact integer values.
-
-    Returns:
-        float, int (when prefer_int and value is an integer) or None if invalid.
+    Exact integers are returned as int when prefer_int is set; invalid or
+    missing text yields None.
     """
-    if txt is None:
-        return None
-    s = txt.strip().replace(",", ".")
     try:
-        val = float(s)
+        val = float((txt or "").strip().replace(",", "."))
     except ValueError:
         return None
-    if prefer_int and val.is_integer():
-        return int(val)
-    return val
+    return int(val) if prefer_int and val.is_integer() else val
 
 
-def build_action_descriptor(args: dict[str, Any]) -> str:
-    """Build a generic XML descriptor for ExecuteOneAction.
+def _parse_date(parent: Element | None) -> date | None:
+    """Return the date held by the dayInMonth, month name and year children, or None."""
+    if (
+        parent is None
+        or (month := LD_MONTH_MAPPING.get(parent.findtext("month", "").strip().upper()))
+        is None
+    ):
+        return None
+    try:
+        return date(
+            int(parent.findtext("year", "")),
+            month,
+            int(parent.findtext("dayInMonth", "")),
+        )
+    except ValueError:
+        return None
+
+
+def _parse_time(
+    value: Element | None, config: SystemVariableConfig
+) -> datetime | str | None:
+    """Return a TIME value of a system variable, or None when it is incomplete.
+
+    Durations are formatted as HH:MM, timestamps are dated today in the time
+    zone of the gateway, and other times are formatted as HH:MM±HH:MM.
+    """
+    if value is None:
+        return None
+    try:
+        hour = int(value.findtext("hour", ""))
+        minute = int(value.findtext("minute", ""))
+        if config.sensor_class == SensorDeviceClass.DURATION:
+            return f"{hour:02d}:{minute:02d}"
+        offset = int(value.findtext("GMTOffsetInMinute", ""))
+        if issubclass(config.value_type, datetime):
+            return dt_util.now(timezone(timedelta(minutes=offset))).replace(
+                hour=hour, minute=minute, second=0, microsecond=0
+            )
+    except ValueError, OverflowError:
+        return None
+    sign = "+" if offset >= 0 else "-"
+    return (
+        f"{hour:02d}:{minute:02d}{sign}{abs(offset) // 60:02d}:{abs(offset) % 60:02d}"
+    )
+
+
+def build_action_descriptor(args: dict[str, str | int | float]) -> str:
+    """Build the XML descriptor of an ExecuteOneAction call.
 
     The descriptor is built as:
         <args>
@@ -115,25 +146,13 @@ def build_action_descriptor(args: dict[str, Any]) -> str:
           <arg><name>n2</name><value>v2</value></arg>
           ...
         </args>
-
-    Args:
-        args: Mapping of parameter name -> value.
-
-    Returns:
-        The XML descriptor string. Values are converted as:
-         - bool -> 'true'/'false'
-         - other types -> str(value)
-         - None values are skipped
     """
-    parts: list[str] = []
-    for name, value in args.items():
-        if value is None:
-            continue
-        v = ("true" if value else "false") if isinstance(value, bool) else str(value)
-        parts.append(
-            f"<arg><name>{escape(str(name))}</name><value>{escape(v)}</value></arg>"
+    return "<args>{}</args>".format(
+        "".join(
+            f"<arg><name>{escape(name)}</name><value>{escape(str(value))}</value></arg>"
+            for name, value in args.items()
         )
-    return f"<args>{''.join(parts)}</args>"
+    )
 
 
 class LifedomusApi:
@@ -220,10 +239,7 @@ class LifedomusApi:
         sites: list[SiteInfo] = []
         for ret in returns:
             order_raw = self.txt(tag="order_view", parent=ret)
-            try:
-                order_view = int(order_raw) if order_raw else 0
-            except ValueError:
-                order_view = 0
+            order_view = int(order_raw) if order_raw.isdigit() else 0
 
             site_key = self.txt(tag="site_key", parent=ret)
             if not site_key or not PATTERN_SITE_KEY.fullmatch(site_key):
@@ -263,10 +279,7 @@ class LifedomusApi:
             nickname = self.txt(tag="nickname", parent=ret)
             user_key = self.txt(tag="user_key", parent=ret)
             order_raw = self.txt(tag="order_view", parent=ret)
-            try:
-                order_view = int(order_raw) if order_raw else 0
-            except ValueError:
-                order_view = 0
+            order_view = int(order_raw) if order_raw.isdigit() else 0
 
             # Validate user_key only during parsing of User/GetNameList.
             if not user_key or not PATTERN_USER_KEY.fullmatch(user_key):
@@ -548,47 +561,14 @@ class LifedomusApi:
             )
 
         ret = returns[0]
-
-        def parse_float_sci(txt: str | None) -> float | None:
-            """Parse a float in standard or scientific notation."""
-            if txt is None:
-                return None
-            s = txt.strip()
-            try:
-                return float(s)
-            except ValueError:
-                return None
-
-        def parse_date_element(parent: Element | None) -> str | None:
-            """Parse a date element into ISO format (YYYY-MM-DD)."""
-            if parent is None:
-                return None
-
-            day_txt = self.txt_path(parent, "dayInMonth")
-            month_txt = self.txt_path(parent, "month")
-            year_txt = self.txt_path(parent, "year")
-
-            if not day_txt or not month_txt or not year_txt:
-                return None
-
-            try:
-                day = int(day_txt.strip())
-                month = LD_MONTH_MAPPING.get(month_txt.strip().upper())
-                year = int(year_txt.strip())
-
-                if month is None:
-                    return None
-
-                parsed_date = date(year, month, day)
-                return parsed_date.isoformat()
-            except ValueError, KeyError:
-                return None
-
         return {
-            "value": parse_float_sci(self.txt_path(ret, "value")),
-            "value_reset": parse_float_sci(self.txt_path(ret, "value_reset")),
-            "date": parse_date_element(ret.find("date")),
-            "date_reset": parse_date_element(ret.find("date_reset")),
+            "value": parse_number(self.txt_path(ret, "value")),
+            "value_reset": parse_number(self.txt_path(ret, "value_reset")),
+            "date": (day := _parse_date(ret.find("date"))) and day.isoformat(),
+            "date_reset": (
+                (day_reset := _parse_date(ret.find("date_reset")))
+                and day_reset.isoformat()
+            ),
         }
 
     async def async_get_system_variable(
@@ -619,109 +599,17 @@ class LifedomusApi:
             return None
 
         ret = returns[0]
-        value_type = self.txt_path(ret, "type")
-        config = LD_CLSID_SYSTEM_VARIABLES.get(variable_key)
-
-        if not config:
-            return None
-
-        if value_type == "BOOLEAN" and config.value_type is bool:
-            value_txt = self.txt_path(ret, "value")
-            return parse_bool(value_txt) if value_txt else None
-
-        if value_type in ("DAY_OF_MONTH", "NUMERIC") and config.value_type in (
-            int,
-            float,
-        ):
-            value_txt = self.txt_path(ret, "value")
-            return (
-                parse_number(value_txt, prefer_int=(config.value_type is int))
-                if value_txt
-                else None
-            )
-
-        if value_type == "TIME":
-            value_el = ret.find("value")
-            if value_el is None:
-                return None
-
-            hour_txt = self.txt_path(value_el, "hour")
-            minute_txt = self.txt_path(value_el, "minute")
-            offset_txt = self.txt_path(value_el, "GMTOffsetInMinute")
-
-            if hour_txt is None or minute_txt is None:
-                return None
-
-            try:
-                hour = int(hour_txt)
-                minute = int(minute_txt)
-
-                # Handle DURATION: return HH:MM string format
-                if config.sensor_class == SensorDeviceClass.DURATION:
-                    return f"{hour:02d}:{minute:02d}"
-
-                # Handle full datetime for timestamp variables
-                if issubclass(config.value_type, datetime):
-                    if offset_txt is None:
-                        return None
-                    gmt_offset_min = int(offset_txt)
-                    tz_offset = timezone(timedelta(minutes=gmt_offset_min))
-                    return dt_util.now(tz_offset).replace(
-                        hour=hour, minute=minute, second=0, microsecond=0
-                    )
-
-                # Handle string TIME format: HH:MM±HH:MM
-                if config.value_type is str:
-                    if offset_txt is None:
-                        return None
-                    gmt_offset_min = int(offset_txt)
-
-                    # Build timezone offset string
-                    offset_hours = abs(gmt_offset_min) // 60
-                    offset_minutes = abs(gmt_offset_min) % 60
-                    offset_sign = "+" if gmt_offset_min >= 0 else "-"
-
-                    return f"{hour:02d}:{minute:02d}{offset_sign}{offset_hours:02d}:{offset_minutes:02d}"
-
-            except ValueError, OverflowError:
-                return None
-
-        if value_type == "DATE":
-            value_el = ret.find("value")
-            if value_el is None:
-                return None
-
-            day_txt = self.txt_path(value_el, "dayInMonth")
-            month_txt = self.txt_path(value_el, "month")
-            year_txt = self.txt_path(value_el, "year")
-
-            if not day_txt or not month_txt or not year_txt:
-                return None
-
-            try:
-                day = int(day_txt.strip())
-                month = LD_MONTH_MAPPING.get(month_txt.strip().upper())
-                year = int(year_txt.strip())
-
-                if month is None:
-                    return None
-
-                if issubclass(config.value_type, date):
-                    return date(year, month, day)
-
-            except ValueError, KeyError:
-                return None
-
-        if value_type == "DAY_OF_WEEK":
-            value_txt = self.txt_path(ret, "value")
-            if not value_txt:
-                return None
-
-            try:
-                day_num = int(value_txt.strip())
-                if config.value_type is str:
-                    return LD_DAY_OF_WEEK_MAPPING.get(day_num)
-            except ValueError:
-                return None
-
+        config = LD_CLSID_SYSTEM_VARIABLES[variable_key]
+        text = self.txt_path(ret, "value")
+        match self.txt_path(ret, "type"):
+            case "BOOLEAN" if config.value_type is bool:
+                return parse_bool(text)
+            case "DAY_OF_MONTH" | "NUMERIC" if config.value_type in (int, float):
+                return parse_number(text, prefer_int=config.value_type is int)
+            case "DAY_OF_WEEK" if config.value_type is str and (text or "").isdigit():
+                return LD_DAY_OF_WEEK_MAPPING.get(int(text or ""))
+            case "DATE" if issubclass(config.value_type, date):
+                return _parse_date(ret.find("value"))
+            case "TIME":
+                return _parse_time(ret.find("value"), config)
         return None

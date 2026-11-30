@@ -51,6 +51,7 @@ from .const import (
     LdDeviceCategory,
 )
 from .coordinator import LdCoordinatorConfig
+from .helpers import parse_device_identity
 
 # Mapping from FAULT label returned by GetAlarmFaultObjectList to request category.
 ALARM_FAULT_LABEL_TO_CATEGORY: Final[dict[str, str]] = {
@@ -220,116 +221,65 @@ class LdAlarmDevice:
     prop_ack_events: str | None
 
 
-def _parse_alarm_action_properties(
-    api: LifedomusApi, dev_el: Element
-) -> tuple[str | None, str | None, str | None]:
-    """Extract alarm-related property CLSIDs from the device actions."""
-    prop_operating_mode: str | None = None
-    prop_zone_sw: str | None = None
-    prop_ack_events: str | None = None
-
-    for action_el in dev_el.findall("./actions/action"):
-        prop_clsid = api.txt("prop_clsid", action_el)
-        if not prop_clsid:
-            continue
-
-        if prop_clsid == LD_PROP_ALARM_OPERATINGMODE:
-            if prop_operating_mode is None:
-                prop_operating_mode = prop_clsid
-            continue
-
-        if prop_clsid == LD_PROP_ALARM_ZONE_SW:
-            if prop_zone_sw is None:
-                prop_zone_sw = prop_clsid
-            continue
-
-        if prop_clsid == LD_PROP_ALARM_EVENTS_ACKNOWLEDGE and prop_ack_events is None:
-            prop_ack_events = prop_clsid
-
-    return prop_operating_mode, prop_zone_sw, prop_ack_events
-
-
 def _parse_alarm_zone_status(api: LifedomusApi, st_el: Element) -> list[AlarmZone]:
-    """Parse the list of zones from a ZONESTATUS state element."""
-    zones: list[AlarmZone] = []
-    for v_el in st_el.findall("./values/value"):
-        idx_text = api.txt_path(v_el, "index")
-        if not idx_text:
-            continue
-        try:
-            idx = int(idx_text)
-        except ValueError:
-            continue
-
-        value_txt = api.txt_path(v_el, "value")
-        enabled = parse_bool(value_txt) if value_txt is not None else None
-        zlabel = api.txt_path(v_el, "label") or f"Zone {idx}"
-        zones.append(AlarmZone(index=idx, label=zlabel, enabled=enabled))
-    return zones
+    """Parse the zones of a ZONESTATUS state; values without numeric index are skipped."""
+    return [
+        AlarmZone(
+            index=int(index),
+            label=api.txt_path(v_el, "label") or f"Zone {index}",
+            enabled=parse_bool(api.txt_path(v_el, "value")),
+        )
+        for v_el in st_el.findall("./values/value")
+        if (index := api.txt_path(v_el, "index")) and index.isdigit()
+    ]
 
 
 def _parse_alarm_states(
     api: LifedomusApi, dev_el: Element
 ) -> tuple[dict[str, bool | None], str | None, list[AlarmZone]]:
-    """Parse boolean states, operating mode and zones."""
+    """Parse boolean states, operating mode and zones, sorted by index."""
     bool_states: dict[str, bool | None] = {}
     operating_mode: str | None = None
     zones: list[AlarmZone] = []
 
-    states_el = dev_el.find("./states")
-    if states_el is None:
-        return bool_states, operating_mode, zones
-
-    for st_el in states_el.findall("./state"):
+    for st_el in dev_el.findall("./states/state"):
         st_clsid = api.txt("state_clsid", st_el)
-        if not st_clsid:
-            continue
-
         if st_clsid in ALARM_BOOL_STATES:
-            val_txt = api.txt_path(st_el, "./values/value/value")
-            val = parse_bool(val_txt) if val_txt is not None else None
-            bool_states[st_clsid] = val
-            continue
-
-        if st_clsid == LD_STATE_ALARM_OPERATINGMODE:
+            bool_states[st_clsid] = parse_bool(
+                api.txt_path(st_el, "./values/value/value")
+            )
+        elif st_clsid == LD_STATE_ALARM_OPERATINGMODE:
             operating_mode = api.txt_path(st_el, "./values/value/value")
-            continue
-
-        if st_clsid == LD_STATE_ALARM_ZONESTATUS:
+        elif st_clsid == LD_STATE_ALARM_ZONESTATUS:
             zones.extend(_parse_alarm_zone_status(api, st_el))
 
     zones.sort(key=lambda z: z.index)
     return bool_states, operating_mode, zones
 
 
-def _parse_alarm_device_element(
-    api: LifedomusApi, dev_el: Element
-) -> LdAlarmDevice | None:
+def _parse_alarm_device_element(api: LifedomusApi, dev_el: Element) -> LdAlarmDevice:
     """Parse a <device> element into an LdAlarmDevice snapshot."""
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
-
-    device_clsid = api.txt("device_clsid", dev_el)
-    label = api.txt("label", dev_el) or device_key
-    room_label = api.txt("room_label", dev_el)
-
-    prop_operating_mode, prop_zone_sw, prop_ack_events = _parse_alarm_action_properties(
-        api, dev_el
-    )
+    props = {
+        api.txt("prop_clsid", action_el)
+        for action_el in dev_el.findall("./actions/action")
+    }
     bool_states, operating_mode, zones = _parse_alarm_states(api, dev_el)
-
     return LdAlarmDevice(
-        device_key=device_key,
-        device_clsid=device_clsid,
-        label=label,
-        room_label=room_label,
+        **parse_device_identity(api, dev_el),
         bool_states=bool_states,
         operating_mode=operating_mode,
         zones=zones,
-        prop_operating_mode=prop_operating_mode,
-        prop_zone_sw=prop_zone_sw,
-        prop_ack_events=prop_ack_events,
+        prop_operating_mode=(
+            LD_PROP_ALARM_OPERATINGMODE
+            if LD_PROP_ALARM_OPERATINGMODE in props
+            else None
+        ),
+        prop_zone_sw=LD_PROP_ALARM_ZONE_SW if LD_PROP_ALARM_ZONE_SW in props else None,
+        prop_ack_events=(
+            LD_PROP_ALARM_EVENTS_ACKNOWLEDGE
+            if LD_PROP_ALARM_EVENTS_ACKNOWLEDGE in props
+            else None
+        ),
     )
 
 

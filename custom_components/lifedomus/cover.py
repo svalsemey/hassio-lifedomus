@@ -26,7 +26,7 @@ from homeassistant.components.cover import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import LifedomusApi, build_action_descriptor
+from .api import LifedomusApi, build_action_descriptor, parse_number
 from .const import (
     LD_ACTION_DOWN,
     LD_ACTION_STOP,
@@ -41,6 +41,7 @@ from .const import (
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
 from .entity import LifedomusEntity, async_track_device_entities
+from .helpers import parse_device_identity, state_text
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -59,49 +60,14 @@ class LdCoverDevice:
     )  # None means unknown; 0..100 uses HA semantics (0=closed, 100=open)
 
 
-def _parse_cover_device_element(
-    api: LifedomusApi, dev_el: Element
-) -> LdCoverDevice | None:
+def _parse_cover_device_element(api: LifedomusApi, dev_el: Element) -> LdCoverDevice:
     """Parse a <device> element into a cover snapshot with HA-inverted position."""
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
-
-    device_clsid = api.txt("device_clsid", dev_el)
-    label = api.txt("label", dev_el) or device_key
-    room_label = api.txt("room_label", dev_el)
-
-    states_el = dev_el.find("./states")
-    if states_el is None or states_el.find(".//value") is None:
-        return LdCoverDevice(
-            device_key=device_key,
-            device_clsid=device_clsid,
-            label=label,
-            room_label=room_label,
-            position_ha=None,
-        )
-
-    position_ha: int | None = None
-    for st_el in states_el.findall("./state"):
-        state_clsid = api.txt("state_clsid", st_el)
-        if state_clsid != LD_STATE_POSITION_PERCENTAGE:
-            continue
-        val_txt = api.txt_path(st_el, "./values/value/value")
-        if val_txt is None:
-            continue
-        try:
-            ld_position = max(0, min(100, int(val_txt)))
-            position_ha = 100 - ld_position
-        except ValueError:
-            position_ha = None
-        break
-
+    position = parse_number(state_text(api, dev_el, LD_STATE_POSITION_PERCENTAGE))
     return LdCoverDevice(
-        device_key=device_key,
-        device_clsid=device_clsid,
-        label=label,
-        room_label=room_label,
-        position_ha=position_ha,
+        **parse_device_identity(api, dev_el),
+        position_ha=(
+            None if position is None else 100 - max(0, min(100, round(position)))
+        ),
     )
 
 

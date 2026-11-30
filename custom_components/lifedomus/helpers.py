@@ -1,9 +1,47 @@
 """Helper functions for the Lifedomus integration."""
 
+from typing import TypedDict
+from xml.etree.ElementTree import Element
+
 from homeassistant.helpers.device_registry import DeviceInfo
 
+from .api import LifedomusApi
 from .const import DOMAIN, LD_CLSID_DEVICE_CATEGORIES, MANUFACTURER
 from .coordinator import LdDeviceSnapshot
+
+
+class LdDeviceIdentity(TypedDict):
+    """Identity fields shared by every device snapshot."""
+
+    device_key: str
+    device_clsid: str
+    label: str
+    room_label: str
+
+
+def parse_device_identity(api: LifedomusApi, dev_el: Element) -> LdDeviceIdentity:
+    """Return the identity fields of a <device> element; the label defaults to the key."""
+    device_key = api.txt("device_key", dev_el)
+    return LdDeviceIdentity(
+        device_key=device_key,
+        device_clsid=api.txt("device_clsid", dev_el),
+        label=api.txt("label", dev_el) or device_key,
+        room_label=api.txt("room_label", dev_el),
+    )
+
+
+def state_text(
+    api: LifedomusApi, dev_el: Element, state_clsid: str, field: str = "value"
+) -> str | None:
+    """Return a field of the first value of the device state with the given CLSID."""
+    return next(
+        (
+            api.txt_path(st_el, f"./values/value/{field}")
+            for st_el in dev_el.findall("./states/state")
+            if api.txt("state_clsid", st_el) == state_clsid
+        ),
+        None,
+    )
 
 
 def _resolve_device_model(device_clsid: str) -> str:
@@ -13,10 +51,14 @@ def _resolve_device_model(device_clsid: str) -> str:
     lookup in the nested category mapping. Unknown CLSIDs are returned unchanged
     so the raw identifier remains visible in the device registry.
     """
-    for category, types in LD_CLSID_DEVICE_CATEGORIES.items():
-        if device_clsid.startswith(category):
-            return types.get(device_clsid, device_clsid)
-    return device_clsid
+    return next(
+        (
+            types.get(device_clsid, device_clsid)
+            for category, types in LD_CLSID_DEVICE_CATEGORIES.items()
+            if device_clsid.startswith(category)
+        ),
+        device_clsid,
+    )
 
 
 def build_device_info(device: LdDeviceSnapshot, *, via_device_id: str) -> DeviceInfo:

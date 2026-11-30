@@ -12,6 +12,7 @@ from xml.etree.ElementTree import Element
 from .api import LifedomusApi, LifedomusApiError
 from .const import CONF_SITE_KEY, LD_DEVICE_TYPE_HEATING_MANAGER, LdDeviceCategory
 from .coordinator import LdCoordinator, LdCoordinatorConfig
+from .helpers import parse_device_identity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,22 +31,12 @@ class LdEnergyMeter:
     date_reset: str | None = None
 
 
-def _parse_energy_device_element(
-    api: LifedomusApi, dev_el: Element
-) -> LdEnergyMeter | None:
+def _parse_energy_device_element(api: LifedomusApi, dev_el: Element) -> LdEnergyMeter:
     """Parse a <device> element into a meter snapshot without totals.
 
     Totals are fetched separately by the coordinator through GetTotalDataValue.
     """
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
-    return LdEnergyMeter(
-        device_key=device_key,
-        device_clsid=api.txt("device_clsid", dev_el),
-        label=api.txt("label", dev_el) or device_key,
-        room_label=api.txt("room_label", dev_el),
-    )
+    return LdEnergyMeter(**parse_device_identity(api, dev_el))
 
 
 ENERGY_COORDINATOR_CONFIG: Final[LdCoordinatorConfig[LdEnergyMeter]] = (

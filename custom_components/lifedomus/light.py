@@ -54,6 +54,7 @@ from .const import (
 from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
 from .entity import LifedomusEntity, async_track_device_entities
+from .helpers import parse_device_identity
 
 # Actions are serialized per platform to keep the load on the gateway moderate.
 PARALLEL_UPDATES = 1
@@ -187,24 +188,15 @@ def _parse_light_states(
     return bool_state, (100 if bool_state else 0), None
 
 
-def _parse_light_device_element(
-    api: LifedomusApi, dev_el: Element
-) -> LdLightDevice | None:
+def _parse_light_device_element(api: LifedomusApi, dev_el: Element) -> LdLightDevice:
     """Parse a <device> element returned by GetDevicesFromCatg into a device snapshot."""
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
-
     is_dimmer, is_rgb = _parse_light_capabilities(api, dev_el)
     is_on, brightness_pct, rgbww = _parse_light_states(
         api, dev_el, is_dimmer=is_dimmer, is_rgb=is_rgb
     )
 
     return LdLightDevice(
-        device_key=device_key,
-        device_clsid=api.txt("device_clsid", dev_el),
-        label=api.txt("label", dev_el) or device_key,
-        room_label=api.txt("room_label", dev_el),
+        **parse_device_identity(api, dev_el),
         is_dimmer=is_dimmer,
         is_rgb=is_rgb,
         is_on=is_on,

@@ -1,11 +1,17 @@
 """Tests for the Lifedomus climate entities."""
 
+from unittest.mock import patch
+
+from custom_components.lifedomus.const import DOMAIN, LdDeviceCategory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
+from pytest_homeassistant.common import MockConfigEntry, load_fixture, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.climate import (
+    ATTR_HVAC_ACTION,
     ATTR_HVAC_MODE,
+    ATTR_MAX_TEMP,
+    ATTR_MIN_TEMP,
     ATTR_PRESET_MODE,
     DOMAIN as CLIMATE_DOMAIN,
     PRESET_COMFORT,
@@ -13,6 +19,7 @@ from homeassistant.components.climate import (
     SERVICE_SET_HVAC_MODE,
     SERVICE_SET_PRESET_MODE,
     SERVICE_SET_TEMPERATURE,
+    HVACAction,
     HVACMode,
 )
 from homeassistant.const import (
@@ -36,6 +43,11 @@ SIX_POSITIONS_KEY = "DEVC_00000000000000000000000000000000202"
 HEAT_MODES_KEY = "DEVC_00000000000000000000000000000000204"
 VIRTUAL_KEY = "DEVC_00000000000000000000000000000000205"
 SIX_POSITIONS_PROP = "CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-SETPOINT-6POS"
+GUEST_ROOM = "climate.guest_room_guest_room"
+GUEST_ROOM_KEY = "DEVC_00000000000000000000000000000000209"
+HEAT_DEMAND_KEY = "DEVC_00000000000000000000000000000000206"
+CLIMATES = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_CLIMATECONTROL}"
+REGULATION = "<state_clsid>CLSID-STATE-REGULATION-ON</state_clsid>"
 
 
 @pytest.fixture
@@ -174,3 +186,124 @@ async def test_virtual_thermostat(hass: HomeAssistant, gateway: FakeGateway) -> 
         (VIRTUAL_KEY, regulation, "CLSID-ACTION-OFF", None),
         (VIRTUAL_KEY, regulation, "CLSID-ACTION-ON", None),
     ]
+
+
+def _setpoint_device(descriptor: str) -> dict[str, str]:
+    """Return a gateway override with one direct setpoint thermostat."""
+    return {
+        CLIMATES: (
+            "<return><device>"
+            f"<device_key>{GUEST_ROOM_KEY}</device_key>"
+            "<device_clsid>CLSID-DEVC-A-CC03</device_clsid>"
+            "<room_label>Guest room</room_label><label>Guest room</label><states/>"
+            "<actions><action>"
+            "<prop_clsid>CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-GENERALCONST</prop_clsid>"
+            f"<action_clsid>CLSID-ACTION-VALUE</action_clsid>{descriptor}"
+            "</action></actions></device></return>"
+        )
+    }
+
+
+def _descriptor(parameter: str) -> str:
+    """Return an escaped action descriptor holding one parameter."""
+    return (
+        "<descriptor>&lt;actionType name=&quot;SetGeneralConsigneTemperature&quot;&gt;"
+        f"{parameter}&lt;/actionType&gt;</descriptor>"
+    )
+
+
+@pytest.mark.parametrize(
+    ("gateway_overrides", "limits"),
+    [
+        (_setpoint_device(""), (5.0, 30.0)),
+        (
+            _setpoint_device(
+                _descriptor(
+                    "&lt;parameter name=&quot;temperature&quot; min=&quot;8&quot; "
+                    "max=&quot;27.5&quot; /&gt;"
+                )
+            ),
+            (8.0, 27.5),
+        ),
+        # Malformed descriptor: the bounds are still read.
+        (
+            _setpoint_device(
+                "<descriptor>&lt;actionType&gt;&lt;parameter name=&quot;temperature&quot;"
+                " min=&quot;12&quot; max=&quot;26.5&quot;&gt;</descriptor>"
+            ),
+            (12.0, 26.5),
+        ),
+        (
+            _setpoint_device(
+                _descriptor(
+                    "&lt;parameter name=&quot;speed&quot; min=&quot;1&quot; "
+                    "max=&quot;3&quot; /&gt;"
+                )
+            ),
+            (5.0, 30.0),
+        ),
+        (
+            _setpoint_device(
+                _descriptor(
+                    "&lt;parameter name=&quot;temperature&quot; min=&quot;null&quot; "
+                    "max=&quot;28&quot; /&gt;"
+                )
+            ),
+            (5.0, 30.0),
+        ),
+    ],
+)
+@pytest.mark.usefixtures("init_integration")
+async def test_setpoint_limits(
+    hass: HomeAssistant, limits: tuple[float, float]
+) -> None:
+    """Test the setpoint limits read from the action descriptor, with defaults."""
+    state = hass.states.get(GUEST_ROOM)
+
+    assert state.state == HVACMode.HEAT
+    assert (state.attributes[ATTR_MIN_TEMP], state.attributes[ATTR_MAX_TEMP]) == limits
+
+
+@pytest.mark.parametrize(
+    "gateway_overrides",
+    [
+        {
+            CLIMATES: load_fixture("devices_climate.xml").replace(
+                f"{REGULATION}<type>BOOLEAN</type><values><value><index>0</index>"
+                "<value>true</value>",
+                f"{REGULATION}<type>BOOLEAN</type><values><value><index>0</index>"
+                "<value>false</value>",
+            )
+        }
+    ],
+)
+@pytest.mark.usefixtures("init_integration")
+async def test_regulation_off(hass: HomeAssistant) -> None:
+    """Test a virtual thermostat whose regulation is off."""
+    state = hass.states.get(VIRTUAL)
+
+    assert state.state == HVACMode.OFF
+    assert state.attributes[ATTR_HVAC_ACTION] == HVACAction.OFF
+
+
+async def test_heat_demand_climate_removed(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    mock_config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Test that a climate entity left for a heat demand indicator is removed."""
+    gateway.load_devices()
+    mock_config_entry.add_to_hass(hass)
+    entity_registry.async_get_or_create(
+        CLIMATE_DOMAIN, DOMAIN, HEAT_DEMAND_KEY, config_entry=mock_config_entry
+    )
+
+    with patch("custom_components.lifedomus._PLATFORMS", [Platform.CLIMATE]):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert (
+        entity_registry.async_get_entity_id(CLIMATE_DOMAIN, DOMAIN, HEAT_DEMAND_KEY)
+        is None
+    )

@@ -10,7 +10,7 @@ import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
-    load_fixture,
+    async_load_fixture,
     snapshot_platform,
 )
 from syrupy.assertion import SnapshotAssertion
@@ -25,6 +25,9 @@ from .conftest import FakeGateway
 UPTIME = "sensor.lifedomus_uptime"
 UPTIME_KEY = "CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP"
 OPERATING_MODE = "sensor.alarm_panel_operating_mode"
+TIME = "sensor.lifedomus_time"
+TIME_KEY = "CLSID-SYSTEM-TIME"
+ENERGY = "sensor.energy_manager"
 
 
 @pytest.fixture
@@ -74,27 +77,77 @@ async def test_system_variable_push(
 
 
 @pytest.mark.parametrize(
-    "response",
+    ("variable", "entity_id", "state", "response"),
     [
-        HTTPStatus.SERVICE_UNAVAILABLE,
-        "<return><type>BOOLEAN</type><value>true</value></return>",
+        (UPTIME_KEY, UPTIME, "12345", HTTPStatus.SERVICE_UNAVAILABLE),
+        (UPTIME_KEY, UPTIME, "12345", ""),
+        (
+            UPTIME_KEY,
+            UPTIME,
+            "12345",
+            "<return><type>BOOLEAN</type><value>true</value></return>",
+        ),
+        (TIME_KEY, TIME, "14:05+01:00", "<return><type>TIME</type></return>"),
+        (
+            TIME_KEY,
+            TIME,
+            "14:05+01:00",
+            "<return><type>TIME</type><value><hour>xx</hour><minute>5</minute></value></return>",
+        ),
     ],
 )
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_system_variable_invalid_value(
     hass: HomeAssistant,
     gateway: FakeGateway,
     init_integration: MockConfigEntry,
+    variable: str,
+    entity_id: str,
+    state: str,
     response: HTTPStatus | str,
 ) -> None:
-    """Test that a failed or mistyped value keeps the last value."""
-    gateway.set(f"State/GetNewValue/{UPTIME_KEY}", response)
+    """Test that a failed, empty, mistyped or incomplete value keeps the last value."""
+    gateway.set(f"State/GetNewValue/{variable}", response)
 
     async_dispatcher_send(
-        hass, system_variable_signal(init_integration.entry_id), UPTIME_KEY
+        hass, system_variable_signal(init_integration.entry_id), variable
     )
     await hass.async_block_till_done()
 
-    assert hass.states.get(UPTIME).state == "12345"
+    assert hass.states.get(entity_id).state == state
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        "",
+        "<return><value>n/a</value>"
+        "<date><dayInMonth>31</dayInMonth><month>FEBRUARY</month><year>2026</year></date>"
+        "<date_reset><dayInMonth>9</dayInMonth><month>SMARCH</month><year>2022</year>"
+        "</date_reset></return>",
+    ],
+)
+@pytest.mark.usefixtures("init_integration")
+async def test_energy_totals_unavailable(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    freezer: FrozenDateTimeFactory,
+    response: str,
+) -> None:
+    """Test the energy meter when its totals are missing or invalid."""
+    gateway.set("Mobile/GetTotalDataValue", response)
+
+    freezer.tick(timedelta(seconds=LD_POLL_INTERVAL_S))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    state = hass.states.get(ENERGY)
+    assert state.state == STATE_UNKNOWN
+    assert [state.attributes[key] for key in ("value_reset", "date", "date_reset")] == [
+        None,
+        None,
+        None,
+    ]
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -104,7 +157,7 @@ async def test_unknown_operating_mode(
     """Test that an operating mode outside the known modes is reported as unknown."""
     gateway.set(
         f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_PROTECTION}",
-        load_fixture("devices_alarm.xml").replace(
+        (await async_load_fixture(hass, "devices_alarm.xml")).replace(
             "<value>STOP</value>", "<value>NIGHT_MODE</value>"
         ),
     )

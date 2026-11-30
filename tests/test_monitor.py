@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Generator
 from datetime import timedelta
+from http import HTTPStatus
 import re
 from typing import Any
 from unittest.mock import patch
@@ -20,11 +21,11 @@ import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
-    load_fixture,
+    async_load_fixture,
 )
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_ON, Platform
+from homeassistant.const import STATE_OFF, STATE_ON, Platform
 from homeassistant.core import HomeAssistant
 
 from .conftest import ALARM_DEVICE_KEY, HOST, FakeGateway
@@ -38,6 +39,7 @@ LED_STRIP = "DEVC_00000000000000000000000000000000405"
 CLIMATE = "DEVC_00000000000000000000000000000000201"
 COVER = "DEVC_00000000000000000000000000000000301"
 DETECTOR = "DEVC_00000000000000000000000000000000801"
+ENERGY = "DEVC_00000000000000000000000000000000601"
 
 
 class FakeSSHChannel:
@@ -122,8 +124,8 @@ def platforms() -> list[Platform]:
     return [Platform.LIGHT, Platform.SENSOR]
 
 
-@pytest.fixture(autouse=True)
-def ssh(gateway: FakeGateway) -> Generator[FakeSSH]:
+@pytest.fixture(name="ssh", autouse=True)
+def ssh_fixture(gateway: FakeGateway) -> Generator[FakeSSH]:
     """Serve a monitoring key and simulate the SSH tunnel of the gateway."""
     gateway.set(
         "SecureConnect",
@@ -173,7 +175,9 @@ async def test_device_notification(
 ) -> None:
     """Test that a state notification refreshes the device."""
     laundry = (
-        load_fixture("devices_light.xml").split("<device>")[1].split("</device>")[0]
+        (await async_load_fixture(hass, "devices_light.xml"))
+        .split("<device>")[1]
+        .split("</device>")[0]
     )
     gateway.set(
         DEVICE_STATE,
@@ -188,6 +192,43 @@ async def test_device_notification(
     assert hass.states.get("light.laundry_laundry").state == STATE_ON
 
 
+async def test_energy_notification(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a notification refreshes an energy meter and its totals."""
+    gateway.set(DEVICE_STATE, await async_load_fixture(hass, "devices_energy.xml"))
+    gateway.set(
+        "Mobile/GetTotalDataValue",
+        (await async_load_fixture(hass, "total_data.xml")).replace(
+            "6.5062979E7", "6.5063000E7"
+        ),
+    )
+
+    ssh.channel.feed(_state(ENERGY, "CLSID-STATE-VALUE"))
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.energy_manager").state == "65063000.0"
+
+
+async def test_refresh_failure(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a device that cannot be refreshed keeps its state."""
+    gateway.set(DEVICE_STATE, HTTPStatus.SERVICE_UNAVAILABLE)
+
+    ssh.channel.feed(_state(LAUNDRY) + _state(ENERGY, "CLSID-STATE-VALUE"))
+    await hass.async_block_till_done()
+
+    assert hass.states.get("light.laundry_laundry").state == STATE_OFF
+    assert hass.states.get("sensor.energy_manager").state == "65062979.0"
+
+
 async def test_alarm_notification(
     hass: HomeAssistant,
     gateway: FakeGateway,
@@ -197,7 +238,7 @@ async def test_alarm_notification(
     """Test that an alarm state notification refreshes the alarm panel."""
     gateway.set(
         DEVICE_STATE,
-        load_fixture("devices_alarm.xml").replace(
+        (await async_load_fixture(hass, "devices_alarm.xml")).replace(
             "<value>STOP</value>", "<value>FULL_ARMING</value>"
         ),
     )

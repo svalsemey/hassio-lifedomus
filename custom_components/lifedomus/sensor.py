@@ -53,6 +53,7 @@ from .entity import (
     LifedomusSystemVariableEntity,
     async_track_device_entities,
 )
+from .helpers import parse_device_identity, state_text
 
 # Read-only entities fed by shared coordinators
 PARALLEL_UPDATES = 0
@@ -85,43 +86,12 @@ class LdRawSensor:
     value: float | int | None
 
 
-def _parse_raw_sensor_device_element(
-    api: LifedomusApi, dev_el: Element
-) -> LdRawSensor | None:
+def _parse_raw_sensor_device_element(api: LifedomusApi, dev_el: Element) -> LdRawSensor:
     """Parse a <device> element returned by GetDevicesFromCatg into a sensor snapshot."""
-    device_key = api.txt("device_key", dev_el)
-    if not device_key:
-        return None
-
-    device_clsid = api.txt("device_clsid", dev_el)
-    label = api.txt("label", dev_el) or device_key
-    room_label = api.txt("room_label", dev_el)
-
-    unit: str | None = None
-    value: float | int | None = None
-
-    states_el = dev_el.find("./states")
-    if states_el is not None:
-        for st_el in states_el.findall("./state"):
-            state_clsid = api.txt("state_clsid", st_el)
-            if state_clsid != LD_STATE_VALUE:
-                continue
-
-            val_txt = api.txt_path(st_el, "./values/value/value")
-            unit_txt = api.txt_path(st_el, "./values/value/unit")
-            if val_txt is not None:
-                value = parse_number(val_txt)
-            if unit_txt is not None:
-                unit = unit_txt
-            break
-
     return LdRawSensor(
-        device_key=device_key,
-        device_clsid=device_clsid,
-        label=label,
-        room_label=room_label,
-        unit=unit,
-        value=value,
+        **parse_device_identity(api, dev_el),
+        unit=state_text(api, dev_el, LD_STATE_VALUE, "unit"),
+        value=parse_number(state_text(api, dev_el, LD_STATE_VALUE)),
     )
 
 

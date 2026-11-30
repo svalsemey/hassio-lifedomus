@@ -43,7 +43,7 @@ class LdCoordinatorConfig[TDev: LdDeviceSnapshot]:
     Attributes:
         name: Human-readable coordinator name for logs/HA.
         category_clsid: Category CLSID used by Mobile/GetDevicesFromCatg.
-        parse_device: Callable used to convert a <device> XML element to a snapshot instance.
+        parse_device: Callable converting a <device> XML element with a device key to a snapshot.
         list_namespace: SOAP namespace used for listing devices (defaults to 'Mobile').
         list_action: SOAP action used for listing devices (defaults to 'GetDevicesFromCatg').
         state_namespace: SOAP namespace used to fetch a single device (defaults to 'Mobile').
@@ -52,7 +52,7 @@ class LdCoordinatorConfig[TDev: LdDeviceSnapshot]:
 
     name: str
     category_clsid: str
-    parse_device: Callable[[LifedomusApi, Element], TDev | None]
+    parse_device: Callable[[LifedomusApi, Element], TDev]
     list_namespace: str = "Mobile"
     list_action: str = "GetDevicesFromCatg"
     state_namespace: str = "Mobile"
@@ -117,22 +117,13 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
         return {parsed.device_key: parsed for parsed in self._parse_devices(returns)}
 
     def _parse_devices(self, returns: list[Element]) -> Iterable[TDev]:
-        """Yield the snapshots parsed from every device-like element of a response."""
-        for dev_el in self._iter_device_elements(returns):
-            if (parsed := self._cfg.parse_device(self.api, dev_el)) is not None:
-                yield parsed
+        """Yield the snapshots of the devices of a response.
 
-    @staticmethod
-    def _iter_device_elements(returns: list[Element]) -> Iterable[Element]:
-        """Yield device-like elements from a Mobile SOAP response.
-
-        Supports all known shapes:
-         - <return> with one or more <device> children (GetDevicesFromCatg),
-         - <device> as the element itself,
-         - <return> containing device fields inline (GetDeviceState without <device> wrapper).
+        Devices are the <device> children of the <return> elements, or the
+        <return> element itself when it holds the device fields inline
+        (GetDeviceState). Elements without device key are skipped.
         """
         for ret in returns:
-            if children := ret.findall("device"):
-                yield from children
-            elif ret.tag == "device" or ret.find("device_key") is not None:
-                yield ret
+            for dev_el in ret.findall("device") or (ret,):
+                if self.api.txt("device_key", dev_el):
+                    yield self._cfg.parse_device(self.api, dev_el)

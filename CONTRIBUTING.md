@@ -32,7 +32,8 @@ Thank you for your interest in improving Lifedomus for Home Assistant.
   .venv/bin/pytest --cov
   ```
 
-- The config flow must stay fully covered.
+- A test can replace device fixtures through the `gateway_overrides` fixture, and give an endpoint a list of responses served in order.
+- The config flow must stay fully covered, and every module above 95%.
 
 ## Local development
 

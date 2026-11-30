@@ -19,7 +19,7 @@ from custom_components.lifedomus.const import (
 )
 from custom_components.lifedomus.discovery import LifedomusDiscoveredDevice
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, load_fixture
+from pytest_homeassistant.common import MockConfigEntry, async_load_fixture
 
 from homeassistant.config_entries import (
     SOURCE_DHCP,
@@ -133,6 +133,11 @@ async def test_user_flow_manual_host_option(
     [
         ("Account/GetUUID", ClientError(), "cannot_connect"),
         ("Site/GetNameList", "", "no_site_configured"),
+        (
+            "Site/GetNameList",
+            "<return><site_key>SITE_1</site_key><label>Home</label></return>",
+            "cannot_connect",
+        ),
     ],
 )
 async def test_user_flow_gateway_errors(
@@ -233,6 +238,10 @@ async def test_site_already_configured(
     [
         (HTTPStatus.INTERNAL_SERVER_ERROR, "cannot_connect"),
         ("", "no_user_configured"),
+        (
+            "<return><user_key>USER_1</user_key><nickname>Bob</nickname></return>",
+            "cannot_connect",
+        ),
     ],
 )
 async def test_user_select_aborts(
@@ -261,7 +270,11 @@ async def test_user_select_aborts(
 
 @pytest.mark.parametrize(
     ("response", "error"),
-    [("", "invalid_auth"), (HTTPStatus.SERVICE_UNAVAILABLE, "cannot_connect")],
+    [
+        ("", "invalid_auth"),
+        (HTTPStatus.SERVICE_UNAVAILABLE, "cannot_connect"),
+        ("<return>not-a-session-key</return>", "cannot_connect"),
+    ],
 )
 async def test_password_errors(
     hass: HomeAssistant,
@@ -293,11 +306,35 @@ async def test_password_errors(
     _assert_entry_created(result)
 
 
+async def test_empty_password(
+    hass: HomeAssistant, gateway: FakeGateway, mock_discovery: AsyncMock
+) -> None:
+    """Test that an empty password is refused without contacting the gateway."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: HOST}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SITE_KEY: SITE_KEY}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_USER_KEY: USER_KEY}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: ""}
+    )
+
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert not gateway.requests("User/Login")
+
+
 async def test_alarm_code(
     hass: HomeAssistant, gateway: FakeGateway, mock_discovery: AsyncMock
 ) -> None:
     """Test the alarm code validation and its storage."""
-    gateway.set(ALARM_DEVICES, load_fixture("devices_alarm.xml"))
+    gateway.set(ALARM_DEVICES, await async_load_fixture(hass, "devices_alarm.xml"))
     gateway.set(ACCESS_LEVEL, "<return>NONE</return>")
 
     result = await hass.config_entries.flow.async_init(
@@ -340,7 +377,7 @@ async def test_alarm_code_skipped(
     hass: HomeAssistant, gateway: FakeGateway, mock_discovery: AsyncMock
 ) -> None:
     """Test the setup without alarm code when the field is left empty."""
-    gateway.set(ALARM_DEVICES, load_fixture("devices_alarm.xml"))
+    gateway.set(ALARM_DEVICES, await async_load_fixture(hass, "devices_alarm.xml"))
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -428,7 +465,7 @@ async def test_reconfigure_flow(
         data=ENTRY_DATA | {CONF_ALARM_CODE: ALARM_CODE, CONF_VERSION: "4.0"},
     )
     entry.add_to_hass(hass)
-    gateway.set(ALARM_DEVICES, load_fixture("devices_alarm.xml"))
+    gateway.set(ALARM_DEVICES, await async_load_fixture(hass, "devices_alarm.xml"))
     gateway.set(ACCESS_LEVEL, "<return>USER</return>")
 
     result = await entry.start_reconfigure_flow(hass)
@@ -534,7 +571,7 @@ async def test_dhcp_discovery(hass: HomeAssistant, gateway: FakeGateway) -> None
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "no_site_configured"}
 
-    gateway.set("Site/GetNameList", load_fixture("site_list.xml"))
+    gateway.set("Site/GetNameList", await async_load_fixture(hass, "site_list.xml"))
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await _async_complete_credentials(hass, result)
 

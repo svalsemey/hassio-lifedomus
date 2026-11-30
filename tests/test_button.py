@@ -1,12 +1,14 @@
 """Tests for the Lifedomus buttons."""
 
+from custom_components.lifedomus.const import LdDeviceCategory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
+from pytest_homeassistant.common import MockConfigEntry, load_fixture, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from .conftest import ALARM_CODE, ALARM_DEVICE_KEY, FakeGateway
@@ -27,6 +29,33 @@ async def test_entities(
 ) -> None:
     """Test the button entities and their states."""
     await snapshot_platform(hass, entity_registry, snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "gateway_overrides",
+    [
+        {
+            f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_REMOTE_CONTROL}": (
+                load_fixture("devices_push_button.xml").replace(
+                    "DEVC_00000000000000000000000000000000501", "DEVC_501"
+                )
+            )
+        }
+    ],
+)
+@pytest.mark.usefixtures("init_integration")
+async def test_invalid_device_key(hass: HomeAssistant, gateway: FakeGateway) -> None:
+    """Test that no request is sent for a device whose key is malformed."""
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            BUTTON_DOMAIN,
+            SERVICE_PRESS,
+            {ATTR_ENTITY_ID: "button.kitchen_coffee_machine"},
+            blocking=True,
+        )
+
+    assert err.value.translation_key == "action_failed"
+    assert not gateway.actions()
 
 
 @pytest.mark.usefixtures("init_integration")
