@@ -338,7 +338,7 @@ actions:
 
 - Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023.
 - Opens a direct TCP channel to `ld-remote:8090` and consumes XML notifications.
-- Validates and throttles notifications, then triggers targeted per-device coordinator refreshes.
+- Validates notifications, then refreshes the devices concerned. A device is refreshed at its first notification; the notifications that follow within 0.4 seconds are merged into a single refresh at the end of that delay, so the final state of a burst is always read.
 - This reduces latency and polling overhead for supported states.
 
 ## Known limitations

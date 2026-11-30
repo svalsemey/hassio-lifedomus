@@ -4,21 +4,24 @@ This module maintains a stable SSH tunnel to the Lifedomus gateway using the
 'ld-remote' account on port 51023. It opens a direct-tcpip channel equivalent
 to a local forward (-L) targeting 'ld-remote:8090' on the gateway and reads
 incoming XML notifications. On each notification, it triggers targeted coordinator
-refreshes for the impacted device or category.
+refreshes for the impacted device, debounced per device.
 
 Initial states and regular polling remain handled by the existing platform
 coordinators, which expose async_fetch_device_snapshot() helpers.
 """
 
 import asyncio
+from collections.abc import Coroutine
 from contextlib import suppress
+from functools import partial
 import logging
-from typing import Final, cast
+from typing import Any, Final, cast
 
 import asyncssh
 from defusedxml import ElementTree as ET
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .api import LifedomusApi, LifedomusApiError
@@ -84,11 +87,6 @@ ACCEPTED_STATE_CLSIDS: Final[frozenset[str]] = frozenset(
     }
 )
 
-# States reported only by the alarm coordinator; their refresh is targeted to it.
-ALARM_STATE_CLSIDS: Final[frozenset[str]] = frozenset(
-    {LD_STATE_ALARM_OPERATINGMODE, LD_STATE_ALARM_ZONESTATUS}
-)
-
 _LOGGER = logging.getLogger(__name__)
 
 LOG_PREVIEW_MAX_CHARS: Final[int] = 4096
@@ -96,6 +94,9 @@ LOG_PREVIEW_MAX_CHARS: Final[int] = 4096
 TAG_NAME_TERMINATORS: Final[frozenset[int]] = frozenset(b" \t\r\n/>")
 READ_CHUNK_SIZE: Final[int] = 65536
 RX_MAX_BUFFER_BYTES: Final[int] = 2_000_000
+# Minimum delay between two refreshes of a device; the notifications received
+# meanwhile are merged into a single refresh at the end of the delay.
+REFRESH_COOLDOWN_S: Final[float] = 0.4
 
 
 class LifedomusMonitor:
@@ -120,9 +121,8 @@ class LifedomusMonitor:
         self._rdr: asyncssh.SSHReader[bytes] | None = None
         self._wtr: asyncssh.SSHWriter | None = None
 
-        # Dedup gate for noisy bursts
-        self._throttle: dict[str, float] = {}
-        self._throttle_interval = 0.4  # seconds
+        # Per-device refresh debouncers, created on the first notification
+        self._refreshers: dict[str, Debouncer[Coroutine[Any, Any, None]]] = {}
 
         # Incremental receive buffer used to frame complete XML documents
         self._rx_buf: bytearray = bytearray()
@@ -154,13 +154,17 @@ class LifedomusMonitor:
         """Stop the background monitor task and release resources.
 
         Cancelling the task interrupts any pending connection, channel setup or
-        read; the task releases its resources while unwinding.
+        read; the task releases its resources while unwinding. Pending device
+        refreshes are cancelled.
         """
         if (task := self._task) is not None:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
             self._task = None
+        for refresher in self._refreshers.values():
+            refresher.async_shutdown()
+        self._refreshers.clear()
         await self._close_resources()
 
     async def _close_resources(self) -> None:
@@ -246,7 +250,7 @@ class LifedomusMonitor:
                 _LOGGER.debug("Lifedomus tunnel keepalive (NUL) received")
                 continue
 
-            await self._ingest_chunk(chunk)
+            self._ingest_chunk(chunk)
 
     async def _runner(self) -> None:
         """Keep the SSH tunnel open and read the remote stream until cancelled.
@@ -272,7 +276,8 @@ class LifedomusMonitor:
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2.0, 300.0)  # Cap at 5 minutes
 
-    async def _ingest_chunk(self, chunk: bytes) -> None:
+    @callback
+    def _ingest_chunk(self, chunk: bytes) -> None:
         """Accumulate incoming bytes, extract complete XML frames and process them.
 
         This method:
@@ -302,9 +307,7 @@ class LifedomusMonitor:
             )
 
             # Process a single notification document; malformed ones are skipped
-            await self._process_xml_notification(
-                frame.decode("utf-8", errors="replace")
-            )
+            self._process_xml_notification(frame.decode("utf-8", errors="replace"))
 
         # Keep buffer bounded to avoid unbounded growth on long-lived streams
         if len(self._rx_buf) > RX_MAX_BUFFER_BYTES:
@@ -454,7 +457,8 @@ class LifedomusMonitor:
         del buf[:end_close]
         return result
 
-    async def _process_xml_notification(self, xml_text: str) -> None:
+    @callback
+    def _process_xml_notification(self, xml_text: str) -> None:
         """Process one <State .../> message with strict attribute validation.
 
         Expected shape:
@@ -466,7 +470,7 @@ class LifedomusMonitor:
         - Only the root element <State .../> is accepted.
         - 'clsid' must be in ACCEPTED_STATE_CLSIDS.
         - 'device_key' must match PATTERN_DEVICE_KEY, or 'system_variable_key' must be valid.
-        - On success, refresh only this device if it already exists in a coordinator.
+        - On success, schedule the refresh of this device if a coordinator knows it.
         """
         try:
             root = ET.fromstring(xml_text)
@@ -501,34 +505,33 @@ class LifedomusMonitor:
 
         _LOGGER.debug("Notification: %s -> %s", clsid, device_key)
 
-        # Throttle and refresh only if the device already exists
-        now = asyncio.get_running_loop().time()
-        last = self._throttle.get(device_key, 0.0)
-        if now - last < self._throttle_interval:
+        if not any(
+            device_key in coordinator.data
+            for coordinator in self._entry.runtime_data.coordinators
+        ):
+            _LOGGER.debug("State ignored (device %s unknown)", device_key)
             return
 
-        self._throttle[device_key] = now
-        self._entry.async_create_task(
-            self._hass,
-            self._refresh_existing_device(device_key, clsid),
-            "lifedomus_refresh_device",
-        )
+        if (refresher := self._refreshers.get(device_key)) is None:
+            refresher = self._refreshers[device_key] = Debouncer(
+                self._hass,
+                _LOGGER,
+                cooldown=REFRESH_COOLDOWN_S,
+                immediate=True,
+                function=partial(self._async_refresh_device, device_key),
+            )
+        refresher.async_schedule_call()
 
-    async def _refresh_existing_device(self, device_key: str, clsid: str) -> None:
-        """Refresh the device snapshot on every coordinator that already knows it.
-
-        Alarm states are only reported by the alarm coordinator, so their
-        refresh skips the other coordinators.
-        """
-        runtime = self._entry.runtime_data
-        targets = (
-            (runtime.alarm,) if clsid in ALARM_STATE_CLSIDS else runtime.coordinators
-        )
-        for coordinator in targets:
-            if device_key not in coordinator.data:
-                continue
-            updated = await coordinator.async_fetch_device_snapshot(device_key)
-            if updated is not None:
+    async def _async_refresh_device(self, device_key: str) -> None:
+        """Refresh the device snapshot on every coordinator that knows it."""
+        for coordinator in self._entry.runtime_data.coordinators:
+            if (
+                device_key in coordinator.data
+                and (
+                    updated := await coordinator.async_fetch_device_snapshot(device_key)
+                )
+                is not None
+            ):
                 coordinator.async_set_updated_data(
                     {**coordinator.data, device_key: updated}
                 )

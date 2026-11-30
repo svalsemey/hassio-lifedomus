@@ -15,7 +15,7 @@ from custom_components.lifedomus.const import (
     LD_MONITOR_SSH_USER,
     LD_MONITOR_TUNNEL_PORT,
 )
-from custom_components.lifedomus.monitor import RX_MAX_BUFFER_BYTES
+from custom_components.lifedomus.monitor import REFRESH_COOLDOWN_S, RX_MAX_BUFFER_BYTES
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import (
@@ -149,6 +149,13 @@ def _refreshed(gateway: FakeGateway) -> list[str]:
     ]
 
 
+async def _async_cooldown(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Let the refresh cooldown of the monitor elapse."""
+    freezer.tick(timedelta(seconds=REFRESH_COOLDOWN_S))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
 async def _async_backoff(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     """Let the reconnection delay of the monitor elapse."""
     freezer.tick(timedelta(seconds=2))
@@ -189,6 +196,41 @@ async def test_device_notification(
     ssh.channel.feed(_state(LAUNDRY))
     await hass.async_block_till_done()
 
+    assert hass.states.get("light.laundry_laundry").state == STATE_ON
+
+
+async def test_burst_reads_final_state(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a burst of notifications ends with a refresh of the final state."""
+    laundry = (
+        (await async_load_fixture(hass, "devices_light.xml"))
+        .split("<device>")[1]
+        .split("</device>")[0]
+    )
+    gateway.set(
+        DEVICE_STATE,
+        [
+            f"<return><device>{laundry}</device></return>",
+            "<return><device>"
+            + laundry.replace("<value>false</value>", "<value>true</value>")
+            + "</device></return>",
+        ],
+    )
+
+    ssh.channel.feed(_state(LAUNDRY), _state(LAUNDRY), _state(LAUNDRY))
+    await hass.async_block_till_done()
+
+    assert _refreshed(gateway) == [LAUNDRY]
+    assert hass.states.get("light.laundry_laundry").state == STATE_OFF
+
+    await _async_cooldown(hass, freezer)
+
+    assert _refreshed(gateway) == [LAUNDRY, LAUNDRY]
     assert hass.states.get("light.laundry_laundry").state == STATE_ON
 
 
@@ -322,15 +364,15 @@ async def test_stream_framing(
     ]
 
 
-async def test_throttled_and_large_frames(
+async def test_large_frames(
     hass: HomeAssistant,
     gateway: FakeGateway,
     ssh: FakeSSH,
     init_integration: MockConfigEntry,
 ) -> None:
-    """Test bursts for one device, large frames and the bounded receive buffer."""
+    """Test large frames and the bounded receive buffer."""
     ssh.channel.feed(
-        _state(LAUNDRY) + _state(LAUNDRY),
+        _state(LAUNDRY),
         _state(GARDEN, extra=f' padding="{"x" * 5000}"'),
         # An unterminated frame larger than the buffer is dropped.
         b"<State " + b"x" * RX_MAX_BUFFER_BYTES,
@@ -423,12 +465,21 @@ async def test_monitoring_key_unavailable(
 
 
 async def test_unload(
-    hass: HomeAssistant, ssh: FakeSSH, init_integration: MockConfigEntry
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
 ) -> None:
-    """Test that unloading the entry closes the tunnel."""
+    """Test that unloading the entry closes the tunnel and drops pending refreshes."""
+    ssh.channel.feed(_state(LAUNDRY), _state(LAUNDRY))
+    await hass.async_block_till_done()
+
     assert await hass.config_entries.async_unload(init_integration.entry_id)
     await hass.async_block_till_done()
+    await _async_cooldown(hass, freezer)
 
     assert init_integration.state is ConfigEntryState.NOT_LOADED
     assert ssh.connections[0].closed
     assert ssh.channel.closed
+    assert _refreshed(gateway) == [LAUNDRY]
