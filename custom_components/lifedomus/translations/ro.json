@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Eșec la executarea {action} pe {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "Gateway-ul de la {host} prezintă o altă identitate decât cea înregistrată. Acceptați-o din reparația afișată în Setări → Sistem → Reparații."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Acces la Internet"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Identitatea gateway-ului Lifedomus {name} s-a schimbat",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Acceptați noua identitate a gateway-ului",
+            "description": "Gateway-ul de la {host} nu mai prezintă certificatul sau cheia de gazdă SSH înregistrate pentru această intrare. Home Assistant a încetat să comunice cu el, astfel încât parola și codul de alarmă să nu poată ajunge la alt dispozitiv.\n\nAcest lucru este normal după o resetare, o actualizare de firmware sau o înlocuire a gateway-ului. În caz contrar, un alt dispozitiv din rețeaua dvs. s-ar putea da drept gateway.\n\nIdentitatea prezentată acum de gateway:\n- Amprenta SHA-256 a certificatului: `{certificate}`\n- Amprenta cheii de gazdă SSH: `{ssh_host_key}`\n\n1. Asigurați-vă că gateway-ul a fost resetat, actualizat sau înlocuit recent.\n2. Confirmați pentru a înregistra această identitate.\n\nIntrarea este apoi reîncărcată, iar comunicarea este reluată. Dacă gateway-ul nu a fost schimbat, închideți această fereastră și căutați în schimb dispozitive necunoscute în rețeaua dvs."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Conectarea la gateway a eșuat. Asigurați-vă că este pornit și accesibil, apoi încercați din nou."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Introduceți manual gazda"
       }
     }
   }

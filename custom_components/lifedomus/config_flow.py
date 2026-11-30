@@ -10,6 +10,9 @@ Flows provided by this module:
  - reauth: ask for a new password once the gateway rejects the stored one.
  - reconfigure: change the gateway host and keep, replace or clear the stored
    alarm code.
+
+The certificate of the gateway is recorded when the user selects the gateway,
+on setup and reconfiguration, and required by every later request.
 """
 
 from collections.abc import Mapping
@@ -26,6 +29,11 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+)
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.typing import DiscoveryInfoType
 from homeassistant.util.network import is_ip_address
@@ -33,15 +41,16 @@ from homeassistant.util.network import is_ip_address
 from .api import LifedomusApi, LifedomusApiError, LifedomusAuthError
 from .const import (
     CONF_ALARM_CODE,
+    CONF_CERTIFICATE_FINGERPRINT,
     CONF_NAME,
     CONF_SITE_KEY,
     CONF_SITE_LABEL,
+    CONF_SSH_HOST_KEY,
     CONF_USER_KEY,
     CONF_UUID,
     CONF_VERSION,
     DISCOVERY_TIMEOUT_S,
     DOMAIN,
-    MANUAL_SELECT_LABEL,
     MANUAL_SELECT_VALUE,
     MODEL,
     LdDeviceCategory,
@@ -81,7 +90,9 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         self._site_label = ""
         self._user_key = ""
         self._password = ""
-        self._gateway_choices: dict[str, str] = {}
+        # Pinned certificate fingerprint, None until the gateway is selected.
+        self._fingerprint: str | None = None
+        self._gateway_choices: list[SelectOptionDict] = []
         self._sites: dict[str, str] = {}
         self._alarm_device_key: str | None = None
         # None keeps the stored code during reconfiguration; "" clears it.
@@ -89,12 +100,18 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _new_api(self) -> LifedomusApi:
         """Return an unauthenticated client for the selected host."""
-        return LifedomusApi(self.hass, self._host)
+        return LifedomusApi(
+            self.hass, self._host, certificate_fingerprint=self._fingerprint
+        )
 
     async def _async_load_gateway(self) -> str | None:
-        """Fetch the gateway identity and its sites; return an error key on failure."""
+        """Pin the gateway certificate, fetch its identity and sites.
+
+        Return an error key on failure.
+        """
         api = self._new_api()
         try:
+            self._fingerprint = await api.async_pin_certificate()
             self._uuid = await api.async_get_uuid()
             self._version = await api.async_get_version()
             sites = await api.async_get_site_list()
@@ -140,14 +157,26 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             if not discovered:
                 return await self.async_step_gateway_manual()
-            self._gateway_choices = {MANUAL_SELECT_VALUE: MANUAL_SELECT_LABEL} | {
-                device.host: f"{device.name} ({device.host}) [{device.uuid}]"
-                for device in discovered
-            }
+            self._gateway_choices = [
+                SelectOptionDict(value=MANUAL_SELECT_VALUE, label=MANUAL_SELECT_VALUE),
+                *(
+                    SelectOptionDict(
+                        value=device.host,
+                        label=f"{device.name} ({device.host}) [{device.uuid}]",
+                    )
+                    for device in discovered
+                ),
+            ]
         return self.async_show_form(
             step_id="user",
             data_schema=probatio.Schema(
-                {probatio.Required(CONF_HOST): probatio.In(self._gateway_choices)}
+                {
+                    probatio.Required(CONF_HOST): SelectSelector(
+                        SelectSelectorConfig(
+                            options=self._gateway_choices, translation_key="gateway"
+                        )
+                    )
+                }
             ),
             errors=errors,
         )
@@ -299,6 +328,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Start a reauthentication flow once the gateway rejects the stored password."""
         self._host = entry_data[CONF_HOST]
+        self._fingerprint = entry_data.get(CONF_CERTIFICATE_FINGERPRINT)
         self._site_key = entry_data[CONF_SITE_KEY]
         self._user_key = entry_data[CONF_USER_KEY]
         return await self.async_step_reauth_confirm()
@@ -328,7 +358,8 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Change the gateway host, then review the alarm code of the entry.
 
-        The entered host must lead to the gateway and site of the entry.
+        The entered host must lead to the gateway and site of the entry, whose
+        certificate is recorded again.
         """
         entry = self._get_reconfigure_entry()
         self._site_key = entry.data[CONF_SITE_KEY]
@@ -434,15 +465,20 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_finish(self) -> ConfigFlowResult:
         """Create the config entry, or update and reload it during reconfiguration."""
         if self.source == SOURCE_RECONFIGURE:
-            updates: dict[str, Any] = {
+            entry = self._get_reconfigure_entry()
+            data: dict[str, Any] = {
+                **entry.data,
                 CONF_HOST: self._host,
                 CONF_VERSION: self._version,
+                CONF_CERTIFICATE_FINGERPRINT: self._fingerprint,
             }
             if self._alarm_code is not None:
-                updates[CONF_ALARM_CODE] = self._alarm_code
-            return self.async_update_reload_and_abort(
-                self._get_reconfigure_entry(), data_updates=updates
-            )
+                data[CONF_ALARM_CODE] = self._alarm_code
+            # Another certificate means a reset or replaced gateway, whose SSH
+            # host key is recorded again by the push monitor.
+            if self._fingerprint != entry.data.get(CONF_CERTIFICATE_FINGERPRINT):
+                data.pop(CONF_SSH_HOST_KEY, None)
+            return self.async_update_reload_and_abort(entry, data=data)
 
         return self.async_create_entry(
             title=self._site_label,
@@ -456,5 +492,6 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_USER_KEY: self._user_key,
                 CONF_PASSWORD: self._password,
                 CONF_ALARM_CODE: self._alarm_code or "",
+                CONF_CERTIFICATE_FINGERPRINT: self._fingerprint,
             },
         )

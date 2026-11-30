@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Toiminnon {action} suorittaminen kohteessa {entity} epäonnistui: {error}"
+    },
+    "identity_changed": {
+      "message": "Osoitteessa {host} oleva yhdyskäytävä esittää eri identiteetin kuin tallennettu. Hyväksy se korjauksesta, joka näkyy kohdassa Asetukset → Järjestelmä → Korjaukset."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Internet-yhteys"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Lifedomus-yhdyskäytävän {name} identiteetti on muuttunut",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Hyväksy yhdyskäytävän uusi identiteetti",
+            "description": "Osoitteessa {host} oleva yhdyskäytävä ei enää esitä tälle merkinnälle tallennettua varmennetta tai SSH-isäntäavainta. Home Assistant lopetti viestinnän sen kanssa, jotta salasanasi ja hälytyskoodisi eivät päädy toiselle laitteelle.\n\nTämä on odotettavaa yhdyskäytävän nollauksen, laiteohjelmistopäivityksen tai vaihdon jälkeen. Muussa tapauksessa jokin toinen verkkosi laite saattaa esiintyä yhdyskäytävänä.\n\nYhdyskäytävän nyt esittämä identiteetti:\n- Varmenteen SHA-256-sormenjälki: `{certificate}`\n- SSH-isäntäavaimen sormenjälki: `{ssh_host_key}`\n\n1. Varmista, että yhdyskäytävä on äskettäin nollattu, päivitetty tai vaihdettu.\n2. Vahvista tallentaaksesi tämän identiteetin.\n\nMerkintä ladataan sen jälkeen uudelleen ja viestintä jatkuu. Jos yhdyskäytävää ei ole muutettu, sulje tämä ikkuna ja etsi sen sijaan tuntemattomia laitteita verkostasi."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui. Varmista, että se on päällä ja tavoitettavissa, ja yritä uudelleen."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Syötä isäntä manuaalisesti"
       }
     }
   }

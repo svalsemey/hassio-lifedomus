@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Nem sikerült végrehajtani a(z) {action} műveletet a(z) {entity} entitáson: {error}"
+    },
+    "identity_changed": {
+      "message": "A(z) {host} címen lévő átjáró a rögzítettől eltérő identitást mutat be. Fogadja el a Beállítások → Rendszer → Javítások alatt megjelenő javításban."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Internetelérés"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Megváltozott a(z) {name} Lifedomus átjáró identitása",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Az átjáró új identitásának elfogadása",
+            "description": "A(z) {host} címen lévő átjáró már nem a bejegyzéshez rögzített tanúsítványt vagy SSH-gazdakulcsot mutatja be. A Home Assistant leállította a kommunikációt vele, hogy jelszava és riasztókódja ne juthasson el egy másik eszközhöz.\n\nEz várható az átjáró visszaállítása, firmware-frissítése vagy cseréje után. Ellenkező esetben a hálózat egy másik eszköze adhatja ki magát az átjárónak.\n\nAz átjáró által most bemutatott identitás:\n- A tanúsítvány SHA-256 ujjlenyomata: `{certificate}`\n- Az SSH-gazdakulcs ujjlenyomata: `{ssh_host_key}`\n\n1. Győződjön meg arról, hogy az átjárót nemrég visszaállították, frissítették vagy kicserélték.\n2. Erősítse meg az identitás rögzítéséhez.\n\nEzután a bejegyzés újratöltődik, és a kommunikáció folytatódik. Ha az átjáró nem változott, zárja be ezt az ablakot, és inkább keressen ismeretlen eszközöket a hálózatán."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nem sikerült csatlakozni az átjáróhoz. Győződjön meg arról, hogy be van kapcsolva és elérhető, majd próbálja újra."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Host kézi megadása"
       }
     }
   }

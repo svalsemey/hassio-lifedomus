@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Échec de l’exécution de {action} sur {entity} : {error}"
+    },
+    "identity_changed": {
+      "message": "La passerelle à l’adresse {host} présente une identité différente de celle enregistrée. Acceptez-la depuis la réparation affichée dans Paramètres → Système → Réparations."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Accès à Internet"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "L’identité de la passerelle Lifedomus {name} a changé",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Accepter la nouvelle identité de la passerelle",
+            "description": "La passerelle à l’adresse {host} ne présente plus le certificat ou la clé d’hôte SSH enregistrés pour cette entrée. Home Assistant a cessé de communiquer avec elle afin que votre mot de passe et votre code d’alarme ne puissent pas parvenir à un autre appareil.\n\nC’est normal après une réinitialisation, une mise à jour du firmware ou un remplacement de la passerelle. Sinon, un autre appareil de votre réseau tente peut-être de se faire passer pour elle.\n\nIdentité présentée actuellement par la passerelle :\n- Empreinte SHA-256 du certificat : `{certificate}`\n- Empreinte de la clé d’hôte SSH : `{ssh_host_key}`\n\n1. Vérifiez que la passerelle a récemment été réinitialisée, mise à jour ou remplacée.\n2. Confirmez pour enregistrer cette identité.\n\nL’entrée est alors rechargée et la communication reprend. Si la passerelle n’a pas changé, fermez cette fenêtre et recherchez plutôt des appareils inconnus sur votre réseau."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Impossible de se connecter à la passerelle. Vérifiez qu’elle est allumée et joignable, puis réessayez."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Saisir l’hôte manuellement"
       }
     }
   }

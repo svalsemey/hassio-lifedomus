@@ -1,13 +1,18 @@
 """Fixtures for the Lifedomus tests."""
 
 from collections.abc import AsyncGenerator, Generator
+import hashlib
 from http import HTTPStatus
 import re
-from unittest.mock import AsyncMock, patch
+from ssl import SSLContext
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiohttp import Fingerprint, ServerFingerprintMismatch
 from custom_components.lifedomus import _PLATFORMS as _INTEGRATION_PLATFORMS
 from custom_components.lifedomus.const import (
     CONF_ALARM_CODE,
+    CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
     CONF_NAME,
     CONF_PASSWORD,
@@ -17,6 +22,7 @@ from custom_components.lifedomus.const import (
     CONF_UUID,
     CONF_VERSION,
     DOMAIN,
+    LD_PORT,
     SOAP_NAMESPACE,
     LdDeviceCategory,
 )
@@ -46,6 +52,8 @@ PASSWORD = "secret"
 SESSION_KEY = "s3ss10nk3y0000000000000000000000000000ab"
 ALARM_DEVICE_KEY = "DEVC_00000000000000000000000000000000900"
 ALARM_CODE = "123456"
+CERTIFICATE = b"gateway certificate"
+CERTIFICATE_FINGERPRINT = hashlib.sha256(CERTIFICATE).hexdigest()
 
 ENTRY_DATA = {
     CONF_HOST: HOST,
@@ -57,6 +65,7 @@ ENTRY_DATA = {
     CONF_USER_KEY: USER_KEY,
     CONF_PASSWORD: PASSWORD,
     CONF_ALARM_CODE: ALARM_CODE,
+    CONF_CERTIFICATE_FINGERPRINT: CERTIFICATE_FINGERPRINT,
 }
 
 type GatewayResponse = str | bytes | HTTPStatus | Exception | list[GatewayResponse]
@@ -85,6 +94,27 @@ def soap_envelope(returns: str) -> str:
     )
 
 
+class FakeTLS:
+    """TLS endpoint of the gateway, presenting its certificate."""
+
+    def __init__(self) -> None:
+        """Initialize the endpoint with the certificate of the test gateway."""
+        self.certificate = CERTIFICATE
+        self.error: OSError | None = None
+        self.connections: list[tuple[str, int]] = []
+
+    async def open_connection(
+        self, host: str, port: int, *, ssl: SSLContext
+    ) -> tuple[None, MagicMock]:
+        """Open a connection and return a writer exposing the certificate."""
+        if self.error is not None:
+            raise self.error
+        self.connections.append((host, port))
+        writer = MagicMock()
+        writer.get_extra_info.return_value.getpeercert.return_value = self.certificate
+        return None, writer
+
+
 class FakeGateway:
     """Lifedomus gateway answering the HTTP API from canned responses.
 
@@ -95,9 +125,12 @@ class FakeGateway:
     exception raised by the HTTP client, or a list of responses served in order
     whose last one is then repeated. Requests without a response get an empty
     SOAP body.
+
+    Like aiohttp, requests pinning a certificate fail when the TLS endpoint
+    presents another one.
     """
 
-    def __init__(self, aioclient_mock: AiohttpClientMocker) -> None:
+    def __init__(self, aioclient_mock: AiohttpClientMocker, tls: FakeTLS) -> None:
         """Register the gateway endpoints on the HTTP client mock."""
         self.responses: dict[str, GatewayResponse] = {
             "Account/GetUUID": f"<return>{UUID}</return>",
@@ -111,6 +144,20 @@ class FakeGateway:
         endpoint = re.compile(r"^https://[^/]+:8443/")
         aioclient_mock.get(endpoint, side_effect=self._async_respond)
         aioclient_mock.post(endpoint, side_effect=self._async_respond)
+        match_request = aioclient_mock.match_request
+
+        async def check_certificate(
+            method: str, url: str, *, ssl: Fingerprint | bool = True, **kwargs: Any
+        ) -> AiohttpClientMockResponse:
+            """Reject a pinned certificate other than the presented one."""
+            presented = hashlib.sha256(tls.certificate).digest()
+            if isinstance(ssl, Fingerprint) and ssl.fingerprint != presented:
+                raise ServerFingerprintMismatch(
+                    ssl.fingerprint, presented, URL(url).host or "", LD_PORT
+                )
+            return await match_request(method, url, **kwargs)
+
+        aioclient_mock.match_request = check_certificate
 
     def set(self, key: str, response: GatewayResponse) -> None:
         """Set the response of an endpoint."""
@@ -178,10 +225,20 @@ class FakeGateway:
         return AiohttpClientMockResponse(method, url, text=soap_envelope(response))
 
 
+@pytest.fixture(name="tls", autouse=True)
+def tls_fixture() -> Generator[FakeTLS]:
+    """Simulate the TLS endpoint read to pin the certificate of the gateway."""
+    fake = FakeTLS()
+    with patch(
+        "custom_components.lifedomus.api.asyncio.open_connection", fake.open_connection
+    ):
+        yield fake
+
+
 @pytest.fixture(name="gateway")
-def gateway_fixture(aioclient_mock: AiohttpClientMocker) -> FakeGateway:
+def gateway_fixture(aioclient_mock: AiohttpClientMocker, tls: FakeTLS) -> FakeGateway:
     """Return the fake gateway answering the HTTP API."""
-    return FakeGateway(aioclient_mock)
+    return FakeGateway(aioclient_mock, tls)
 
 
 @pytest.fixture(name="mock_config_entry")

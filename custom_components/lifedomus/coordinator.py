@@ -17,8 +17,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import LifedomusApi, LifedomusApiError, LifedomusAuthError
+from .api import (
+    LifedomusApi,
+    LifedomusApiError,
+    LifedomusAuthError,
+    LifedomusIdentityError,
+)
 from .const import LD_POLL_INTERVAL_S
+from .repairs import async_create_identity_issue
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -110,6 +116,11 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
             )
         except LifedomusAuthError as err:
             raise ConfigEntryAuthFailed(err) from err
+        except LifedomusIdentityError as err:
+            async_create_identity_issue(self.hass, self.config_entry)
+            raise UpdateFailed(
+                f"Identity of the gateway changed while fetching {self._cfg.category_clsid}"
+            ) from err
         except LifedomusApiError as err:
             raise UpdateFailed(
                 f"Failed to fetch Lifedomus category {self._cfg.category_clsid}: {err}"

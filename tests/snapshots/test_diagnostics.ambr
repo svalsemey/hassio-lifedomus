@@ -470,6 +470,7 @@
     }),
     'entry': dict({
       'alarm_code': '**REDACTED**',
+      'certificate_fingerprint': '**REDACTED**',
       'host': '**REDACTED**',
       'label': 'Home',
       'name': 'Home',

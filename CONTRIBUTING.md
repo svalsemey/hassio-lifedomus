@@ -33,6 +33,7 @@ Thank you for your interest in improving Lifedomus for Home Assistant.
   ```
 
 - A test can replace device fixtures through the `gateway_overrides` fixture, and give an endpoint a list of responses served in order.
+- The certificate presented by the gateway is simulated by the `tls` fixture (`FakeTLS`): changing its `certificate` makes the requests pinning the previous one fail, like a reset or impersonated gateway.
 - The config flow must stay fully covered, and every module above 95%.
 
 ## Local development

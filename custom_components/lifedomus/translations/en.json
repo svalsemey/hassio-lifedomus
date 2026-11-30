@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Failed to execute {action} on {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "The gateway at {host} presents another identity than the one recorded. Accept it from the repair shown in Settings → System → Repairs."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Internet access"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Identity of the Lifedomus gateway {name} changed",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Accept the new identity of the gateway",
+            "description": "The gateway at {host} no longer presents the certificate or SSH host key recorded for this entry. Home Assistant stopped communicating with it so that your password and alarm code cannot reach another device.\n\nThis is expected after a reset, a firmware update or a replacement of the gateway. Otherwise, another device on your network may be impersonating it.\n\nIdentity now presented by the gateway:\n- Certificate SHA-256 fingerprint: `{certificate}`\n- SSH host key fingerprint: `{ssh_host_key}`\n\n1. Make sure the gateway was recently reset, updated or replaced.\n2. Confirm to record this identity.\n\nThe entry is then reloaded and communication resumes. If the gateway was not changed, close this dialog and look for unknown devices on your network instead."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Failed to connect to the gateway. Make sure it is powered on and reachable, then try again."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Enter host manually"
       }
     }
   }

@@ -1,5 +1,6 @@
 """Tests for the Lifedomus config flow."""
 
+import hashlib
 from http import HTTPStatus
 from unittest.mock import AsyncMock
 
@@ -7,10 +8,12 @@ from aiohttp import ClientError
 from custom_components.lifedomus.config_flow import CLEAR_ALARM_CODE
 from custom_components.lifedomus.const import (
     CONF_ALARM_CODE,
+    CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
     CONF_NAME,
     CONF_PASSWORD,
     CONF_SITE_KEY,
+    CONF_SSH_HOST_KEY,
     CONF_USER_KEY,
     CONF_VERSION,
     DOMAIN,
@@ -34,6 +37,7 @@ from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .conftest import (
     ALARM_CODE,
+    CERTIFICATE,
     ENTRY_DATA,
     HOST,
     PASSWORD,
@@ -42,6 +46,7 @@ from .conftest import (
     USER_KEY,
     UUID,
     FakeGateway,
+    FakeTLS,
 )
 
 OTHER_HOST = "192.168.1.20"
@@ -488,6 +493,39 @@ async def test_reconfigure_flow(
         CONF_HOST: OTHER_HOST,
         CONF_ALARM_CODE: expected_code,
     }
+
+
+@pytest.mark.parametrize(
+    ("certificate", "keeps_host_key"),
+    [(CERTIFICATE, True), (b"reset gateway certificate", False)],
+)
+async def test_reconfigure_certificate(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    certificate: bytes,
+    keeps_host_key: bool,
+) -> None:
+    """Test that the certificate is recorded again, with the SSH host key of a reset gateway dropped."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"{UUID}:{SITE_KEY}",
+        data=ENTRY_DATA | {CONF_SSH_HOST_KEY: "ssh-ed25519 AAAA"},
+    )
+    entry.add_to_hass(hass)
+    tls.certificate = certificate
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: OTHER_HOST}
+    )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert (
+        entry.data[CONF_CERTIFICATE_FINGERPRINT]
+        == hashlib.sha256(certificate).hexdigest()
+    )
+    assert (CONF_SSH_HOST_KEY in entry.data) is keeps_host_key
 
 
 async def test_reconfigure_without_alarm_panel(

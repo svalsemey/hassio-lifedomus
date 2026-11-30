@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "无法在 {entity} 上执行 {action}：{error}"
+    },
+    "identity_changed": {
+      "message": "位于 {host} 的网关提供的身份与记录的不同。请在 设置 → 系统 → 修复 中显示的修复项里接受它。"
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "互联网访问"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Lifedomus 网关 {name} 的身份已更改",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "接受网关的新身份",
+            "description": "位于 {host} 的网关不再提供为此条目记录的证书或 SSH 主机密钥。Home Assistant 已停止与其通信，以免您的密码和报警码被发送到其他设备。\n\n在网关重置、固件更新或更换之后，这属于正常情况。否则，您网络中的其他设备可能正在冒充该网关。\n\n网关当前提供的身份：\n- 证书的 SHA-256 指纹：`{certificate}`\n- SSH 主机密钥的指纹：`{ssh_host_key}`\n\n1. 确认网关最近已被重置、更新或更换。\n2. 确认以记录此身份。\n\n随后条目将重新加载，通信将恢复。如果网关没有变化，请关闭此对话框，并改为检查网络中的未知设备。"
+          }
+        },
+        "abort": {
+          "cannot_connect": "无法连接到网关。请确保其已开机且可访问，然后重试。"
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "手动输入主机"
       }
     }
   }

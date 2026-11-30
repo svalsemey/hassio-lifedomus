@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "{action} eylemi {entity} üzerinde gerçekleştirilemedi: {error}"
+    },
+    "identity_changed": {
+      "message": "{host} adresindeki ağ geçidi kaydedilenden farklı bir kimlik sunuyor. Ayarlar → Sistem → Onarımlar bölümünde gösterilen onarımdan kabul edin."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "İnternet erişimi"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Lifedomus ağ geçidinin ({name}) kimliği değişti",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ağ geçidinin yeni kimliğini kabul edin",
+            "description": "{host} adresindeki ağ geçidi artık bu kayıt için kaydedilen sertifikayı veya SSH ana bilgisayar anahtarını sunmuyor. Home Assistant, parolanızın ve alarm kodunuzun başka bir cihaza ulaşmaması için onunla iletişimi durdurdu.\n\nBu, ağ geçidinin sıfırlanmasından, ürün yazılımı güncellemesinden veya değiştirilmesinden sonra beklenen bir durumdur. Aksi takdirde ağınızdaki başka bir cihaz kendini ağ geçidi olarak tanıtıyor olabilir.\n\nAğ geçidinin şu anda sunduğu kimlik:\n- Sertifikanın SHA-256 parmak izi: `{certificate}`\n- SSH ana bilgisayar anahtarının parmak izi: `{ssh_host_key}`\n\n1. Ağ geçidinin yakın zamanda sıfırlandığından, güncellendiğinden veya değiştirildiğinden emin olun.\n2. Bu kimliği kaydetmek için onaylayın.\n\nArdından kayıt yeniden yüklenir ve iletişim devam eder. Ağ geçidi değiştirilmediyse bu pencereyi kapatın ve bunun yerine ağınızda bilinmeyen cihazlar arayın."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Ağ geçidine bağlanılamadı. Açık ve erişilebilir olduğundan emin olun, ardından tekrar deneyin."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Ana bilgisayarı manuel olarak girin"
       }
     }
   }

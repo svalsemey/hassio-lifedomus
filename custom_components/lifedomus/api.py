@@ -5,20 +5,30 @@ It exposes minimal helpers to validate connectivity and retrieve basic info
 (e.g., version and UUID) and specific helpers to list sites and users.
 """
 
+import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+import hashlib
 from typing import Final, TypedDict
 from xml.etree.ElementTree import Element
 from xml.sax.saxutils import escape
 
-from aiohttp import ClientError, ClientSession, ClientTimeout
+from aiohttp import (
+    ClientError,
+    ClientResponse,
+    ClientSession,
+    ClientTimeout,
+    Fingerprint,
+    ServerFingerprintMismatch,
+)
 from defusedxml import ElementTree as ET
 
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
+from homeassistant.util.ssl import get_default_no_verify_context
 
 from .const import (
     LD_CLSID_SYSTEM_VARIABLES,
@@ -78,6 +88,10 @@ class LifedomusApiError(Exception):
 
 class LifedomusAuthError(LifedomusApiError):
     """Authentication refused by the gateway."""
+
+
+class LifedomusIdentityError(LifedomusApiError):
+    """Certificate presented by the gateway differs from the pinned one."""
 
 
 type SystemVariableValue = bool | date | datetime | int | float | str | None
@@ -173,16 +187,24 @@ class LifedomusApi:
         hass: HomeAssistant,
         host: str,
         *,
-        verify_ssl: bool = False,
+        certificate_fingerprint: str | None = None,
         request_timeout: float = LD_REQUEST_TIMEOUT_S,
     ) -> None:
-        """Initialize the API client."""
+        """Initialize the API client.
+
+        The certificate of the gateway is self-signed: instead of being verified
+        against an authority, it is pinned by its SHA-256 fingerprint, given in
+        hexadecimal or read by async_pin_certificate(). Requests sent before any
+        pinning accept every certificate.
+        """
         self._hass = hass
         self._host = host.strip().rstrip("/")
         self._timeout = ClientTimeout(total=request_timeout)
-        # Lifedomus installations often use self-signed certs; verification can be disabled.
-        self._session: ClientSession = async_get_clientsession(
-            hass, verify_ssl=verify_ssl
+        self._session: ClientSession = async_get_clientsession(hass, verify_ssl=False)
+        self._ssl: Fingerprint | bool = (
+            False
+            if certificate_fingerprint is None
+            else Fingerprint(bytes.fromhex(certificate_fingerprint))
         )
         # Authentication context used for automatic session refresh.
         self._site_key: str | None = None
@@ -385,6 +407,52 @@ class LifedomusApi:
             "</soap:Envelope>"
         )
 
+    async def async_pin_certificate(self) -> str:
+        """Pin the certificate presented by the gateway and return its fingerprint.
+
+        The certificate is read over a TLS connection without verification,
+        since it is self-signed; every later request requires the same
+        certificate.
+        """
+        try:
+            async with asyncio.timeout(self._timeout.total):
+                _, writer = await asyncio.open_connection(
+                    self._host, LD_PORT, ssl=get_default_no_verify_context()
+                )
+        except (OSError, TimeoutError) as err:
+            raise LifedomusApiError(
+                f"Cannot read the certificate of {self._host}: {err}"
+            ) from err
+        certificate = writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
+        writer.close()
+        if not certificate:
+            raise LifedomusApiError(f"No certificate presented by {self._host}")
+        digest = hashlib.sha256(certificate).digest()
+        self._ssl = Fingerprint(digest)
+        return digest.hex()
+
+    async def _async_http_request(
+        self, method: str, path: str, data: str | None = None
+    ) -> ClientResponse:
+        """Send an HTTP request to the gateway, checking the pinned certificate."""
+        try:
+            return await self._session.request(
+                method,
+                f"https://{self._host}:{LD_PORT}/{path}",
+                headers=LD_HTTP_HEADERS,
+                data=data,
+                timeout=self._timeout,
+                ssl=self._ssl,
+            )
+        except ServerFingerprintMismatch as err:
+            raise LifedomusIdentityError(
+                f"Certificate of {self._host} differs from the pinned one"
+            ) from err
+        except (ClientError, TimeoutError) as err:
+            raise LifedomusApiError(
+                f"HTTP error while calling {path} on {self._host}: {err}"
+            ) from err
+
     async def async_request_text(
         self,
         namespace: str,
@@ -401,18 +469,9 @@ class LifedomusApi:
         attempted_refresh = False
         while True:
             method, payload = self._build_payload(namespace, action, params)
-            try:
-                resp = await self._session.request(
-                    method,
-                    f"https://{self._host}:{LD_PORT}/DomoBox/{namespace}/{action}",
-                    headers=LD_HTTP_HEADERS,
-                    data=payload or None,
-                    timeout=self._timeout,
-                )
-            except (ClientError, TimeoutError) as err:
-                raise LifedomusApiError(
-                    f"HTTP error while calling {namespace}/{action} on {self._host}: {err}"
-                ) from err
+            resp = await self._async_http_request(
+                method, f"DomoBox/{namespace}/{action}", payload or None
+            )
 
             if (
                 resp.status in SESSION_RETRY_STATUSES
@@ -515,16 +574,7 @@ class LifedomusApi:
         The key is fetched using a GET request on /SecureConnect?format=classic.
         The returned content is expected to be a PEM-encoded private key.
         """
-        url = f"https://{self._host}:{LD_PORT}/SecureConnect?format=classic"
-        try:
-            resp = await self._session.request(
-                "GET", url, headers=LD_HTTP_HEADERS, timeout=self._timeout
-            )
-        except (ClientError, TimeoutError) as err:
-            raise LifedomusApiError(
-                f"HTTP error while fetching SecureConnect key on {self._host}: {err}"
-            ) from err
-
+        resp = await self._async_http_request("GET", "SecureConnect?format=classic")
         if resp.status != HTTP_RESPONSE_OK:
             raise LifedomusApiError(
                 f"Failed to fetch SecureConnect key on {self._host} (status {resp.status})"

@@ -8,6 +8,9 @@ refreshes for the impacted device, debounced per device.
 
 Initial states and regular polling remain handled by the existing platform
 coordinators, which expose async_fetch_device_snapshot() helpers.
+
+The SSH host key of the gateway is recorded on the first connection and
+required afterwards; another key stops the monitor and raises a repair issue.
 """
 
 import asyncio
@@ -26,6 +29,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .api import LifedomusApi, LifedomusApiError
 from .const import (
+    CONF_SSH_HOST_KEY,
     LD_CLSID_SYSTEM_VARIABLES,
     LD_MONITOR_SSH_PORT,
     LD_MONITOR_SSH_USER,
@@ -57,6 +61,7 @@ from .const import (
 )
 from .data import LifedomusConfigEntry
 from .helpers import system_variable_signal
+from .repairs import async_create_identity_issue
 
 # Accepted state CLSIDs for push filtering
 ACCEPTED_STATE_CLSIDS: Final[frozenset[str]] = frozenset(
@@ -183,19 +188,32 @@ class LifedomusMonitor:
             self._conn = None
 
     async def _open_ssh_connection(self) -> asyncssh.SSHClientConnection:
-        """Establish and return the SSH connection using the SecureConnect private key."""
+        """Establish and return the SSH connection using the SecureConnect private key.
+
+        The host key recorded for the entry is the only one accepted; without a
+        recorded key, the key presented by this connection is recorded.
+        """
         key = asyncssh.import_private_key(
             await self._api.async_get_monitor_private_key()
         )
+        host_key = self._entry.data.get(CONF_SSH_HOST_KEY)
         self._conn = await asyncssh.connect(
             self._host,
             port=LD_MONITOR_SSH_PORT,
             username=LD_MONITOR_SSH_USER,
             client_keys=[key],
-            known_hosts=None,  # Accept host key for this managed tunnel
+            known_hosts=None if host_key is None else ([host_key], [], []),
             keepalive_interval=30,
             keepalive_count_max=3,
         )
+        if host_key is None and (server_key := self._conn.get_server_host_key()):
+            self._hass.config_entries.async_update_entry(
+                self._entry,
+                data={
+                    **self._entry.data,
+                    CONF_SSH_HOST_KEY: server_key.export_public_key().decode().strip(),
+                },
+            )
         _LOGGER.info(
             "Lifedomus SSH monitor connected to %s:%s",
             self._host,
@@ -256,7 +274,8 @@ class LifedomusMonitor:
         """Keep the SSH tunnel open and read the remote stream until cancelled.
 
         Lost connections are retried with an exponential backoff, reset after
-        each successful connection.
+        each successful connection. A host key other than the recorded one
+        stops the monitor until the user accepts it through the repair issue.
         """
         backoff = 2.0
         while True:
@@ -268,6 +287,12 @@ class LifedomusMonitor:
                 _LOGGER.warning(
                     "Lifedomus SSH monitor channel closed, attempting reconnect"
                 )
+            except asyncssh.HostKeyNotVerifiable as err:
+                _LOGGER.warning(
+                    "Lifedomus SSH monitor stopped, unexpected host key: %s", err
+                )
+                async_create_identity_issue(self._hass, self._entry)
+                return
             except (asyncssh.Error, OSError, LifedomusApiError) as err:
                 _LOGGER.warning("Lifedomus SSH monitor error: %s", err)
             finally:

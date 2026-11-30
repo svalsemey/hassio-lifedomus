@@ -19,9 +19,11 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from .api import LifedomusApiError
 from .const import (
     CONF_ALARM_CODE,
+    CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
     CONF_PASSWORD,
     CONF_SITE_KEY,
+    CONF_SSH_HOST_KEY,
     CONF_USER_KEY,
     CONF_UUID,
     DOMAIN,
@@ -31,7 +33,16 @@ from .coordinator import LdCoordinator
 from .data import LifedomusConfigEntry
 
 TO_REDACT: Final[frozenset[str]] = frozenset(
-    {CONF_ALARM_CODE, CONF_HOST, CONF_PASSWORD, CONF_SITE_KEY, CONF_USER_KEY, CONF_UUID}
+    {
+        CONF_ALARM_CODE,
+        CONF_CERTIFICATE_FINGERPRINT,
+        CONF_HOST,
+        CONF_PASSWORD,
+        CONF_SITE_KEY,
+        CONF_SSH_HOST_KEY,
+        CONF_USER_KEY,
+        CONF_UUID,
+    }
 )
 # Entry values the gateway may echo in its responses and error messages. The
 # password and the alarm code are never returned; blanking them in raw text

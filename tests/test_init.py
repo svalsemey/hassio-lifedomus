@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 from aiohttp import ClientError
 from custom_components.lifedomus.const import (
+    CONF_CERTIFICATE_FINGERPRINT,
     CONF_NAME,
     DISCOVERY_INTERVAL,
     DOMAIN,
@@ -24,10 +25,25 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.setup import async_setup_component
 
-from .conftest import ENTRY_DATA, HOST, UUID, VERSION, FakeGateway
+from .conftest import (
+    CERTIFICATE,
+    CERTIFICATE_FINGERPRINT,
+    ENTRY_DATA,
+    HOST,
+    UUID,
+    VERSION,
+    FakeGateway,
+    FakeTLS,
+)
+
+LEGACY_ENTRY_DATA = {
+    key: value
+    for key, value in ENTRY_DATA.items()
+    if key != CONF_CERTIFICATE_FINGERPRINT
+}
 
 
 async def test_setup_and_unload(
@@ -82,6 +98,82 @@ async def test_setup_gateway_unavailable(
     await hass.async_block_till_done()
 
     assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_certificate_recorded(
+    hass: HomeAssistant, gateway: FakeGateway, tls: FakeTLS
+) -> None:
+    """Test that an entry without recorded certificate records the presented one."""
+    entry = MockConfigEntry(domain=DOMAIN, data=LEGACY_ENTRY_DATA)
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_CERTIFICATE_FINGERPRINT] == CERTIFICATE_FINGERPRINT
+    assert tls.connections == [(HOST, LD_PORT)]
+
+
+@pytest.mark.parametrize(
+    ("certificate", "error"),
+    [(b"", None), (CERTIFICATE, OSError("Connection refused"))],
+)
+async def test_certificate_unreadable(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    certificate: bytes,
+    error: OSError | None,
+) -> None:
+    """Test that the setup is retried while the certificate cannot be read."""
+    tls.certificate = certificate
+    tls.error = error
+    entry = MockConfigEntry(domain=DOMAIN, data=LEGACY_ENTRY_DATA)
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert CONF_CERTIFICATE_FINGERPRINT not in entry.data
+
+
+async def test_identity_changed(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    mock_config_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that another certificate stops the setup before any credential is sent.
+
+    The repair issue is removed by a successful setup and with the entry.
+    """
+    issue_id = f"identity_changed_{mock_config_entry.entry_id}"
+    tls.certificate = b"other certificate"
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert not gateway.requests("User/Login")
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.is_fixable
+    assert issue.translation_key == "identity_changed"
+
+    tls.certificate = CERTIFICATE
+    assert await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+
+    tls.certificate = b"other certificate"
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
+    assert await hass.config_entries.async_remove(mock_config_entry.entry_id)
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
 async def test_setup_authentication_failed(

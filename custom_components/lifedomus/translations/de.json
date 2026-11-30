@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Fehler beim Ausführen von {action} auf {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "Das Gateway unter {host} präsentiert eine andere Identität als die gespeicherte. Akzeptieren Sie sie über die Reparatur unter Einstellungen → System → Reparaturen."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Internetzugang"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Identität des Lifedomus-Gateways {name} hat sich geändert",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Neue Identität des Gateways akzeptieren",
+            "description": "Das Gateway unter {host} präsentiert nicht mehr das Zertifikat oder den SSH-Hostschlüssel, die für diesen Eintrag gespeichert sind. Home Assistant hat die Kommunikation mit ihm eingestellt, damit Ihr Passwort und Ihr Alarmcode kein anderes Gerät erreichen können.\n\nDas ist nach einem Zurücksetzen, einem Firmware-Update oder einem Austausch des Gateways zu erwarten. Andernfalls gibt sich möglicherweise ein anderes Gerät in Ihrem Netzwerk als das Gateway aus.\n\nVom Gateway jetzt präsentierte Identität:\n- SHA-256-Fingerabdruck des Zertifikats: `{certificate}`\n- Fingerabdruck des SSH-Hostschlüssels: `{ssh_host_key}`\n\n1. Stellen Sie sicher, dass das Gateway kürzlich zurückgesetzt, aktualisiert oder ausgetauscht wurde.\n2. Bestätigen Sie, um diese Identität zu speichern.\n\nDer Eintrag wird dann neu geladen und die Kommunikation wird fortgesetzt. Wurde das Gateway nicht verändert, schließen Sie diesen Dialog und suchen Sie stattdessen nach unbekannten Geräten in Ihrem Netzwerk."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Verbindung zum Gateway fehlgeschlagen. Stellen Sie sicher, dass es eingeschaltet und erreichbar ist, und versuchen Sie es erneut."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Host manuell eingeben"
       }
     }
   }

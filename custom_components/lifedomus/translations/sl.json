@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Ni bilo mogoče izvesti {action} na {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "Prehod na naslovu {host} predstavlja drugačno identiteto od shranjene. Sprejmite jo v popravilu, prikazanem v Nastavitve → Sistem → Popravila."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Dostop do interneta"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Identiteta prehoda Lifedomus {name} se je spremenila",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Sprejmi novo identiteto prehoda",
+            "description": "Prehod na naslovu {host} ne predstavlja več potrdila ali gostiteljskega ključa SSH, shranjenega za ta vnos. Home Assistant je prenehal komunicirati z njim, da vaše geslo in koda alarma ne bi prišla do druge naprave.\n\nTo je pričakovano po ponastavitvi, posodobitvi vdelane programske opreme ali zamenjavi prehoda. V nasprotnem primeru se morda druga naprava v vašem omrežju izdaja zanj.\n\nIdentiteta, ki jo prehod zdaj predstavlja:\n- Prstni odtis SHA-256 potrdila: `{certificate}`\n- Prstni odtis gostiteljskega ključa SSH: `{ssh_host_key}`\n\n1. Prepričajte se, da je bil prehod nedavno ponastavljen, posodobljen ali zamenjan.\n2. Potrdite, da shranite to identiteto.\n\nVnos se nato znova naloži in komunikacija se nadaljuje. Če prehod ni bil spremenjen, zaprite to okno in raje poiščite neznane naprave v svojem omrežju."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Povezava s prehodom ni uspela. Prepričajte se, da je vklopljen in dosegljiv, nato poskusite znova."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Ročno vnesite gostitelja"
       }
     }
   }

@@ -11,6 +11,8 @@ from unittest.mock import patch
 from aiohttp import ClientError
 import asyncssh
 from custom_components.lifedomus.const import (
+    CONF_SSH_HOST_KEY,
+    DOMAIN,
     LD_MONITOR_SSH_PORT,
     LD_MONITOR_SSH_USER,
     LD_MONITOR_TUNNEL_PORT,
@@ -27,8 +29,9 @@ from pytest_homeassistant.common import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 
-from .conftest import ALARM_DEVICE_KEY, HOST, FakeGateway
+from .conftest import ALARM_DEVICE_KEY, ENTRY_DATA, HOST, FakeGateway
 
 DEVICE_STATE = "Mobile/GetDeviceState"
 LAUNDRY = "DEVC_00000000000000000000000000000000401"
@@ -70,12 +73,17 @@ class FakeSSHChannel:
 class FakeSSHConnection:
     """SSH connection to the gateway."""
 
-    def __init__(self, open_error: Exception | None) -> None:
+    def __init__(self, open_error: Exception | None, host_key: asyncssh.SSHKey) -> None:
         """Initialize the connection and its channel."""
         self.channel = FakeSSHChannel()
         self.open_error = open_error
+        self.host_key = host_key
         self.opened: tuple[str, int] | None = None
         self.closed = False
+
+    def get_server_host_key(self) -> asyncssh.SSHKey:
+        """Return the host key presented by the gateway."""
+        return self.host_key
 
     async def open_connection(
         self, host: str, port: int, *, encoding: None
@@ -103,13 +111,27 @@ class FakeSSH:
         self.connect_errors: list[Exception] = []
         self.open_error: Exception | None = None
         self.connect_args: tuple[str, dict[str, Any]] | None = None
+        self.host_key = asyncssh.generate_private_key("ssh-ed25519").convert_to_public()
+
+    @property
+    def host_key_text(self) -> str:
+        """Return the host key of the gateway in OpenSSH format."""
+        return self.host_key.export_public_key().decode().strip()
 
     async def connect(self, host: str, **kwargs: Any) -> FakeSSHConnection:
-        """Return a new connection, or raise the next queued error."""
+        """Return a new connection, or raise the next queued error.
+
+        Like asyncssh, the host key must be among the trusted keys of
+        known_hosts unless it is None.
+        """
         self.connect_args = (host, kwargs)
         if self.connect_errors:
             raise self.connect_errors.pop(0)
-        self.connections.append(FakeSSHConnection(self.open_error))
+        if (known_hosts := kwargs["known_hosts"]) is not None and (
+            self.host_key_text not in known_hosts[0]
+        ):
+            raise asyncssh.HostKeyNotVerifiable("Host key is not trusted")
+        self.connections.append(FakeSSHConnection(self.open_error, self.host_key))
         return self.connections[-1]
 
     @property
@@ -172,6 +194,55 @@ async def test_tunnel(ssh: FakeSSH) -> None:
     assert kwargs["username"] == LD_MONITOR_SSH_USER
     assert len(kwargs["client_keys"]) == 1
     assert ssh.connections[0].opened == (LD_MONITOR_SSH_USER, LD_MONITOR_TUNNEL_PORT)
+
+
+async def test_host_key_recorded(
+    hass: HomeAssistant,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that the first host key is recorded, then required on reconnection."""
+    assert ssh.connect_args[1]["known_hosts"] is None
+    assert init_integration.data[CONF_SSH_HOST_KEY] == ssh.host_key_text
+
+    ssh.channel.feed(b"")
+    await hass.async_block_till_done()
+    await _async_backoff(hass, freezer)
+
+    assert ssh.connect_args[1]["known_hosts"] == ([ssh.host_key_text], [], [])
+    assert len(ssh.connections) == 2
+
+
+async def test_host_key_changed(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that another host key stops the monitor and raises a repair issue."""
+    gateway.load_devices()
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=ENTRY_DATA
+        | {
+            CONF_SSH_HOST_KEY: asyncssh.generate_private_key("ssh-ed25519")
+            .export_public_key()
+            .decode()
+        },
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert not ssh.connections
+    assert issue_registry.async_get_issue(DOMAIN, f"identity_changed_{entry.entry_id}")
+
+    ssh.connect_args = None
+    await _async_backoff(hass, freezer)
+    assert ssh.connect_args is None
 
 
 async def test_device_notification(

@@ -57,9 +57,7 @@ rules:
   exception-translations: done
   icon-translations: done
   reconfiguration-flow: done
-  repair-issues:
-    status: exempt
-    comment: No situation calls for a repair issue; authentication problems are handled by the reauth flow.
+  repair-issues: done
   stale-devices:
     status: done
     comment: Devices no longer reported by the gateway can be removed from the device page.

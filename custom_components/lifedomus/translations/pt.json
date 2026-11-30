@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Falha ao executar {action} em {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "A gateway em {host} apresenta uma identidade diferente da registada. Aceite-a a partir da reparação apresentada em Definições → Sistema → Reparações."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Acesso à Internet"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "A identidade da gateway Lifedomus {name} mudou",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Aceitar a nova identidade da gateway",
+            "description": "A gateway em {host} já não apresenta o certificado ou a chave de host SSH registados para esta entrada. O Home Assistant deixou de comunicar com ela para que a sua palavra-passe e o seu código de alarme não possam chegar a outro dispositivo.\n\nIsto é normal após uma reposição, uma atualização do firmware ou uma substituição da gateway. Caso contrário, outro dispositivo da sua rede pode estar a fazer-se passar por ela.\n\nIdentidade agora apresentada pela gateway:\n- Impressão digital SHA-256 do certificado: `{certificate}`\n- Impressão digital da chave de host SSH: `{ssh_host_key}`\n\n1. Certifique-se de que a gateway foi recentemente reposta, atualizada ou substituída.\n2. Confirme para registar esta identidade.\n\nA entrada é então recarregada e a comunicação é retomada. Se a gateway não foi alterada, feche esta caixa de diálogo e procure antes dispositivos desconhecidos na sua rede."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Falha ao ligar à gateway. Certifique-se de que está ligada e acessível e tente novamente."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Introduzir o host manualmente"
       }
     }
   }

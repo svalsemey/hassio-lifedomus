@@ -10,13 +10,18 @@ from custom_components.lifedomus.const import (
 )
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import async_fire_time_changed, async_load_fixture
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_load_fixture,
+)
 
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 
-from .conftest import FakeGateway
+from .conftest import FakeGateway, FakeTLS
 
 LIGHTS = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_LIGHT}"
 LIGHT = "light.laundry_laundry"
@@ -72,6 +77,24 @@ async def test_update_failed(
     gateway.set(LIGHTS, await async_load_fixture(hass, "devices_light.xml"))
     await _async_poll(hass, freezer)
     assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_identity_changed(
+    hass: HomeAssistant,
+    tls: FakeTLS,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that another certificate presented while running raises a repair issue."""
+    tls.certificate = b"other certificate"
+
+    await _async_poll(hass, freezer)
+
+    assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
+    assert issue_registry.async_get_issue(
+        DOMAIN, f"identity_changed_{init_integration.entry_id}"
+    )
 
 
 @pytest.mark.usefixtures("init_integration")

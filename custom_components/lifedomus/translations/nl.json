@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Mislukt om {action} uit te voeren op {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "De gateway op {host} presenteert een andere identiteit dan de vastgelegde. Accepteer deze via de reparatie in Instellingen → Systeem → Reparaties."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Internettoegang"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Identiteit van de Lifedomus-gateway {name} is gewijzigd",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Nieuwe identiteit van de gateway accepteren",
+            "description": "De gateway op {host} presenteert niet langer het certificaat of de SSH-hostsleutel die voor deze vermelding zijn vastgelegd. Home Assistant is gestopt met de communicatie, zodat je wachtwoord en alarmcode geen ander apparaat kunnen bereiken.\n\nDit is normaal na een reset, een firmware-update of een vervanging van de gateway. Anders doet een ander apparaat in je netwerk zich mogelijk voor als de gateway.\n\nIdentiteit die de gateway nu presenteert:\n- SHA-256-vingerafdruk van het certificaat: `{certificate}`\n- Vingerafdruk van de SSH-hostsleutel: `{ssh_host_key}`\n\n1. Controleer of de gateway onlangs is gereset, bijgewerkt of vervangen.\n2. Bevestig om deze identiteit vast te leggen.\n\nDe vermelding wordt daarna opnieuw geladen en de communicatie wordt hervat. Is de gateway niet gewijzigd, sluit dan dit venster en zoek in plaats daarvan naar onbekende apparaten in je netwerk."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Kan geen verbinding maken met de gateway. Controleer of deze is ingeschakeld en bereikbaar is en probeer het opnieuw."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Host handmatig invoeren"
       }
     }
   }

@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Nepodařilo se provést {action} na {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "Brána na adrese {host} předkládá jinou identitu, než jaká je uložena. Přijměte ji v opravě zobrazené v Nastavení → Systém → Opravy."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Přístup k internetu"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Identita brány Lifedomus {name} se změnila",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Přijmout novou identitu brány",
+            "description": "Brána na adrese {host} již nepředkládá certifikát ani klíč hostitele SSH uložené pro tento záznam. Home Assistant s ní přestal komunikovat, aby se vaše heslo a kód alarmu nedostaly k jinému zařízení.\n\nTo je očekávané po resetu, aktualizaci firmwaru nebo výměně brány. V opačném případě se za ni může vydávat jiné zařízení ve vaší síti.\n\nIdentita, kterou brána nyní předkládá:\n- Otisk SHA-256 certifikátu: `{certificate}`\n- Otisk klíče hostitele SSH: `{ssh_host_key}`\n\n1. Ujistěte se, že brána byla nedávno resetována, aktualizována nebo vyměněna.\n2. Potvrďte uložení této identity.\n\nZáznam se poté znovu načte a komunikace se obnoví. Pokud se brána nezměnila, zavřete toto okno a místo toho vyhledejte ve své síti neznámá zařízení."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nepodařilo se připojit k bráně. Ujistěte se, že je zapnutá a dostupná, a zkuste to znovu."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Zadat hostitele ručně"
       }
     }
   }

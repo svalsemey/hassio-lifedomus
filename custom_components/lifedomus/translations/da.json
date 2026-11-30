@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Kunne ikke udføre {action} på {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "Gatewayen på {host} præsenterer en anden identitet end den registrerede. Acceptér den fra reparationen under Indstillinger → System → Reparationer."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Internetadgang"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Identiteten for Lifedomus-gatewayen {name} er ændret",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Acceptér gatewayens nye identitet",
+            "description": "Gatewayen på {host} præsenterer ikke længere det certifikat eller den SSH-værtsnøgle, der er registreret for denne post. Home Assistant er stoppet med at kommunikere med den, så din adgangskode og alarmkode ikke kan nå en anden enhed.\n\nDet er forventeligt efter en nulstilling, en firmwareopdatering eller en udskiftning af gatewayen. Ellers udgiver en anden enhed på dit netværk sig måske for at være den.\n\nIdentitet, som gatewayen nu præsenterer:\n- Certifikatets SHA-256-fingeraftryk: `{certificate}`\n- SSH-værtsnøglens fingeraftryk: `{ssh_host_key}`\n\n1. Sørg for, at gatewayen for nylig er blevet nulstillet, opdateret eller udskiftet.\n2. Bekræft for at registrere denne identitet.\n\nPosten genindlæses derefter, og kommunikationen genoptages. Hvis gatewayen ikke er blevet ændret, skal du lukke denne dialog og i stedet lede efter ukendte enheder på dit netværk."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Kunne ikke oprette forbindelse til gatewayen. Sørg for, at den er tændt og tilgængelig, og prøv igen."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Indtast vært manuelt"
       }
     }
   }

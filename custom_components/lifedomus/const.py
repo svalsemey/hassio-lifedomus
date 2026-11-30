@@ -27,9 +27,9 @@ DISCOVERY_INTERVAL: Final = timedelta(minutes=15)
 DISCOVERY_PACKET_PREFIX: Final = b"\x04\x01\x07\x01\x03"
 DISCOVERY_PACKET_SUFFIX: Final = b"\x01"
 
-# UI sentinel for the "enter host manually" option in the discovery step.
-MANUAL_SELECT_VALUE: Final = "__ENTER_HOST_MANUALLY__"
-MANUAL_SELECT_LABEL: Final = "Enter host manually"
+# Value of the "enter host manually" option in the discovery step, translated
+# through the "gateway" selector.
+MANUAL_SELECT_VALUE: Final = "manual"
 
 # Keys stored in the config entry.
 CONF_HOST: Final = "host"
@@ -41,6 +41,10 @@ CONF_PASSWORD: Final = "password"
 CONF_UUID: Final = "uuid"
 CONF_VERSION: Final = "version"
 CONF_ALARM_CODE: Final = "alarm_code"
+# Identity of the gateway recorded on first contact: SHA-256 fingerprint of its
+# TLS certificate (hexadecimal) and SSH host key (OpenSSH format).
+CONF_CERTIFICATE_FINGERPRINT: Final = "certificate_fingerprint"
+CONF_SSH_HOST_KEY: Final = "ssh_host_key"
 
 # Gateway request timeout, independent of the polling interval.
 LD_REQUEST_TIMEOUT_S: Final[float] = 10.0

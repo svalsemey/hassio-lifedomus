@@ -11,7 +11,11 @@ from typing import Any
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryError,
+    ConfigEntryNotReady,
+)
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
@@ -21,12 +25,18 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .alarm import ALARM_COORDINATOR_CONFIG, LifedomusAlarmCoordinator
-from .api import LifedomusApi, LifedomusApiError, LifedomusAuthError
+from .api import (
+    LifedomusApi,
+    LifedomusApiError,
+    LifedomusAuthError,
+    LifedomusIdentityError,
+)
 from .binary_sensor import DETECTOR_COORDINATOR_CONFIG
 from .button import PUSH_BUTTON_COORDINATOR_CONFIG
 from .climate import CLIMATE_COORDINATOR_CONFIG
 from .const import (
     CONF_ALARM_CODE,
+    CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
     CONF_NAME,
     CONF_PASSWORD,
@@ -45,6 +55,7 @@ from .discovery import async_discover_lifedomus
 from .energy import ENERGY_COORDINATOR_CONFIG, LifedomusEnergyCoordinator
 from .light import LIGHT_COORDINATOR_CONFIG
 from .monitor import LifedomusMonitor
+from .repairs import async_create_identity_issue, async_delete_identity_issue
 from .sensor import SENSOR_COORDINATOR_CONFIG
 
 # This integration is configured exclusively via config entries (no YAML).
@@ -89,13 +100,35 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> bool:
     """Set up Lifedomus from a config entry."""
     host: str = entry.data[CONF_HOST]
-    api = LifedomusApi(hass, host)
+    api = LifedomusApi(
+        hass,
+        host,
+        certificate_fingerprint=entry.data.get(CONF_CERTIFICATE_FINGERPRINT),
+    )
 
-    # Validate connectivity and retrieve the UUID for stable device identification.
+    # Validate connectivity and the identity of the gateway, and retrieve the
+    # UUID for stable device identification. Entries without a recorded
+    # certificate record the one presented now.
     try:
+        if CONF_CERTIFICATE_FINGERPRINT not in entry.data:
+            hass.config_entries.async_update_entry(
+                entry,
+                data={
+                    **entry.data,
+                    CONF_CERTIFICATE_FINGERPRINT: await api.async_pin_certificate(),
+                },
+            )
         uuid = await api.async_get_uuid()
+    except LifedomusIdentityError as err:
+        async_create_identity_issue(hass, entry)
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="identity_changed",
+            translation_placeholders={"host": host},
+        ) from err
     except LifedomusApiError as err:
         raise ConfigEntryNotReady(err) from err
+    async_delete_identity_issue(hass, entry)
 
     try:
         version = await api.async_get_version()
@@ -164,6 +197,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
 async def async_unload_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> bool:
     """Unload the platforms; the monitor is stopped by its unload callback."""
     return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> None:
+    """Remove the repair issue left by a removed entry."""
+    async_delete_identity_issue(hass, entry)
 
 
 async def async_remove_config_entry_device(

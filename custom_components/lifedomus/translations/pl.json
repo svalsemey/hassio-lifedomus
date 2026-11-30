@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Nie udało się wykonać {action} na {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "Bramka pod adresem {host} przedstawia inną tożsamość niż zapisana. Zaakceptuj ją w naprawie wyświetlanej w Ustawienia → System → Naprawy."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Dostęp do Internetu"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "Tożsamość bramki Lifedomus {name} uległa zmianie",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Zaakceptuj nową tożsamość bramki",
+            "description": "Bramka pod adresem {host} nie przedstawia już certyfikatu ani klucza hosta SSH zapisanych dla tego wpisu. Home Assistant przestał się z nią komunikować, aby Twoje hasło i kod alarmu nie mogły trafić do innego urządzenia.\n\nJest to oczekiwane po resecie, aktualizacji oprogramowania lub wymianie bramki. W przeciwnym razie inne urządzenie w Twojej sieci może się pod nią podszywać.\n\nTożsamość przedstawiana obecnie przez bramkę:\n- Odcisk SHA-256 certyfikatu: `{certificate}`\n- Odcisk klucza hosta SSH: `{ssh_host_key}`\n\n1. Upewnij się, że bramka została niedawno zresetowana, zaktualizowana lub wymieniona.\n2. Potwierdź, aby zapisać tę tożsamość.\n\nWpis zostanie wtedy ponownie załadowany, a komunikacja zostanie wznowiona. Jeśli bramka nie została zmieniona, zamknij to okno i zamiast tego poszukaj nieznanych urządzeń w swojej sieci."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nie udało się połączyć z bramką. Upewnij się, że jest włączona i osiągalna, a następnie spróbuj ponownie."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Wprowadź hosta ręcznie"
       }
     }
   }

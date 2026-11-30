@@ -110,6 +110,9 @@
   "exceptions": {
     "action_failed": {
       "message": "Error al ejecutar {action} en {entity}: {error}"
+    },
+    "identity_changed": {
+      "message": "La pasarela en {host} presenta una identidad distinta de la registrada. Acéptela desde la reparación que aparece en Ajustes → Sistema → Reparaciones."
     }
   },
   "entity": {
@@ -237,6 +240,29 @@
       },
       "system_var_web_status": {
         "name": "Acceso a Internet"
+      }
+    }
+  },
+  "issues": {
+    "identity_changed": {
+      "title": "La identidad de la pasarela Lifedomus {name} ha cambiado",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Aceptar la nueva identidad de la pasarela",
+            "description": "La pasarela en {host} ya no presenta el certificado o la clave de host SSH registrados para esta entrada. Home Assistant dejó de comunicarse con ella para que su contraseña y su código de alarma no puedan llegar a otro dispositivo.\n\nEsto es normal tras un restablecimiento, una actualización del firmware o una sustitución de la pasarela. De lo contrario, es posible que otro dispositivo de su red se esté haciendo pasar por ella.\n\nIdentidad que presenta ahora la pasarela:\n- Huella SHA-256 del certificado: `{certificate}`\n- Huella de la clave de host SSH: `{ssh_host_key}`\n\n1. Asegúrese de que la pasarela se haya restablecido, actualizado o sustituido recientemente.\n2. Confirme para registrar esta identidad.\n\nA continuación, la entrada se recarga y la comunicación se reanuda. Si la pasarela no ha cambiado, cierre este cuadro de diálogo y busque en su lugar dispositivos desconocidos en su red."
+          }
+        },
+        "abort": {
+          "cannot_connect": "No se pudo conectar con la pasarela. Asegúrese de que está encendida y accesible y vuelva a intentarlo."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gateway": {
+      "options": {
+        "manual": "Introducir el host manualmente"
       }
     }
   }

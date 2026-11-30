@@ -33,6 +33,7 @@ Ready-to-use automations are given in [Examples](#examples).
 - Optional 6-digit alarm access code management (with verification and reconfigure flow)
 - Reauthentication flow when the gateway rejects the stored password, and reconfiguration flow to change the gateway host
 - Diagnostics download (config entry and per device) including the raw XML returned by the gateway
+- Gateway identity pinning: the TLS certificate and SSH host key of the gateway are recorded on first contact and required afterwards, with a repair flow to accept the new identity of a reset or replaced gateway
 - Manual removal of devices no longer reported by the gateway
 - Local push (SSH tunnel + XML dispatcher) to minimize polling where possible
 - Supported platforms:
@@ -81,7 +82,7 @@ Step overview:
    - The integration sends a UDP multicast probe and lists discovered gateways.
    - If none is found, you can enter a hostname or IP manually.
 2. Site selection
-   - The gateway UUID and version are validated.
+   - The gateway UUID and version are validated, and its certificate is recorded (see [Security and Privacy](#security-and-privacy)).
    - Select a site available on the gateway.
 3. User selection
    - Choose a user for the selected site (displayed by nickname).
@@ -102,8 +103,8 @@ Automatic discovery:
 
 Afterwards:
 - **Reauthenticate**: offered automatically when the gateway rejects the stored password.
-- **Reconfigure**: change the gateway host manually (e.g. when multicast is blocked) and keep, replace or clear the alarm code.
-- **Download diagnostics**: available on the integration entry and on each device; secrets, the gateway IP address and its UUID are redacted, including inside the raw XML and error messages.
+- **Reconfigure**: change the gateway host manually (e.g. when multicast is blocked) and keep, replace or clear the alarm code. The certificate of the gateway is recorded again; when it differs, the SSH host key is recorded again on the next connection of the push monitor.
+- **Download diagnostics**: available on the integration entry and on each device; secrets, the gateway IP address, its UUID and its identity (certificate fingerprint and SSH host key) are redacted, including inside the raw XML and error messages.
 - **Delete device**: available for devices the gateway no longer reports.
 
 ## Entities and Capabilities
@@ -336,7 +337,7 @@ actions:
 
 ## Local Push Monitor
 
-- Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023.
+- Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023. The host key presented on the first connection is recorded and required afterwards.
 - Opens a direct TCP channel to `ld-remote:8090` and consumes XML notifications.
 - Validates notifications, then refreshes the devices concerned. A device is refreshed at its first notification; the notifications that follow within 0.4 seconds are merged into a single refresh at the end of that delay, so the final state of a burst is always read.
 - This reduces latency and polling overhead for supported states.
@@ -349,7 +350,7 @@ actions:
 - Alarm actions (arming, stop, acknowledge, zone switches) require the 6-digit access code to be stored; without it they fail with an error.
 - Partial arming is not exposed.
 - The push monitor needs TCP port 51023 of the gateway to be reachable; when it is not, updates rely on polling only.
-- The gateway uses a self-signed TLS certificate; certificate verification is disabled.
+- The gateway uses a self-signed TLS certificate, so its identity is trusted on first contact: the certificate and SSH host key presented when the entry is created, or at the first start of version 0.3.7 for existing entries, are recorded without being checked by an authority.
 - Audio/video, ventilation, water treatment, generic actuators and scene devices are not exposed.
 
 ## Security and Privacy
@@ -359,7 +360,8 @@ actions:
   - Site key, user key, and password used to obtain a session key.
   - Optional alarm access code (6 digits) if you choose to store it.
 - Do not expose your Lifedomus gateway or Home Assistant instance directly to the internet.
-- The gateway identity is checked through its UUID before an entry follows a new IP address; as the gateway certificate is self-signed and not verified, keep the gateway on a trusted network.
+- The identity of the gateway is pinned: the fingerprint of its self-signed TLS certificate and its SSH host key are recorded on first contact, and every later connection requires them. Another device impersonating the gateway on the network, even at its IP address, receives neither the password, nor the alarm code, nor the monitoring key.
+- When the gateway presents another identity, communication stops and a repair issue appears (see [Troubleshooting](#troubleshooting)).
 - The SSH key for monitoring is fetched from the gateway SecureConnect endpoint and used only for the monitoring tunnel.
 
 ## Troubleshooting
@@ -371,10 +373,14 @@ actions:
   - Double-check user credentials and gateway reachability.
 - Alarm code denied:
   - The gateway must grant USER-level access for the provided code.
+- Repair "Identity of the Lifedomus gateway changed":
+  - The gateway no longer presents the certificate or SSH host key recorded for the entry, and Home Assistant stopped communicating with it.
+  - After a reset, a firmware update or a replacement of the gateway, open the repair in Settings → System → Repairs, check the identity shown and confirm it; the entry is reloaded with the new identity.
+  - Otherwise, do not confirm: another device may be impersonating the gateway on your network.
 - Logs:
   - Enable debug logging for the integration to assist diagnosis.
 - Reporting a problem:
-  - Download the diagnostics (Settings → Devices & services → Lifedomus → ⋮ → *Download diagnostics*, or from a device page) and attach the file to the issue; secrets, the gateway IP address and its UUID are redacted, including inside the raw XML and error messages.
+  - Download the diagnostics (Settings → Devices & services → Lifedomus → ⋮ → *Download diagnostics*, or from a device page) and attach the file to the issue; secrets, the gateway IP address, its UUID and its identity (certificate fingerprint and SSH host key) are redacted, including inside the raw XML and error messages.
 
 Example logger configuration in Home Assistant:
 ```yaml
