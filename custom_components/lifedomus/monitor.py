@@ -228,9 +228,9 @@ class LifedomusMonitor:
             )
             raise
 
-        # Narrow types for static checkers
+        # Without encoding, the channel reads bytes
         self._rdr = cast(asyncssh.SSHReader[bytes], rdr)
-        self._wtr = cast(asyncssh.SSHWriter, wtr)
+        self._wtr = wtr
         _LOGGER.info(
             "Lifedomus SSH monitor opened channel to remote %s:%s",
             LD_MONITOR_SSH_USER,
@@ -346,7 +346,7 @@ class LifedomusMonitor:
             j += 1
         if j <= 1:
             return None
-        return buf[1:j]
+        return bytes(buf[1:j])
 
     @staticmethod
     def _is_self_closing(buf: bytearray, gt: int) -> bool:

@@ -15,7 +15,7 @@ Flows provided by this module:
 from collections.abc import Mapping
 import logging
 import re
-from typing import Any, Final, Self
+from typing import Any, Final, Self, override
 
 import probatio
 
@@ -121,6 +121,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         self._api = api
         return None
 
+    @override
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -165,16 +166,19 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="gateway_manual", data_schema=STEP_HOST_SCHEMA, errors=errors
         )
 
+    @override
     def is_matching(self, other_flow: Self) -> bool:
         """Return True when another flow targets the same gateway."""
         return other_flow._uuid == self._uuid
 
+    @override
     async def async_step_dhcp(
         self, discovery_info: DhcpServiceInfo
     ) -> ConfigFlowResult:
         """Handle a device carrying the MAC prefix of the gateway hardware."""
         return await self._async_handle_discovery(discovery_info.ip, MODEL)
 
+    @override
     async def async_step_integration_discovery(
         self, discovery_info: DiscoveryInfoType
     ) -> ConfigFlowResult:

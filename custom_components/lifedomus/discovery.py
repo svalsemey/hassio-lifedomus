@@ -9,7 +9,7 @@ import asyncio
 from dataclasses import dataclass
 import socket
 import struct
-from typing import Final
+from typing import Final, override
 
 from homeassistant.core import HomeAssistant
 
@@ -79,6 +79,7 @@ class _DiscoveryProtocol(asyncio.DatagramProtocol):
         """Initialize the response store."""
         self.results: dict[str, LifedomusDiscoveredDevice] = {}
 
+    @override
     def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
         """Store the gateway described by a valid response."""
         if (parsed := _parse_response(data, addr[0])) is not None:

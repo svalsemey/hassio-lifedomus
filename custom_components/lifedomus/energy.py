@@ -6,7 +6,7 @@ managers with the totals returned by Mobile/GetTotalDataValue.
 
 from dataclasses import dataclass, replace
 import logging
-from typing import Final
+from typing import Final, override
 from xml.etree.ElementTree import Element
 
 from .api import LifedomusApi, LifedomusApiError
@@ -67,17 +67,19 @@ class LifedomusEnergyCoordinator(LdCoordinator[LdEnergyMeter]):
             return meter
         return replace(
             meter,
-            total_value=data.get("value"),
-            total_value_reset=data.get("value_reset"),
-            date=data.get("date"),
-            date_reset=data.get("date_reset"),
+            total_value=data["value"],
+            total_value_reset=data["value_reset"],
+            date=data["date"],
+            date_reset=data["date_reset"],
         )
 
+    @override
     async def _async_update_data(self) -> dict[str, LdEnergyMeter]:
         """Fetch the device list and enrich heating managers."""
         devices = await super()._async_update_data()
         return {key: await self._async_enrich(meter) for key, meter in devices.items()}
 
+    @override
     async def async_fetch_device_snapshot(
         self, device_key: str
     ) -> LdEnergyMeter | None:

@@ -15,7 +15,7 @@ Thank you for your interest in improving Lifedomus for Home Assistant.
 ## Static checks and linters
 
 - Ruff: `ruff check .` and `ruff format .`
-- mypy: `mypy custom_components/lifedomus`
+- mypy: `.venv/bin/mypy` (strict options of Home Assistant, configured in `pyproject.toml`); every overriding method carries `@override`
 - hassfest: `python3 -m script.hassfest` (from a HA devcontainer or CI)
 - Optional: `pyright`/`pylance` locally in your IDE
 

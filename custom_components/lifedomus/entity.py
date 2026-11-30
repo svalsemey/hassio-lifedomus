@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable
 import logging
+from typing import override
 
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
@@ -45,6 +46,7 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
         )
 
     @property
+    @override
     def available(self) -> bool:
         """Return False when the last refresh failed or the device left the gateway."""
         return super().available and self._device_key in self.coordinator.data
@@ -58,6 +60,7 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
         """Copy the snapshot into entity attributes."""
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Apply the latest snapshot and publish the state."""
         if (device := self.device) is not None:
@@ -152,6 +155,7 @@ class LifedomusSystemVariableEntity(Entity):
         self._attr_entity_registry_enabled_default = self._config.enabled
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, runtime.uuid)})
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Subscribe to push notifications and schedule the initial fetch."""
         await super().async_added_to_hass()

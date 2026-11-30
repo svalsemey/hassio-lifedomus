@@ -21,7 +21,7 @@ Notes:
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Final
+from typing import Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.sensor import (
@@ -132,6 +132,7 @@ class LifedomusRawSensor(LifedomusEntity[LdRawSensor], SensorEntity):
         self._attr_unique_id = device.device_key
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdRawSensor) -> None:
         """Copy the value and unit, deriving the device class from the unit."""
         self._attr_native_value = device.value
@@ -157,6 +158,7 @@ class LifedomusAlarmOperatingModeSensor(LifedomusEntity[LdAlarmDevice], SensorEn
         self._attr_unique_id = f"{device.device_key}::operating_mode"
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdAlarmDevice) -> None:
         """Map the raw mode to its state key; an unknown mode leaves the state unknown."""
         self._attr_native_value = ALARM_OPERATING_MODE_STATES.get(
@@ -183,6 +185,7 @@ class LifedomusEnergyMeterSensor(LifedomusEntity[LdEnergyMeter], SensorEntity):
         self._attr_unique_id = f"{device.device_key}::total_energy"
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdEnergyMeter) -> None:
         """Copy the total and expose the reset values as attributes."""
         self._attr_native_value = device.total_value
@@ -205,6 +208,7 @@ class LifedomusSystemVariableSensor(LifedomusSystemVariableEntity, SensorEntity)
             self._attr_state_class = config.sensor_class
         self._attr_native_unit_of_measurement = config.unit
 
+    @override
     def _apply_value(self, value: SystemVariableValue) -> None:
         """Keep the value only when it matches the declared type of the variable."""
         value_type = self._config.value_type

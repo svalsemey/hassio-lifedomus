@@ -69,6 +69,4 @@ rules:
   # Platinum
   async-dependency: done
   inject-websession: done
-  strict-typing:
-    status: todo
-    comment: Run mypy --strict on the integration and confirm asyncssh and defusedxml ship type information.
+  strict-typing: done

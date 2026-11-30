@@ -7,7 +7,7 @@ category CLSID-DEVC-S-PR. Toggling the switch sends:
 on prop CLSID-DEVC-PROP-ALARM-ZONE-SW with descriptor including the 'index'.
 """
 
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
@@ -42,6 +42,7 @@ class LifedomusAlarmZoneSwitch(LifedomusEntity[LdAlarmDevice], SwitchEntity):
         self._attr_name = zone.label
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdAlarmDevice) -> None:
         """Read the zone state; an unreported state keeps the entity in assumed mode."""
         self._attr_is_on = next(
@@ -51,6 +52,7 @@ class LifedomusAlarmZoneSwitch(LifedomusEntity[LdAlarmDevice], SwitchEntity):
         self._attr_assumed_state = self._attr_is_on is None
 
     @property
+    @override
     def available(self) -> bool:
         """Return False when the alarm exposes no zone switch property."""
         return (
@@ -74,10 +76,12 @@ class LifedomusAlarmZoneSwitch(LifedomusEntity[LdAlarmDevice], SwitchEntity):
             ),
         )
 
+    @override
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Enable the zone."""
         await self._async_set_zone(True)
 
+    @override
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Disable the zone."""
         await self._async_set_zone(False)

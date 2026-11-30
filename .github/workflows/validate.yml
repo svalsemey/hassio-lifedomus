@@ -44,6 +44,8 @@ jobs:
           cache-dependency-path: requirements_test.txt
       - name: Install test requirements
         run: pip install -r requirements_test.txt
+      - name: Check typing
+        run: mypy
       - name: Run tests
         run: pytest --cov --cov-report=term-missing
 

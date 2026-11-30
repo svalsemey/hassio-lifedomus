@@ -12,3 +12,37 @@ source = ["custom_components.lifedomus"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+# Same type checking options as the strictly typed integrations of Home Assistant.
+[tool.mypy]
+files = ["custom_components/lifedomus"]
+python_version = "3.14"
+platform = "linux"
+show_error_codes = true
+follow_imports = "normal"
+local_partial_types = true
+strict_equality = true
+strict_bytes = true
+no_implicit_optional = true
+no_implicit_reexport = true
+warn_incomplete_stub = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+enable_error_code = [
+  "deprecated",
+  "explicit-override",
+  "ignore-without-code",
+  "redundant-self",
+  "truthy-bool",
+  "truthy-iterable",
+]
+disable_error_code = ["annotation-unchecked", "import-not-found"]
+extra_checks = false
+check_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_untyped_defs = true
+warn_return_any = true
+warn_unreachable = true

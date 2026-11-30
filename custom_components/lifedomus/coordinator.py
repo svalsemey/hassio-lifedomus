@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import Field, dataclass
 from datetime import timedelta
 import logging
-from typing import Any, ClassVar, Protocol
+from typing import Any, ClassVar, Protocol, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.config_entries import ConfigEntry
@@ -62,6 +62,9 @@ class LdCoordinatorConfig[TDev: LdDeviceSnapshot]:
 class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev]]):
     """Generic DataUpdateCoordinator for one Lifedomus device category."""
 
+    # Coordinators are always created with their config entry.
+    config_entry: ConfigEntry
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -100,6 +103,7 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
             None,
         )
 
+    @override
     async def _async_update_data(self) -> dict[str, TDev]:
         """Fetch and parse devices using the configured list action."""
         try:

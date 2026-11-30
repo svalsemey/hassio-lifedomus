@@ -14,7 +14,7 @@ Behavior when state is missing:
 
 from contextlib import suppress
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.light import (
@@ -223,6 +223,7 @@ class _LdBaseLight(LifedomusEntity[LdLightDevice], LightEntity):
         self._attr_unique_id = device.device_key
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdLightDevice) -> None:
         """Apply the coordinator snapshot to HA attributes.
 
@@ -238,11 +239,13 @@ class _LdBaseLight(LifedomusEntity[LdLightDevice], LightEntity):
         self._attr_assumed_state = False
         self.async_write_ha_state()
 
+    @override
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn on the light through its switch property."""
         self._write_optimistic_power(True)
         await self._async_execute_action(self._switch_prop_clsid, LD_ACTION_ON)
 
+    @override
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Turn off the light through its switch property."""
         self._write_optimistic_power(False)
@@ -264,6 +267,7 @@ class LifedomusDimmerLight(_LdBaseLight):
     _attr_color_mode = ColorMode.BRIGHTNESS
     _switch_prop_clsid = LD_PROP_DIMMER_SW
 
+    @override
     def _apply_device_snapshot(self, device: LdLightDevice) -> None:
         """Apply snapshot, including brightness mapping for dimmers."""
         super()._apply_device_snapshot(device)
@@ -273,6 +277,7 @@ class LifedomusDimmerLight(_LdBaseLight):
             else round(device.brightness_pct * 255 / 100)
         )
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the dimmer, optionally setting brightness."""
         if ATTR_BRIGHTNESS not in kwargs:
@@ -290,6 +295,7 @@ class LifedomusDimmerLight(_LdBaseLight):
             build_action_descriptor({"percentage": percentage}),
         )
 
+    @override
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Turn off the dimmer."""
         self._attr_brightness = 0
@@ -303,6 +309,7 @@ class LifedomusRgbLight(_LdBaseLight):
     _attr_color_mode = ColorMode.RGBWW
     _switch_prop_clsid = LD_PROP_LEDRGB_SW
 
+    @override
     def _apply_device_snapshot(self, device: LdLightDevice) -> None:
         """Apply snapshot, splitting raw channels into brightness and color.
 
@@ -342,6 +349,7 @@ class LifedomusRgbLight(_LdBaseLight):
                 build_action_descriptor({"color": level}),
             )
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the strip, optionally applying color and brightness.
 

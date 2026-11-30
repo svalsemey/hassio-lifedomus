@@ -24,7 +24,7 @@ State handling:
 import asyncio
 from dataclasses import dataclass
 import logging
-from typing import Final
+from typing import Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.binary_sensor import (
@@ -209,6 +209,7 @@ class LifedomusBinarySensor(LifedomusEntity[LdDetectorDevice], BinarySensorEntit
         self._attr_device_class = DEVICE_CLASS_BY_CLSID.get(device.device_clsid)
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdDetectorDevice) -> None:
         """Copy the boolean state from the snapshot."""
         self._attr_is_on = device.is_on
@@ -238,6 +239,7 @@ class LifedomusHeatingDemandBinarySensor(
         self._attr_unique_id = device.device_key
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdClimateDevice) -> None:
         """Copy the heat demand flag from the snapshot."""
         self._attr_is_on = device.is_heating
@@ -281,11 +283,13 @@ class LifedomusAlarmBinarySensor(LifedomusEntity[LdAlarmDevice], BinarySensorEnt
         self._attr_unique_id = f"{device.device_key}::{description.key}"
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdAlarmDevice) -> None:
         """Copy the boolean state from the snapshot."""
         self._attr_is_on = device.bool_states.get(self.entity_description.key)
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, object]:
         """Expose the detail items while the state is active."""
         if self._attr_is_on is True and (self._tracks_faults or self._tracks_history):
@@ -300,11 +304,13 @@ class LifedomusAlarmBinarySensor(LifedomusEntity[LdAlarmDevice], BinarySensorEnt
             self.hass.async_create_task(self._async_refresh_unacknowledged_events())
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         """Apply the snapshot, then refresh the detail items."""
         super()._handle_coordinator_update()
         self._schedule_details_refresh()
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Populate the detail items once the entity is registered."""
         await super().async_added_to_hass()
@@ -411,6 +417,7 @@ class LifedomusSystemVariableBinarySensor(
         if isinstance(self._config.sensor_class, BinarySensorDeviceClass):
             self._attr_device_class = self._config.sensor_class
 
+    @override
     def _apply_value(self, value: SystemVariableValue) -> None:
         """Accept boolean values only; anything else leaves the state unknown."""
         self._attr_is_on = value if isinstance(value, bool) else None

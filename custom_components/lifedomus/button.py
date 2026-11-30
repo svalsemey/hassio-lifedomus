@@ -13,7 +13,7 @@ It also exposes 3 alarm actions per alarm device (CLSID-DEVC-S-PR):
 from collections.abc import Callable
 from dataclasses import dataclass
 from operator import attrgetter
-from typing import Final
+from typing import Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
@@ -131,10 +131,12 @@ class LifedomusPushButton(LifedomusEntity[LdPushButtonDevice], ButtonEntity):
         return device.push_prop_clsid if (device := self.device) is not None else None
 
     @property
+    @override
     def available(self) -> bool:
         """Return False when the device exposes no PUSH action."""
         return super().available and self._push_prop_clsid is not None
 
+    @override
     async def async_press(self) -> None:
         """Send the PUSH action to the device."""
         if (prop_clsid := self._push_prop_clsid) is not None:
@@ -169,10 +171,12 @@ class LifedomusAlarmActionButton(LifedomusEntity[LdAlarmDevice], ButtonEntity):
         )
 
     @property
+    @override
     def available(self) -> bool:
         """Return False when the alarm does not expose the action property."""
         return super().available and self._prop_clsid is not None
 
+    @override
     async def async_press(self) -> None:
         """Send the alarm action with the stored access code."""
         if (prop_clsid := self._prop_clsid) is not None:

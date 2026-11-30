@@ -5,9 +5,10 @@ It exposes minimal helpers to validate connectivity and retrieve basic info
 (e.g., version and UUID) and specific helpers to list sites and users.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Final
+from typing import Final, TypedDict
 from xml.etree.ElementTree import Element
 from xml.sax.saxutils import escape
 
@@ -60,6 +61,15 @@ class UserInfo:
     user_key: str
     nickname: str
     order_view: int
+
+
+class LdTotalDataValue(TypedDict):
+    """Totals of an energy meter returned by Mobile/GetTotalDataValue."""
+
+    value: float | None
+    value_reset: float | None
+    date: str | None
+    date_reset: str | None
 
 
 class LifedomusApiError(Exception):
@@ -328,7 +338,7 @@ class LifedomusApi:
         self._session_key = cleaned_key
 
     def _build_payload(
-        self, namespace: str, action: str, params: dict[str, Any] | None
+        self, namespace: str, action: str, params: Mapping[str, object] | None
     ) -> tuple[str, str]:
         """Return the HTTP method and SOAP payload of a request.
 
@@ -379,7 +389,7 @@ class LifedomusApi:
         self,
         namespace: str,
         action: str,
-        params: dict[str, Any] | None = None,
+        params: Mapping[str, object] | None = None,
     ) -> str:
         """Perform a gateway request and return the raw response body.
 
@@ -423,7 +433,7 @@ class LifedomusApi:
         self,
         namespace: str,
         action: str,
-        params: dict[str, Any] | None = None,
+        params: Mapping[str, object] | None = None,
     ) -> list[Element]:
         """Perform a gateway request and return the <return> elements of the SOAP body."""
         text = await self.async_request_text(namespace, action, params)
@@ -484,7 +494,7 @@ class LifedomusApi:
 
         This helper centralizes the standard payload used across platforms.
         """
-        params: dict[str, Any] = {
+        params: dict[str, object] = {
             "site_key": self._site_key,
             "user_key": self._user_key,
             "target_key": self._ensure_valid_device_key(target_key),
@@ -530,20 +540,11 @@ class LifedomusApi:
 
     async def async_get_total_data_value(
         self, *, site_key: str, device_key: str, value_type: str = "elec"
-    ) -> dict[str, Any]:
-        """Fetch total data value from Mobile/GetTotalDataValue.
+    ) -> LdTotalDataValue:
+        """Fetch the totals of an energy meter from Mobile/GetTotalDataValue.
 
-        Args:
-            site_key: Site key for the request.
-            device_key: Device key (energy meter).
-            value_type: Energy type, defaults to 'elec'.
-
-        Returns:
-            A dict containing parsed fields:
-            - value: float (total consumption in Wh or similar unit),
-            - value_reset: float,
-            - date: dict with dayInMonth, month, year,
-            - date_reset: dict with dayInMonth, month, year.
+        Values are consumptions in Wh and dates are ISO formatted; unreadable
+        fields are None.
         """
         returns = await self.async_request(
             namespace="Mobile",
@@ -561,15 +562,18 @@ class LifedomusApi:
             )
 
         ret = returns[0]
-        return {
-            "value": parse_number(self.txt_path(ret, "value")),
-            "value_reset": parse_number(self.txt_path(ret, "value_reset")),
-            "date": (day := _parse_date(ret.find("date"))) and day.isoformat(),
-            "date_reset": (
-                (day_reset := _parse_date(ret.find("date_reset")))
-                and day_reset.isoformat()
+        return LdTotalDataValue(
+            value=parse_number(self.txt_path(ret, "value")),
+            value_reset=parse_number(self.txt_path(ret, "value_reset")),
+            date=None
+            if (day := _parse_date(ret.find("date"))) is None
+            else day.isoformat(),
+            date_reset=(
+                None
+                if (day_reset := _parse_date(ret.find("date_reset"))) is None
+                else day_reset.isoformat()
             ),
-        }
+        )
 
     async def async_get_system_variable(
         self, *, site_key: str, variable_key: str

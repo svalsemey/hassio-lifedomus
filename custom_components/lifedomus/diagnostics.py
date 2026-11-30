@@ -8,6 +8,7 @@ Mobile/GetDeviceState response of one device; the hub device yields the
 config entry diagnostics.
 """
 
+from collections.abc import Mapping
 from dataclasses import asdict
 from typing import Any, Final
 
@@ -47,7 +48,7 @@ async def _async_raw_response(
     entry: LifedomusConfigEntry,
     namespace: str,
     action: str,
-    params: dict[str, Any],
+    params: Mapping[str, object],
 ) -> str:
     """Return the redacted raw body of a gateway request, or the redacted error."""
     try:

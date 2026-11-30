@@ -14,7 +14,7 @@ State mapping:
 """
 
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.cover import (
@@ -103,6 +103,7 @@ class LifedomusCover(LifedomusEntity[LdCoverDevice], CoverEntity):
         self._attr_unique_id = device.device_key
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdCoverDevice) -> None:
         """Apply the position; an unknown position keeps the entity in assumed mode."""
         self._attr_current_cover_position = device.position_ha
@@ -118,20 +119,24 @@ class LifedomusCover(LifedomusEntity[LdCoverDevice], CoverEntity):
         self._attr_assumed_state = True
         self.async_write_ha_state()
 
+    @override
     async def async_open_cover(self, **_kwargs: Any) -> None:
         """Open the cover using UP on MOTOR-UD."""
         self._write_optimistic_position(100)
         await self._async_execute_action(LD_PROP_MOTOR_UD, LD_ACTION_UP)
 
+    @override
     async def async_close_cover(self, **_kwargs: Any) -> None:
         """Close the cover using DOWN on MOTOR-UD."""
         self._write_optimistic_position(0)
         await self._async_execute_action(LD_PROP_MOTOR_UD, LD_ACTION_DOWN)
 
+    @override
     async def async_stop_cover(self, **_kwargs: Any) -> None:
         """Stop the cover using STOP on MOTOR-SW-STOP."""
         await self._async_execute_action(LD_PROP_MOTOR_SW_STOP, LD_ACTION_STOP)
 
+    @override
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Set the position using VALUE on MOTOR-VA-POS, inverting the HA scale."""
         position: int = kwargs[ATTR_POSITION]

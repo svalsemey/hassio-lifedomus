@@ -44,7 +44,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 import html
 import re
-from typing import Any, Final
+from typing import Any, Final, override
 from xml.etree.ElementTree import Element
 
 from defusedxml import ElementTree as ET
@@ -433,6 +433,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
         self._attr_unique_id = device.device_key
         self._apply_device_snapshot(device)
 
+    @override
     def _apply_device_snapshot(self, device: LdClimateDevice) -> None:
         """Apply the coordinator snapshot to HA attributes."""
         self._device = device
@@ -509,6 +510,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
         return HVACMode.HEAT
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, bool | str | None]:
         """Expose diagnostic FLAG/FAULT states and the raw thermal mode."""
         result: dict[str, bool | str | None] = {
@@ -537,18 +539,22 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
             ),
         )
 
+    @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set the target temperature on direct setpoint devices."""
         await self._async_send_setpoint(kwargs[ATTR_TEMPERATURE])
 
+    @override
     async def async_turn_on(self) -> None:
         """Handle climate.turn_on by switching HVAC to HEAT."""
         await self.async_set_hvac_mode(HVACMode.HEAT)
 
+    @override
     async def async_turn_off(self) -> None:
         """Handle climate.turn_off by switching HVAC to OFF."""
         await self.async_set_hvac_mode(HVACMode.OFF)
 
+    @override
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Select a preset through the preset family of the device."""
         if (family := self._device.preset_family) is None or (
@@ -561,6 +567,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
         self.async_write_ha_state()
         await self._async_execute_action(family.prop_clsid, action)
 
+    @override
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set the HVAC mode through the most specific capability of the device.
 
