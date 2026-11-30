@@ -92,6 +92,8 @@ ALARM_STATE_CLSIDS: Final[frozenset[str]] = frozenset(
 _LOGGER = logging.getLogger(__name__)
 
 LOG_PREVIEW_MAX_CHARS: Final[int] = 4096
+# Bytes ending the name of an XML tag.
+TAG_NAME_TERMINATORS: Final[frozenset[int]] = frozenset(b" \t\r\n/>")
 READ_CHUNK_SIZE: Final[int] = 65536
 RX_MAX_BUFFER_BYTES: Final[int] = 2_000_000
 
@@ -112,7 +114,6 @@ class LifedomusMonitor:
         self._api = api
         self._host = host
         self._task: asyncio.Task[None] | None = None
-        self._stopping = asyncio.Event()
 
         # SSH connection and direct TCP channel to the remote push service
         self._conn: asyncssh.SSHClientConnection | None = None
@@ -129,7 +130,6 @@ class LifedomusMonitor:
     async def async_start(self) -> None:
         """Start the background monitor task."""
         if self._task is None:
-            self._stopping.clear()
             self._task = self._entry.async_create_background_task(
                 self._hass, self._runner(), "lifedomus_monitor"
             )
@@ -151,24 +151,16 @@ class LifedomusMonitor:
         return text
 
     async def async_stop(self) -> None:
-        """Stop the background monitor task and release resources."""
-        self._stopping.set()
+        """Stop the background monitor task and release resources.
 
-        # Proactively close the SSH connection to abort any in-flight channel setup
-        conn = self._conn
-        if conn is not None:
-            with suppress(asyncssh.Error, OSError):
-                conn.close()
-                await conn.wait_closed()
-
-        task = self._task
-        if task is not None:
+        Cancelling the task interrupts any pending connection, channel setup or
+        read; the task releases its resources while unwinding.
+        """
+        if (task := self._task) is not None:
             task.cancel()
-            # Suppress both cancellation and transport errors while the task unwinds
-            with suppress(asyncio.CancelledError, asyncssh.Error, OSError):
+            with suppress(asyncio.CancelledError):
                 await task
             self._task = None
-
         await self._close_resources()
 
     async def _close_resources(self) -> None:
@@ -186,10 +178,11 @@ class LifedomusMonitor:
                 await self._conn.wait_closed()
             self._conn = None
 
-    async def _open_ssh_connection(self) -> None:
-        """Establish the SSH connection using the SecureConnect private key."""
-        key_text = await self._api.async_get_monitor_private_key()
-        key = asyncssh.import_private_key(key_text)
+    async def _open_ssh_connection(self) -> asyncssh.SSHClientConnection:
+        """Establish and return the SSH connection using the SecureConnect private key."""
+        key = asyncssh.import_private_key(
+            await self._api.async_get_monitor_private_key()
+        )
         self._conn = await asyncssh.connect(
             self._host,
             port=LD_MONITOR_SSH_PORT,
@@ -204,14 +197,14 @@ class LifedomusMonitor:
             self._host,
             LD_MONITOR_SSH_PORT,
         )
+        return self._conn
 
-    async def _open_direct_channel(self) -> None:
-        """Open the direct TCP channel to the remote push service and set typed streams."""
-        if self._conn is None:
-            raise OSError("SSH connection is not established")
-
+    async def _open_direct_channel(
+        self, conn: asyncssh.SSHClientConnection
+    ) -> asyncssh.SSHReader[bytes]:
+        """Open the direct TCP channel to the remote push service and return its reader."""
         try:
-            rdr, wtr = await self._conn.open_connection(
+            rdr, wtr = await conn.open_connection(
                 LD_MONITOR_SSH_USER,
                 LD_MONITOR_TUNNEL_PORT,
                 encoding=None,  # ensure bytes -> SSHReader[bytes]
@@ -243,18 +236,11 @@ class LifedomusMonitor:
             LD_MONITOR_SSH_USER,
             LD_MONITOR_TUNNEL_PORT,
         )
+        return self._rdr
 
-    async def _read_loop(self) -> bool:
-        """Read remote stream until closed or stop requested. Return True if closed by stop."""
-        if self._rdr is None:
-            return True
-
-        while not self._stopping.is_set():
-            chunk = await self._rdr.read(READ_CHUNK_SIZE)
-            if not chunk:
-                # Remote closed the channel
-                return False
-
+    async def _read_loop(self, rdr: asyncssh.SSHReader[bytes]) -> None:
+        """Process the remote stream until the gateway closes the channel."""
+        while chunk := await rdr.read(READ_CHUNK_SIZE):
             # Keepalive payloads are a single NUL byte; ignore them silently.
             if chunk == b"\x00":
                 _LOGGER.debug("Lifedomus tunnel keepalive (NUL) received")
@@ -262,43 +248,27 @@ class LifedomusMonitor:
 
             await self._ingest_chunk(chunk)
 
-        return True
-
     async def _runner(self) -> None:
-        """Main loop which establishes the SSH session and reads the remote stream."""
+        """Keep the SSH tunnel open and read the remote stream until cancelled.
+
+        Lost connections are retried with an exponential backoff, reset after
+        each successful connection.
+        """
         backoff = 2.0
-        while not self._stopping.is_set():
+        while True:
             try:
-                # 1) SSH connection
-                await self._open_ssh_connection()
-
-                # 2) Direct TCP channel (equivalent to ssh -L ... -> ld-remote:8090)
-                if self._stopping.is_set():
-                    break
-                await self._open_direct_channel()
-
-                # 3) Reset backoff after successful connection and read the stream
+                # Direct TCP channel over SSH (equivalent to ssh -L ... -> ld-remote:8090)
+                rdr = await self._open_direct_channel(await self._open_ssh_connection())
                 backoff = 2.0
-                closed_by_stop = await self._read_loop()
-
-                if closed_by_stop:
-                    _LOGGER.info("Lifedomus SSH monitor channel closed")
-                else:
-                    _LOGGER.warning(
-                        "Lifedomus SSH monitor channel closed, attempting reconnect"
-                    )
-
+                await self._read_loop(rdr)
+                _LOGGER.warning(
+                    "Lifedomus SSH monitor channel closed, attempting reconnect"
+                )
             except (asyncssh.Error, OSError, LifedomusApiError) as err:
-                if self._stopping.is_set():
-                    _LOGGER.debug("Lifedomus SSH monitor shutting down: %s", err)
-                else:
-                    _LOGGER.warning("Lifedomus SSH monitor error: %s", err)
+                _LOGGER.warning("Lifedomus SSH monitor error: %s", err)
             finally:
                 await self._close_resources()
 
-            # Reconnect with backoff unless stopping
-            if self._stopping.is_set():
-                break
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2.0, 300.0)  # Cap at 5 minutes
 
@@ -311,9 +281,6 @@ class LifedomusMonitor:
          - frames one complete XML document at a time,
          - deserializes each document and dispatches it independently.
         """
-        if not chunk:
-            return
-
         # Drop any stray NUL bytes which may appear between frames
         if b"\x00" in chunk:
             chunk = chunk.replace(b"\x00", b"")
@@ -334,19 +301,10 @@ class LifedomusMonitor:
                 self._xml_preview(frame),
             )
 
-            # Deserialize for basic sanity; parsing failures are logged and skipped
-            xml_text: str = frame.decode("utf-8", errors="replace")
-
-            try:
-                # Parse the XML document to validate it's well-formed
-                # (content-specific extraction can be added later if needed)
-                ET.fromstring(xml_text)
-            except ET.ParseError as err:
-                _LOGGER.debug("Invalid XML frame skipped: %s", err)
-                continue
-
-            # Process a single notification document
-            await self._process_xml_notification(xml_text)
+            # Process a single notification document; malformed ones are skipped
+            await self._process_xml_notification(
+                frame.decode("utf-8", errors="replace")
+            )
 
         # Keep buffer bounded to avoid unbounded growth on long-lived streams
         if len(self._rx_buf) > RX_MAX_BUFFER_BYTES:
@@ -382,12 +340,9 @@ class LifedomusMonitor:
 
     @staticmethod
     def _extract_root_name(buf: bytearray, gt: int) -> bytes | None:
-        """Return the root element name between '<' and the first separator, or None if incomplete."""
+        """Return the root element name between '<' and the first separator, or None if empty."""
         j = 1
-        while j < gt:
-            c = buf[j]
-            if c in (ord(" "), ord("\t"), ord("\r"), ord("\n"), ord("/"), ord(">")):
-                break
+        while j < gt and buf[j] not in TAG_NAME_TERMINATORS:
             j += 1
         if j <= 1:
             return None
@@ -446,30 +401,27 @@ class LifedomusMonitor:
                 pos = end_close
                 continue
 
-            # Opening tag with the same name increases depth (nested same-name elements)
-            if buf.startswith(open_pat, next_lt):
-                sep_idx = next_lt + len(open_pat)
-                if sep_idx < len(buf) and buf[sep_idx] in (
-                    ord(" "),
-                    ord("\t"),
-                    ord("\r"),
-                    ord("\n"),
-                    ord(">"),
-                    ord("/"),
-                ):
-                    depth += 1
-
             # Move past this tag
             gt2 = buf.find(b">", next_lt + 1)
             if gt2 == -1:
                 return None
+
+            # A nested opening tag with the same name increases the depth,
+            # unless it is self-closing
+            if (
+                buf.startswith(open_pat, next_lt)
+                and buf[next_lt + len(open_pat)] in TAG_NAME_TERMINATORS
+                and buf[gt2 - 1] != ord("/")
+            ):
+                depth += 1
             pos = gt2 + 1
 
     def _pop_next_xml_frame(self) -> bytes | None:
         """Return the next complete XML document as bytes, or None if incomplete.
 
         Framing strategy:
-         - Skip leading noise until '<' (defensive against non-printable prefixes).
+         - Skip leading noise until '<' (defensive against non-printable prefixes),
+           including '<' characters that do not start a tag name.
          - Skip optional XML declaration '<?xml ...?>'.
          - Identify the root start tag and find its matching closing tag with a
            lightweight depth counter when nested tags have the same name.
@@ -477,14 +429,13 @@ class LifedomusMonitor:
         buf = self._rx_buf
         result: bytes | None = None
 
-        # Normalize buffer to the root start and find the '>' index
-        gt = self._prepare_root_start(buf)
-        if gt is None:
-            return None
-
-        # Extract root name
-        root_name = self._extract_root_name(buf, gt)
-        if root_name is None:
+        # Normalize buffer to the root start and find the '>' index; a '<' that
+        # does not start a tag name is noise and is dropped
+        while (gt := self._prepare_root_start(buf)) is not None and (
+            root_name := self._extract_root_name(buf, gt)
+        ) is None:
+            del buf[:1]
+        if gt is None or root_name is None:
             return None
 
         # Self-closing single-tag document: '<root .../>'
@@ -557,7 +508,11 @@ class LifedomusMonitor:
             return
 
         self._throttle[device_key] = now
-        self._hass.async_create_task(self._refresh_existing_device(device_key, clsid))
+        self._entry.async_create_task(
+            self._hass,
+            self._refresh_existing_device(device_key, clsid),
+            "lifedomus_refresh_device",
+        )
 
     async def _refresh_existing_device(self, device_key: str, clsid: str) -> None:
         """Refresh the device snapshot on every coordinator that already knows it.

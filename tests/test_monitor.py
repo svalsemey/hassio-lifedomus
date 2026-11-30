@@ -1,0 +1,393 @@
+"""Tests for the Lifedomus push monitor."""
+
+import asyncio
+from collections.abc import Generator
+from datetime import timedelta
+import re
+from typing import Any
+from unittest.mock import patch
+
+from aiohttp import ClientError
+import asyncssh
+from custom_components.lifedomus.const import (
+    LD_MONITOR_SSH_PORT,
+    LD_MONITOR_SSH_USER,
+    LD_MONITOR_TUNNEL_PORT,
+)
+from custom_components.lifedomus.monitor import RX_MAX_BUFFER_BYTES
+from freezegun.api import FrozenDateTimeFactory
+import pytest
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    load_fixture,
+)
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_ON, Platform
+from homeassistant.core import HomeAssistant
+
+from .conftest import ALARM_DEVICE_KEY, HOST, FakeGateway
+
+DEVICE_STATE = "Mobile/GetDeviceState"
+LAUNDRY = "DEVC_00000000000000000000000000000000401"
+GARDEN = "DEVC_00000000000000000000000000000000402"
+KITCHEN = "DEVC_00000000000000000000000000000000403"
+STUDIO = "DEVC_00000000000000000000000000000000404"
+LED_STRIP = "DEVC_00000000000000000000000000000000405"
+CLIMATE = "DEVC_00000000000000000000000000000000201"
+COVER = "DEVC_00000000000000000000000000000000301"
+DETECTOR = "DEVC_00000000000000000000000000000000801"
+
+
+class FakeSSHChannel:
+    """Direct TCP channel of the SSH tunnel, fed by the tests."""
+
+    def __init__(self) -> None:
+        """Initialize an empty channel."""
+        self._chunks: asyncio.Queue[bytes] = asyncio.Queue()
+        self.closed = False
+
+    def feed(self, *chunks: bytes) -> None:
+        """Queue chunks for the reader; an empty chunk closes the channel."""
+        for chunk in chunks:
+            self._chunks.put_nowait(chunk)
+
+    async def read(self, _size: int) -> bytes:
+        """Return the next queued chunk."""
+        return await self._chunks.get()
+
+    def close(self) -> None:
+        """Close the channel."""
+        self.closed = True
+
+    async def wait_closed(self) -> None:
+        """Wait for the channel to close."""
+
+
+class FakeSSHConnection:
+    """SSH connection to the gateway."""
+
+    def __init__(self, open_error: Exception | None) -> None:
+        """Initialize the connection and its channel."""
+        self.channel = FakeSSHChannel()
+        self.open_error = open_error
+        self.opened: tuple[str, int] | None = None
+        self.closed = False
+
+    async def open_connection(
+        self, host: str, port: int, *, encoding: None
+    ) -> tuple[FakeSSHChannel, FakeSSHChannel]:
+        """Open the direct channel to the push service."""
+        if self.open_error is not None:
+            raise self.open_error
+        self.opened = (host, port)
+        return self.channel, self.channel
+
+    def close(self) -> None:
+        """Close the connection."""
+        self.closed = True
+
+    async def wait_closed(self) -> None:
+        """Wait for the connection to close."""
+
+
+class FakeSSH:
+    """SSH client replacing asyncssh.connect."""
+
+    def __init__(self) -> None:
+        """Initialize the client without connection."""
+        self.connections: list[FakeSSHConnection] = []
+        self.connect_errors: list[Exception] = []
+        self.open_error: Exception | None = None
+        self.connect_args: tuple[str, dict[str, Any]] | None = None
+
+    async def connect(self, host: str, **kwargs: Any) -> FakeSSHConnection:
+        """Return a new connection, or raise the next queued error."""
+        self.connect_args = (host, kwargs)
+        if self.connect_errors:
+            raise self.connect_errors.pop(0)
+        self.connections.append(FakeSSHConnection(self.open_error))
+        return self.connections[-1]
+
+    @property
+    def channel(self) -> FakeSSHChannel:
+        """Return the channel of the last connection."""
+        return self.connections[-1].channel
+
+
+@pytest.fixture
+def platforms() -> list[Platform]:
+    """Set up the platforms observed by the monitor tests."""
+    return [Platform.LIGHT, Platform.SENSOR]
+
+
+@pytest.fixture(autouse=True)
+def ssh(gateway: FakeGateway) -> Generator[FakeSSH]:
+    """Serve a monitoring key and simulate the SSH tunnel of the gateway."""
+    gateway.set(
+        "SecureConnect",
+        asyncssh.generate_private_key("ssh-ed25519").export_private_key(),
+    )
+    fake = FakeSSH()
+    with patch("custom_components.lifedomus.monitor.asyncssh.connect", fake.connect):
+        yield fake
+
+
+def _state(device_key: str, clsid: str = "CLSID-STATE-LIGHT", extra: str = "") -> bytes:
+    """Return a state change notification."""
+    return f'<State clsid="{clsid}" device_key="{device_key}"{extra}/>'.encode()
+
+
+def _refreshed(gateway: FakeGateway) -> list[str]:
+    """Return the keys of the devices refreshed through GetDeviceState."""
+    return [
+        re.search(r"<device_key>([^<]+)</device_key>", payload).group(1)
+        for payload in gateway.requests(DEVICE_STATE)
+    ]
+
+
+async def _async_backoff(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Let the reconnection delay of the monitor elapse."""
+    freezer.tick(timedelta(seconds=2))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_tunnel(ssh: FakeSSH) -> None:
+    """Test the SSH connection and the direct channel to the push service."""
+    host, kwargs = ssh.connect_args
+    assert host == HOST
+    assert kwargs["port"] == LD_MONITOR_SSH_PORT
+    assert kwargs["username"] == LD_MONITOR_SSH_USER
+    assert len(kwargs["client_keys"]) == 1
+    assert ssh.connections[0].opened == (LD_MONITOR_SSH_USER, LD_MONITOR_TUNNEL_PORT)
+
+
+async def test_device_notification(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a state notification refreshes the device."""
+    laundry = (
+        load_fixture("devices_light.xml").split("<device>")[1].split("</device>")[0]
+    )
+    gateway.set(
+        DEVICE_STATE,
+        "<return><device>"
+        + laundry.replace("<value>false</value>", "<value>true</value>")
+        + "</device></return>",
+    )
+
+    ssh.channel.feed(_state(LAUNDRY))
+    await hass.async_block_till_done()
+
+    assert hass.states.get("light.laundry_laundry").state == STATE_ON
+
+
+async def test_alarm_notification(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that an alarm state notification refreshes the alarm panel."""
+    gateway.set(
+        DEVICE_STATE,
+        load_fixture("devices_alarm.xml").replace(
+            "<value>STOP</value>", "<value>FULL_ARMING</value>"
+        ),
+    )
+
+    ssh.channel.feed(_state(ALARM_DEVICE_KEY, "CLSID-STATE-OPERATING-MODE"))
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.alarm_panel_operating_mode").state == "full_arming"
+
+
+async def test_system_variable_notification(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a system variable notification refreshes the variable."""
+    variable = "CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP"
+    gateway.set(
+        f"State/GetNewValue/{variable}",
+        "<return><type>NUMERIC</type><value>12400</value></return>",
+    )
+
+    ssh.channel.feed(
+        f'<State clsid="CLSID-STATE-VALUE" system_variable_key="{variable}"/>'.encode()
+    )
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.lifedomus_uptime").state == "12400"
+
+
+async def test_stream_framing(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test the framing of the notification stream and the filtering of frames."""
+    ssh.channel.feed(
+        # Leading noise and an XML declaration split across chunks.
+        b'\x07\x1bnoise<?xml version="1.0"',
+        b' encoding="UTF-8"?>',
+        b"\n" + _state(LAUNDRY),
+        # Keepalive.
+        b"\x00",
+        # A root element split inside its start tag.
+        b'<State clsid="CLSID-STATE-POSITION-PERCENTAGE" device',
+        f'_key="{GARDEN}"></State>\x00'.encode(),
+        # Nested elements, processing instruction, comment and CDATA mentioning
+        # the closing tag, with a split inside the comment.
+        f'<State clsid="CLSID-STATE-LIGHT" device_key="{KITCHEN}"><?pi x?><!-- '.encode(),
+        b'</State> --><![CDATA[</State>]]><State x="1"/><State y="2"></State></State>',
+        # Ignored frames: malformed, other root, unknown state, invalid or
+        # unknown device key.
+        f'<State clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"><a></State>'.encode()
+        + f'<Event clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"/>'.encode()
+        + _state(STUDIO, "CLSID-STATE-UNKNOWN")
+        + _state("DEVC_1")
+        + _state("DEVC_00000000000000000000000000000000999"),
+        # An XML declaration followed by a frame in the same chunk.
+        b'<?xml version="1.0"?>\n' + _state(COVER),
+        # Stray '<' characters that do not start a tag are skipped.
+        b"<> < " + _state(DETECTOR),
+        # A frame waiting for the rest of its content, then of an inner tag.
+        f'<State clsid="CLSID-STATE-LIGHT" device_key="{CLIMATE}">text'.encode(),
+        b"<inner",
+        b"/></State>",
+        # The stream goes on after the ignored frames.
+        _state(LED_STRIP),
+    )
+    await hass.async_block_till_done()
+
+    assert _refreshed(gateway) == [
+        LAUNDRY,
+        GARDEN,
+        KITCHEN,
+        COVER,
+        DETECTOR,
+        CLIMATE,
+        LED_STRIP,
+    ]
+
+
+async def test_throttled_and_large_frames(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test bursts for one device, large frames and the bounded receive buffer."""
+    ssh.channel.feed(
+        _state(LAUNDRY) + _state(LAUNDRY),
+        _state(GARDEN, extra=f' padding="{"x" * 5000}"'),
+        # An unterminated frame larger than the buffer is dropped.
+        b"<State " + b"x" * RX_MAX_BUFFER_BYTES,
+        _state(KITCHEN),
+    )
+    await hass.async_block_till_done()
+
+    assert _refreshed(gateway) == [LAUNDRY, GARDEN, KITCHEN]
+
+
+async def test_reconnection(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test the reconnection after a refused connection and a closed channel."""
+    ssh.connect_errors.append(OSError("Connection refused"))
+    gateway.load_devices()
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert not ssh.connections
+    assert "Lifedomus SSH monitor error: Connection refused" in caplog.text
+
+    await _async_backoff(hass, freezer)
+    assert len(ssh.connections) == 1
+
+    ssh.channel.feed(b"")
+    await hass.async_block_till_done()
+    assert "channel closed, attempting reconnect" in caplog.text
+    assert ssh.connections[0].closed
+
+    await _async_backoff(hass, freezer)
+    assert len(ssh.connections) == 2
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (
+            asyncssh.ChannelOpenError(asyncssh.OPEN_CONNECT_FAILED, "Refused"),
+            "direct channel refused",
+        ),
+        (OSError("Reset"), "failed opening channel"),
+    ],
+)
+async def test_channel_errors(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    message: str,
+) -> None:
+    """Test that a channel that cannot be opened closes the connection."""
+    ssh.open_error = error
+    gateway.load_devices()
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert message in caplog.text
+    assert ssh.connections[0].closed
+
+
+@pytest.mark.parametrize("response", [b"not a key", ClientError()])
+async def test_monitoring_key_unavailable(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    response: bytes | Exception,
+) -> None:
+    """Test that no connection is attempted without a valid monitoring key."""
+    gateway.set("SecureConnect", response)
+    gateway.load_devices()
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert ssh.connect_args is None
+    assert "SecureConnect" in caplog.text
+
+
+async def test_unload(
+    hass: HomeAssistant, ssh: FakeSSH, init_integration: MockConfigEntry
+) -> None:
+    """Test that unloading the entry closes the tunnel."""
+    assert await hass.config_entries.async_unload(init_integration.entry_id)
+    await hass.async_block_till_done()
+
+    assert init_integration.state is ConfigEntryState.NOT_LOADED
+    assert ssh.connections[0].closed
+    assert ssh.channel.closed

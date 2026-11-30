@@ -39,7 +39,7 @@ rules:
   reauthentication-flow: done
   test-coverage:
     status: todo
-    comment: The config flow, the setup, the platforms and the diagnostics are covered; discovery and the push monitor still need tests.
+    comment: Everything but the multicast discovery module is covered; it still needs tests.
 
   # Gold
   devices: done

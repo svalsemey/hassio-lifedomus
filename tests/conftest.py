@@ -59,7 +59,7 @@ ENTRY_DATA = {
     CONF_ALARM_CODE: ALARM_CODE,
 }
 
-type GatewayResponse = str | HTTPStatus | Exception
+type GatewayResponse = str | bytes | HTTPStatus | Exception
 
 # Parameters telling apart the requests sent to a shared endpoint.
 _DISCRIMINATOR_PATTERN = re.compile(r"<(category_clsid|target_key)>([^<]+)</\1>")
@@ -91,8 +91,9 @@ class FakeGateway:
     Responses are keyed by "Namespace/Action", optionally extended with the
     category or target key of the request, and may be restricted to one host
     by prefixing the key with "host/"; the most specific key wins. A response
-    is the inner XML of the SOAP body, an HTTP status, or an exception raised
-    by the HTTP client. Requests without a response get an empty SOAP body.
+    is the inner XML of the SOAP body, a raw body as bytes, an HTTP status, or
+    an exception raised by the HTTP client. Requests without a response get an
+    empty SOAP body.
     """
 
     def __init__(self, aioclient_mock: AiohttpClientMocker) -> None:
@@ -169,6 +170,8 @@ class FakeGateway:
             raise response
         if isinstance(response, HTTPStatus):
             return AiohttpClientMockResponse(method, url, status=response)
+        if isinstance(response, bytes):
+            return AiohttpClientMockResponse(method, url, response=response)
         return AiohttpClientMockResponse(method, url, text=soap_envelope(response))
 
 
