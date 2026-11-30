@@ -21,14 +21,15 @@ from .const import (
     DISCOVERY_TIMEOUT_S,
 )
 
-# Response packet layout constants
-RESP_MIN_TOTAL_LEN: Final[int] = 10
-RESP_MIN_UUID_SECTION_TOTAL_LEN: Final[int] = 42
+# Response packet layout: total length byte, name length byte followed by the
+# ASCII name, and an ASCII UUID before a trailing byte.
 RESP_IDX_EXPECTED_LEN: Final[int] = 2
 RESP_IDX_NAME_LEN: Final[int] = 5
 RESP_NAME_START: Final[int] = 6
 RESP_UUID_LEN: Final[int] = 40
 RESP_UUID_TRAILER_LEN: Final[int] = 1
+# Shorter responses cannot hold the UUID section.
+RESP_MIN_LEN: Final[int] = 42
 
 
 @dataclass(frozen=True)
@@ -41,79 +42,34 @@ class LifedomusDiscoveredDevice:
 
 
 def _build_probe_payload(source_port: int) -> bytes:
-    """Build the discovery probe payload."""
-    payload = bytearray(DISCOVERY_PACKET_PREFIX)
-    payload.extend(source_port.to_bytes(length=2, byteorder="big"))
-    payload.extend(DISCOVERY_PACKET_SUFFIX)
-    return bytes(payload)
+    """Build the discovery probe payload carrying the port expecting the responses."""
+    return (
+        DISCOVERY_PACKET_PREFIX
+        + source_port.to_bytes(length=2, byteorder="big")
+        + DISCOVERY_PACKET_SUFFIX
+    )
 
 
-def _is_basic_length_valid(data: bytes) -> bool:
-    """Return True when the packet has at least the minimum total length."""
-    return bool(data) and len(data) >= RESP_MIN_TOTAL_LEN
+def _parse_response(data: bytes, host: str) -> LifedomusDiscoveredDevice | None:
+    """Parse a discovery response, or return None when it is malformed.
 
-
-def _has_expected_length(data: bytes) -> bool:
-    """Validate the 'expected length' byte against the actual packet length."""
-    try:
-        return data[RESP_IDX_EXPECTED_LEN] == len(data)
-    except IndexError:
-        return False
-
-
-def _extract_name(data: bytes) -> str | None:
-    """Extract and decode the gateway name from the response, or None on failure."""
-    try:
-        name_len = data[RESP_IDX_NAME_LEN]
-        start = RESP_NAME_START
-        end = start + name_len
-        if end > len(data):
-            return None
-        return data[start:end].decode("ascii")
-    except IndexError, UnicodeDecodeError:
+    A response is valid when its length byte matches its size, its name fits
+    in the packet and both its name and UUID are ASCII.
+    """
+    if len(data) < RESP_MIN_LEN or data[RESP_IDX_EXPECTED_LEN] != len(data):
         return None
-
-
-def _extract_uuid(data: bytes) -> str | None:
-    """Extract and decode the UUID from the tail section, or None on failure."""
-    if len(data) < RESP_MIN_UUID_SECTION_TOTAL_LEN:
+    if (name_end := RESP_NAME_START + data[RESP_IDX_NAME_LEN]) > len(data):
         return None
-    start = -(RESP_UUID_LEN + RESP_UUID_TRAILER_LEN)
-    end = -RESP_UUID_TRAILER_LEN
     try:
-        return data[start:end].decode("ascii")
+        return LifedomusDiscoveredDevice(
+            name=data[RESP_NAME_START:name_end].decode("ascii"),
+            host=host,
+            uuid=data[
+                -(RESP_UUID_LEN + RESP_UUID_TRAILER_LEN) : -RESP_UUID_TRAILER_LEN
+            ].decode("ascii"),
+        )
     except UnicodeDecodeError:
         return None
-
-
-def _parse_response(
-    data: bytes, addr: tuple[str, int]
-) -> LifedomusDiscoveredDevice | None:
-    """Parse a discovery response into a structured result.
-
-    The parser performs a sequence of small validations with early exits to keep
-    branching low while maintaining strictness:
-      - basic length check,
-      - expected total length byte matches actual length,
-      - name slice is within bounds and ASCII-decodable,
-      - UUID tail section has the required minimal size and is ASCII-decodable.
-    """
-    if not _is_basic_length_valid(data):
-        return None
-
-    if not _has_expected_length(data):
-        return None
-
-    name = _extract_name(data)
-    if name is None:
-        return None
-
-    uuid = _extract_uuid(data)
-    if uuid is None:
-        return None
-
-    host = addr[0]
-    return LifedomusDiscoveredDevice(name=name, host=host, uuid=uuid)
 
 
 class _DiscoveryProtocol(asyncio.DatagramProtocol):
@@ -125,7 +81,7 @@ class _DiscoveryProtocol(asyncio.DatagramProtocol):
 
     def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
         """Store the gateway described by a valid response."""
-        if (parsed := _parse_response(data, addr)) is not None:
+        if (parsed := _parse_response(data, addr[0])) is not None:
             self.results[parsed.uuid] = parsed
 
 

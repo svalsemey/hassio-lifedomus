@@ -39,7 +39,7 @@ rules:
   reauthentication-flow: done
   test-coverage:
     status: todo
-    comment: Everything but the multicast discovery module is covered; it still needs tests.
+    comment: The api, alarm, binary_sensor, climate, coordinator, cover, energy and helpers modules are still below 95% coverage.
 
   # Gold
   devices: done
