@@ -11,6 +11,19 @@ It offers zero-configuration discovery, secure local communication, efficient co
 
 > Community project — not affiliated with or endorsed by Delta Dore S.A.
 
+## Use cases
+
+The Lifedomus gateway drives the Delta Dore devices of the home: heating, shutters, lights and alarm. With this integration, Home Assistant can:
+
+- Control heating, shutters and lights from the same dashboards and voice assistants as the rest of the home, including devices of other brands.
+- Combine Delta Dore devices with other integrations: close the shutters when the weather forecast announces strong wind, or lower the heating when a window sensor of another brand reports an open window.
+- Follow the energy consumed by the heating, as measured by a heating manager, in the energy dashboard next to electricity and gas.
+- Send a notification when the alarm goes off, when an entrance is still open as everybody leaves, or when an alarm product reports a low battery or a power failure.
+- Arm the alarm based on the presence of the household, and adapt heating and shutters to its operating mode.
+- Keep an eye on the gateway itself: its Internet access and uptime are exposed as diagnostic entities.
+
+Ready-to-use automations are given in [Examples](#examples).
+
 ## Features
 
 - Native config flow with automatic discovery (UDP multicast) and manual host fallback
@@ -93,28 +106,6 @@ Afterwards:
 - **Download diagnostics**: available on the integration entry and on each device; secrets, the gateway IP address and its UUID are redacted, including inside the raw XML and error messages.
 - **Delete device**: available for devices the gateway no longer reports.
 
-## Data updates
-
-- The push monitor (see below) delivers device changes in near real time.
-- Each device category is additionally polled every 60 seconds as a fallback.
-- Devices added to the gateway are detected by this polling and their entities are created automatically.
-- Following Home Assistant guidelines, the polling interval is not configurable. To use a
-  different rhythm, disable polling in the system options of the entry
-  (Settings → Devices & services → Lifedomus → ⋮ → System options → *Enable polling for updates*)
-  and create an automation calling `homeassistant.update_entity` on the entities of interest:
-
-```yaml
-automation:
-  - alias: "Lifedomus refresh"
-    triggers:
-      - trigger: time_pattern
-        minutes: "/5"
-    actions:
-      - action: homeassistant.update_entity
-        target:
-          entity_id: climate.living_room
-```
-
 ## Entities and Capabilities
 
 - Binary Sensor
@@ -161,6 +152,184 @@ automation:
 - Switch
   - Alarm zone enable/disable with `CLSID-ACTION-ALARM-ZONE-ENABLE` / `…-DISABLE`
 
+## Examples
+
+The examples use the entity IDs created for devices named *Alarm system*, *Living room* and *Living room shutter*, and a phone registered with the Home Assistant Companion app as *My phone*; replace them with your own, listed in Settings → Devices & services → Entities.
+
+Each example is a complete automation: create a new automation, open the ⋮ menu, select *Edit in YAML* and paste it.
+
+### Notify when the alarm goes off
+
+Get a notification on your phone as soon as the alarm is triggered, wherever you are.
+
+- **Trigger**: *Alarm system Alarm triggered* turns on
+- **Action**: Notifications: Send a notification via mobile_app_my_phone
+
+<details>
+<summary>Example YAML configuration</summary>
+
+```yaml
+alias: "Notify when the alarm goes off"
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.alarm_system_alarm_triggered
+    to: "on"
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      title: "Alarm"
+      message: "The alarm has been triggered."
+```
+
+</details>
+
+### Arm the alarm when everybody leaves
+
+Arm the alarm when the last person of the household leaves home. If an entrance is still open, the alarm stays disarmed and a notification lists the open entrances instead. Arming requires the alarm access code to be stored (see [Configuration](#configuration-config-flow)).
+
+- **Trigger**: the *Home* zone changes to 0 persons
+- **Condition**: *Alarm system Operating mode* is *Disarmed*
+- **Action**: if *Alarm system Open entrances* is *Closed*, press *Alarm system Full arming*; otherwise, send a notification
+
+<details>
+<summary>Example YAML configuration</summary>
+
+```yaml
+alias: "Arm the alarm when everybody leaves"
+triggers:
+  - trigger: state
+    entity_id: zone.home
+    to: "0"
+conditions:
+  - condition: state
+    entity_id: sensor.alarm_system_operating_mode
+    state: "stop"
+actions:
+  - if:
+      - condition: state
+        entity_id: binary_sensor.alarm_system_open_entrances
+        state: "off"
+    then:
+      - action: button.press
+        target:
+          entity_id: button.alarm_system_full_arming
+    else:
+      - action: notify.mobile_app_my_phone
+        data:
+          title: "Alarm not armed"
+          message: >-
+            Open entrances:
+            {{ (state_attr('binary_sensor.alarm_system_open_entrances', 'items') or [])
+               | map(attribute='product_name') | join(', ') }}
+```
+
+</details>
+
+### Lower the heating while the alarm is armed
+
+Switch a thermostat to the *Eco* preset when all zones of the alarm are armed, and back to *Comfort* when the alarm is disarmed. This applies to thermostats exposing presets (see [Entities and Capabilities](#entities-and-capabilities)).
+
+- **Triggers**: *Alarm system Operating mode* changes to *All zones armed*, or from *All zones armed* to *Disarmed*
+- **Action**: Climate: Set preset mode on *Living room*, *Eco* or *Comfort* depending on the trigger
+
+<details>
+<summary>Example YAML configuration</summary>
+
+```yaml
+alias: "Lower the heating while the alarm is armed"
+triggers:
+  - trigger: state
+    entity_id: sensor.alarm_system_operating_mode
+    to: "full_arming"
+    id: "eco"
+  - trigger: state
+    entity_id: sensor.alarm_system_operating_mode
+    from: "full_arming"
+    to: "stop"
+    id: "comfort"
+actions:
+  - action: climate.set_preset_mode
+    target:
+      entity_id: climate.living_room
+    data:
+      preset_mode: "{{ trigger.id }}"
+```
+
+</details>
+
+### Close the shutters at sunset
+
+Close the shutters every evening, 15 minutes after sunset, using the [Sun](https://www.home-assistant.io/integrations/sun/) integration.
+
+- **Trigger**: Sun: sunset, with an offset of 15 minutes
+- **Action**: Cover: Close on *Living room shutter*
+
+<details>
+<summary>Example YAML configuration</summary>
+
+```yaml
+alias: "Close the shutters at sunset"
+triggers:
+  - trigger: sun
+    event: sunset
+    offset: "00:15:00"
+actions:
+  - action: cover.close_cover
+    target:
+      entity_id: cover.living_room_shutter
+```
+
+</details>
+
+### Notify when an alarm product needs attention
+
+Get a notification when an alarm product reports a low battery, a power failure or a technical fault. The products concerned are listed in the `items` attribute of the warning, on the page of the alarm device.
+
+- **Trigger**: *Alarm system Battery status*, *Alarm system Power* or *Alarm system Technical fault* turns on
+- **Action**: Notifications: Send a notification via mobile_app_my_phone, with the name of the warning
+
+<details>
+<summary>Example YAML configuration</summary>
+
+```yaml
+alias: "Notify when an alarm product needs attention"
+triggers:
+  - trigger: state
+    entity_id:
+      - binary_sensor.alarm_system_battery_status
+      - binary_sensor.alarm_system_power
+      - binary_sensor.alarm_system_technical_fault
+    to: "on"
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      title: "Alarm warning"
+      message: "{{ trigger.to_state.name }}"
+```
+
+</details>
+
+## Data updates
+
+- The push monitor (see below) delivers device changes in near real time.
+- Each device category is additionally polled every 60 seconds as a fallback.
+- Devices added to the gateway are detected by this polling and their entities are created automatically.
+- Following Home Assistant guidelines, the polling interval is not configurable. To use a
+  different rhythm, disable polling in the system options of the entry
+  (Settings → Devices & services → Lifedomus → ⋮ → System options → *Enable polling for updates*)
+  and create an automation calling `homeassistant.update_entity` on the entities of interest:
+
+```yaml
+alias: "Lifedomus refresh"
+triggers:
+  - trigger: time_pattern
+    minutes: "/5"
+actions:
+  - action: homeassistant.update_entity
+    target:
+      entity_id: climate.living_room
+```
+
 ## Local Push Monitor
 
 - Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023.
@@ -178,13 +347,6 @@ automation:
 - The push monitor needs TCP port 51023 of the gateway to be reachable; when it is not, updates rely on polling only.
 - The gateway uses a self-signed TLS certificate; certificate verification is disabled.
 - Audio/video, ventilation, water treatment, generic actuators and scene devices are not exposed.
-
-## Removing the integration
-
-1. Go to Settings → Devices & services → Lifedomus.
-2. Open the ⋮ menu of the entry and select *Delete*.
-
-All devices and entities of the entry are removed. Nothing is changed on the gateway; the session opened by Home Assistant simply expires.
 
 ## Security and Privacy
 
@@ -217,6 +379,13 @@ logger:
   logs:
     custom_components.lifedomus: debug
 ```
+
+## Removing the integration
+
+1. Go to Settings → Devices & services → Lifedomus.
+2. Open the ⋮ menu of the entry and select *Delete*.
+
+All devices and entities of the entry are removed. Nothing is changed on the gateway; the session opened by Home Assistant simply expires.
 
 ## Translations
 
