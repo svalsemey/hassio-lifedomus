@@ -39,7 +39,7 @@ rules:
   reauthentication-flow: done
   test-coverage:
     status: todo
-    comment: The config flow, the setup and the platforms are covered; diagnostics, discovery and the push monitor still need tests.
+    comment: The config flow, the setup, the platforms and the diagnostics are covered; discovery and the push monitor still need tests.
 
   # Gold
   devices: done

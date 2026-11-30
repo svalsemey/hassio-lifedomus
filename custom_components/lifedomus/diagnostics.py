@@ -1,25 +1,28 @@
 """Diagnostics support for Lifedomus.
 
-Config entry diagnostics include the redacted entry, the refresh state and
-parsed snapshots of every coordinator, the push monitor status and the raw
-XML returned by Mobile/GetDevicesFromCatg for each device category. Device
-diagnostics include the snapshots and the raw Mobile/GetDeviceState response
-of one device; the hub device yields the config entry diagnostics.
+Config entry diagnostics include the redacted entry, the gateway version and
+push monitor status, the refresh state and parsed snapshots of every
+coordinator, and the raw XML returned by Mobile/GetDevicesFromCatg for each
+device category. Device diagnostics include the snapshots and the raw
+Mobile/GetDeviceState response of one device; the hub device yields the
+config entry diagnostics.
 """
 
 from dataclasses import asdict
 from typing import Any, Final
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from .api import LifedomusApiError
 from .const import (
     CONF_ALARM_CODE,
+    CONF_HOST,
     CONF_PASSWORD,
     CONF_SITE_KEY,
     CONF_USER_KEY,
+    CONF_UUID,
     DOMAIN,
     LdDeviceCategory,
 )
@@ -27,38 +30,52 @@ from .coordinator import LdCoordinator
 from .data import LifedomusConfigEntry
 
 TO_REDACT: Final[frozenset[str]] = frozenset(
-    {CONF_ALARM_CODE, CONF_PASSWORD, CONF_SITE_KEY, CONF_USER_KEY}
+    {CONF_ALARM_CODE, CONF_HOST, CONF_PASSWORD, CONF_SITE_KEY, CONF_USER_KEY, CONF_UUID}
 )
-REDACTED: Final = "**REDACTED**"
+# Entry values the gateway may echo in its responses and error messages. The
+# password and the alarm code are never returned; blanking them in raw text
+# would only mangle unrelated digits.
+RAW_TEXT_REDACT: Final[tuple[str, ...]] = (
+    CONF_HOST,
+    CONF_SITE_KEY,
+    CONF_USER_KEY,
+    CONF_UUID,
+)
 
 
 async def _async_raw_response(
     entry: LifedomusConfigEntry,
     namespace: str,
     action: str,
-    params: dict[str, Any] | None = None,
+    params: dict[str, Any],
 ) -> str:
-    """Return the raw body of a gateway request with entry secrets blanked, or the error."""
+    """Return the redacted raw body of a gateway request, or the redacted error."""
     try:
         text = await entry.runtime_data.api.async_request_text(
             namespace, action, params
         )
     except LifedomusApiError as err:
-        return f"ERROR: {err}"
-    for secret in (str(entry.data.get(key) or "") for key in TO_REDACT):
-        if secret:
-            text = text.replace(secret, REDACTED)
+        text = f"ERROR: {err}"
+    return _redact_text(entry, text)
+
+
+def _redact_text(entry: LifedomusConfigEntry, text: str) -> str:
+    """Blank the entry identifiers found in a raw text."""
+    for key in RAW_TEXT_REDACT:
+        text = text.replace(entry.data[key], REDACTED)
     return text
 
 
-def _coordinator_diagnostics(coordinator: LdCoordinator[Any]) -> dict[str, Any]:
+def _coordinator_diagnostics(
+    entry: LifedomusConfigEntry, coordinator: LdCoordinator[Any]
+) -> dict[str, Any]:
     """Describe the refresh state of a coordinator and its parsed snapshots."""
     return {
         "last_update_success": coordinator.last_update_success,
         "last_exception": (
             None
             if coordinator.last_exception is None
-            else str(coordinator.last_exception)
+            else _redact_text(entry, str(coordinator.last_exception))
         ),
         "devices": {key: asdict(device) for key, device in coordinator.data.items()},
     }
@@ -72,12 +89,11 @@ async def async_get_config_entry_diagnostics(
     return {
         "entry": async_redact_data(entry.data, TO_REDACT),
         "gateway": {
-            "uuid": runtime.uuid,
-            "version": await _async_raw_response(entry, "CoreServices", "GetVersion"),
+            "version": runtime.version,
             "monitor_connected": runtime.monitor.is_connected,
         },
         "coordinators": {
-            coordinator.name: _coordinator_diagnostics(coordinator)
+            coordinator.name: _coordinator_diagnostics(entry, coordinator)
             for coordinator in runtime.coordinators
         },
         "raw_devices_by_category": {

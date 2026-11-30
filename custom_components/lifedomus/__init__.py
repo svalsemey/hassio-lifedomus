@@ -132,6 +132,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
     runtime = LifedomusRuntimeData(
         api=api,
         uuid=uuid,
+        version=version,
         hub_device_id=hub_device.id,
         site_key=entry.data[CONF_SITE_KEY],
         alarm_code=str(entry.data.get(CONF_ALARM_CODE) or ""),

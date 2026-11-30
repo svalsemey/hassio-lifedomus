@@ -30,6 +30,7 @@ class LifedomusRuntimeData:
 
     api: LifedomusApi
     uuid: str
+    version: str
     hub_device_id: str
     site_key: str
     alarm_code: str

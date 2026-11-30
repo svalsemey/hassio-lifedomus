@@ -90,7 +90,7 @@ Automatic discovery:
 Afterwards:
 - **Reauthenticate**: offered automatically when the gateway rejects the stored password.
 - **Reconfigure**: change the gateway host manually (e.g. when multicast is blocked) and keep, replace or clear the alarm code.
-- **Download diagnostics**: available on the integration entry and on each device; secrets are redacted, including inside the raw XML.
+- **Download diagnostics**: available on the integration entry and on each device; secrets, the gateway IP address and its UUID are redacted, including inside the raw XML and error messages.
 - **Delete device**: available for devices the gateway no longer reports.
 
 ## Data updates
@@ -208,7 +208,7 @@ All devices and entities of the entry are removed. Nothing is changed on the gat
 - Logs:
   - Enable debug logging for the integration to assist diagnosis.
 - Reporting a problem:
-  - Download the diagnostics (Settings → Devices & services → Lifedomus → ⋮ → *Download diagnostics*, or from a device page) and attach the file to the issue; secrets are redacted, including inside the raw XML.
+  - Download the diagnostics (Settings → Devices & services → Lifedomus → ⋮ → *Download diagnostics*, or from a device page) and attach the file to the issue; secrets, the gateway IP address and its UUID are redacted, including inside the raw XML and error messages.
 
 Example logger configuration in Home Assistant:
 ```yaml
