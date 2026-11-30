@@ -21,9 +21,7 @@ State handling:
  Alarm boolean mapping comes from alarm.ALARM_BOOL_STATES.
 """
 
-import asyncio
 from dataclasses import dataclass
-import logging
 from typing import Final, override
 from xml.etree.ElementTree import Element
 
@@ -31,22 +29,19 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .alarm import (
     ALARM_BOOL_STATES,
-    ALARM_FAULT_LABEL_TO_CATEGORY,
     LdAlarmBinarySensorEntityDescription,
     LdAlarmDevice,
 )
-from .api import LifedomusApi, LifedomusApiError, SystemVariableValue, parse_bool
+from .api import LifedomusApi, SystemVariableValue, parse_bool
 from .climate import LdClimateDevice
 from .const import (
     LD_CLSID_SYSTEM_VARIABLES,
-    LD_DEFAULT_ITEMS_LIMIT,
     LD_DEVICE_TYPE_FLOOR_HEATING,
-    LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED,
     LD_STATE_TRIGGERED,
     LdDeviceCategory,
 )
@@ -59,8 +54,6 @@ from .entity import (
 )
 from .helpers import parse_device_identity
 
-_LOGGER = logging.getLogger(__name__)
-
 # Read-only entities fed by shared coordinators
 PARALLEL_UPDATES = 0
 
@@ -72,74 +65,6 @@ DEVICE_CLASS_BY_CLSID: Final[dict[str, BinarySensorDeviceClass]] = {
     "CLSID-DEVC-S-DT09": BinarySensorDeviceClass.MOTION,
     "CLSID-DEVC-S-DT10": BinarySensorDeviceClass.OPENING,
 }
-
-
-def _parse_alarm_fault_objects(
-    returns: list[Element], expected_label: str | None, allowed_labels: set[str]
-) -> tuple[list[dict[str, str | int | None]], set[str]]:
-    """Parse the GetAlarmFaultObjectList entries carrying the expected label.
-
-    Return the parsed entries and the fault labels foreign to the requested
-    category. Other labels of the category are skipped silently, since a
-    category groups several labels.
-    """
-    parsed: list[dict[str, str | int | None]] = []
-    unknown: set[str] = set()
-    for ret in returns:
-        label = ret.findtext("label", "").strip()
-        if label != expected_label:
-            if (
-                label.startswith("{CLSID-LBL-XXD-FAULTS-")
-                and label not in allowed_labels
-            ):
-                unknown.add(label)
-            continue
-        zone = ret.findtext("zone", "").strip()
-        parsed.append(
-            {
-                "product_id": ret.findtext("productId", "").strip(),
-                "product_name": ret.findtext("productName", "").strip(),
-                "product_type": ret.findtext("productType", "").strip(),
-                "zone": int(zone) if zone.isdigit() else None,
-            }
-        )
-    return parsed, unknown
-
-
-def _parse_alarm_history_objects(returns: list[Element]) -> list[dict[str, str]]:
-    """Parse alarm history items into attribute-ready dictionaries.
-
-    This helper converts the <return> elements produced by the alarm history request
-    into a list of dictionaries suitable for exposure through entity attributes.
-
-    The 'index' field is intentionally ignored as it is redundant when the result is
-    exposed as a list. Empty or missing values are skipped.
-
-    Args:
-        returns: List of <return> XML elements from the response body.
-
-    Returns:
-        A list of dictionaries where each dictionary contains the non-empty child
-        tags of a single <return> element, excluding 'index'.
-    """
-    parsed: list[dict[str, str]] = []
-
-    for ret in returns:
-        event: dict[str, str] = {}
-        for child in list(ret):
-            tag = child.tag
-            if tag == "index":
-                continue
-            if child.text is None:
-                continue
-            value = child.text.strip()
-            if value:
-                event[tag] = value
-
-        if event:
-            parsed.append(event)
-
-    return parsed
 
 
 @dataclass(slots=True)
@@ -246,11 +171,11 @@ class LifedomusHeatingDemandBinarySensor(
 
 
 class LifedomusAlarmBinarySensor(LifedomusEntity[LdAlarmDevice], BinarySensorEntity):
-    """Alarm boolean state as a binary sensor with detail attributes.
+    """Alarm boolean state as a binary sensor.
 
-    Warning states tied to a fault label expose the matching fault objects in the
-    'items' attribute; the unacknowledged events state exposes the alarm history
-    entries. Details are fetched only while the state is active.
+    Active states with details expose them in the 'items' attribute: the fault
+    objects of the warnings tied to a fault label, or the unacknowledged alarm
+    history entries. The alarm coordinator fetches them with the state.
     """
 
     entity_description: LdAlarmBinarySensorEntityDescription
@@ -265,145 +190,18 @@ class LifedomusAlarmBinarySensor(LifedomusEntity[LdAlarmDevice], BinarySensorEnt
         """Initialize the alarm boolean entity."""
         super().__init__(coordinator, device, runtime)
         self.entity_description = description
-        self._api = runtime.api
-        self._site_key = runtime.site_key
-        self._alarm_code = runtime.alarm_code
-        self._fault_category = (
-            ALARM_FAULT_LABEL_TO_CATEGORY.get(description.fault_label)
-            if description.fault_label
-            else None
-        )
-        self._tracks_faults = self._fault_category is not None
-        self._tracks_history = (
-            description.key == LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED
-        )
-        self._items: list[dict[str, str | int | None]] | list[dict[str, str]] = []
-        self._items_lock = asyncio.Lock()
-
         self._attr_unique_id = f"{device.device_key}::{description.key}"
         self._apply_device_snapshot(device)
 
     @override
     def _apply_device_snapshot(self, device: LdAlarmDevice) -> None:
-        """Copy the boolean state from the snapshot."""
+        """Copy the boolean state and its detail items from the snapshot."""
         self._attr_is_on = device.bool_states.get(self.entity_description.key)
-
-    @property
-    @override
-    def extra_state_attributes(self) -> dict[str, object]:
-        """Expose the detail items while the state is active."""
-        if self._attr_is_on is True and (self._tracks_faults or self._tracks_history):
-            return {"items": list(self._items)}
-        return {}
-
-    def _schedule_details_refresh(self) -> None:
-        """Schedule the background refresh of the detail items when supported."""
-        if self._tracks_faults:
-            self.hass.async_create_task(self._async_refresh_fault_objects())
-        elif self._tracks_history:
-            self.hass.async_create_task(self._async_refresh_unacknowledged_events())
-
-    @callback
-    @override
-    def _handle_coordinator_update(self) -> None:
-        """Apply the snapshot, then refresh the detail items."""
-        super()._handle_coordinator_update()
-        self._schedule_details_refresh()
-
-    @override
-    async def async_added_to_hass(self) -> None:
-        """Populate the detail items once the entity is registered."""
-        await super().async_added_to_hass()
-        self._schedule_details_refresh()
-
-    def _can_fetch_details(self) -> bool:
-        """Return True when the state is active and the access context is complete."""
-        return self._attr_is_on is True and bool(self._site_key and self._alarm_code)
-
-    async def _async_refresh_fault_objects(self) -> None:
-        """Refresh the fault objects of the current warning state.
-
-        The cache is cleared when the state is inactive or the access context
-        is missing, so stale objects are never exposed.
-        """
-        async with self._items_lock:
-            if not self._can_fetch_details():
-                self._items = []
-                return
-            try:
-                returns = await self._api.async_request(
-                    namespace="Mobile",
-                    action="GetAlarmFaultObjectList",
-                    params={
-                        "site_key": self._site_key,
-                        "device_key": self._device_key,
-                        "access_code": self._alarm_code,
-                        "category": self._fault_category,
-                        "rowIndex": 0,
-                        "count": LD_DEFAULT_ITEMS_LIMIT,
-                    },
-                )
-            except LifedomusApiError as err:
-                _LOGGER.debug(
-                    "Failed to fetch alarm faults (%s/%s) for %s: %s",
-                    self._fault_category,
-                    self.entity_description.fault_label,
-                    self._device_key,
-                    err,
-                )
-                return
-
-            parsed, unknown = _parse_alarm_fault_objects(
-                returns,
-                expected_label=self.entity_description.fault_label,
-                allowed_labels={
-                    label
-                    for label, category in ALARM_FAULT_LABEL_TO_CATEGORY.items()
-                    if category == self._fault_category
-                },
-            )
-            if unknown:
-                _LOGGER.warning(
-                    "Unknown alarm fault label(s) for %s in category %s: %s",
-                    self._device_key,
-                    self._fault_category,
-                    ", ".join(sorted(unknown)),
-                )
-            self._items = parsed
-        self.async_write_ha_state()
-
-    async def _async_refresh_unacknowledged_events(self) -> None:
-        """Refresh the unacknowledged alarm history entries.
-
-        The cache is cleared when the state is inactive or the access context
-        is missing, so stale events are never exposed.
-        """
-        async with self._items_lock:
-            if not self._can_fetch_details():
-                self._items = []
-                return
-            try:
-                returns = await self._api.async_request(
-                    namespace="Mobile",
-                    action="GetAlarmHistoryObjectList",
-                    params={
-                        "site_key": self._site_key,
-                        "device_key": self._device_key,
-                        "access_code": self._alarm_code,
-                        "category": "UNACKNOWLEDGED",
-                        "rowIndex": 0,
-                        "count": LD_DEFAULT_ITEMS_LIMIT,
-                    },
-                )
-            except LifedomusApiError as err:
-                _LOGGER.debug(
-                    "Failed to fetch unacknowledged alarm history for %s: %s",
-                    self._device_key,
-                    err,
-                )
-                return
-            self._items = _parse_alarm_history_objects(returns)
-        self.async_write_ha_state()
+        self._attr_extra_state_attributes = (
+            {}
+            if (items := device.items.get(self.entity_description.key)) is None
+            else {"items": items}
+        )
 
 
 class LifedomusSystemVariableBinarySensor(

@@ -4,9 +4,7 @@ rules:
     status: exempt
     comment: The integration registers no custom actions.
   appropriate-polling: done
-  brands:
-    status: todo
-    comment: Submit the logo and icon to the custom_integrations folder of home-assistant/brands.
+  brands: done
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done

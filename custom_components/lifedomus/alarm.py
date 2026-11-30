@@ -1,13 +1,15 @@
 """Alarm shared coordinator and models for Lifedomus.
 
 Parses alarm devices (category CLSID-DEVC-S-PR) and exposes a snapshot
-containing boolean states, operating mode, and zone list with labels. Also
-describes the alarm boolean states exposed as binary sensors.
+containing boolean states, operating mode, zone list with labels, and the
+detail items of the active states. Also describes the alarm boolean states
+exposed as binary sensors.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 import logging
-from typing import Final
+from typing import Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.binary_sensor import (
@@ -16,8 +18,11 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.const import EntityCategory
 
-from .api import LifedomusApi, parse_bool
+from .api import LifedomusApi, LifedomusApiError, parse_bool
 from .const import (
+    CONF_ALARM_CODE,
+    CONF_SITE_KEY,
+    LD_DEFAULT_ITEMS_LIMIT,
     LD_LABEL_FAULT_BATTERY,
     LD_LABEL_FAULT_INHIBITION,
     LD_LABEL_FAULT_INTRUSION,
@@ -50,7 +55,7 @@ from .const import (
     LD_STATE_TRIGGERED,
     LdDeviceCategory,
 )
-from .coordinator import LdCoordinatorConfig
+from .coordinator import LdCoordinator, LdCoordinatorConfig
 from .helpers import parse_device_identity
 
 # Mapping from FAULT label returned by GetAlarmFaultObjectList to request category.
@@ -66,6 +71,9 @@ ALARM_FAULT_LABEL_TO_CATEGORY: Final[dict[str, str]] = {
 }
 
 _LOGGER = logging.getLogger(__name__)
+
+# Detail item of an alarm state: fault object or alarm history entry.
+type LdAlarmItem = Mapping[str, str | int | None]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -220,6 +228,9 @@ class LdAlarmDevice:
     prop_zone_sw: str | None
     prop_ack_events: str | None
 
+    # Detail items of the active states: state_clsid -> items
+    items: dict[str, list[LdAlarmItem]] = field(default_factory=dict)
+
 
 def _parse_alarm_zone_status(api: LifedomusApi, st_el: Element) -> list[AlarmZone]:
     """Parse the zones of a ZONESTATUS state; values without numeric index are skipped."""
@@ -290,3 +301,126 @@ ALARM_COORDINATOR_CONFIG: Final[LdCoordinatorConfig[LdAlarmDevice]] = (
         parse_device=_parse_alarm_device_element,
     )
 )
+
+
+def _parse_alarm_fault_objects(
+    returns: list[Element], category: str
+) -> dict[str, list[LdAlarmItem]]:
+    """Group the fault objects of a GetAlarmFaultObjectList response by label.
+
+    Entries labelled for another category are skipped; fault labels unknown to
+    the integration are reported.
+    """
+    faults: dict[str, list[LdAlarmItem]] = {}
+    unknown: set[str] = set()
+    for ret in returns:
+        label = ret.findtext("label", "").strip()
+        if ALARM_FAULT_LABEL_TO_CATEGORY.get(label) == category:
+            zone = ret.findtext("zone", "").strip()
+            faults.setdefault(label, []).append(
+                {
+                    "product_id": ret.findtext("productId", "").strip(),
+                    "product_name": ret.findtext("productName", "").strip(),
+                    "product_type": ret.findtext("productType", "").strip(),
+                    "zone": int(zone) if zone.isdigit() else None,
+                }
+            )
+        elif (
+            label.startswith("{CLSID-LBL-XXD-FAULTS-")
+            and label not in ALARM_FAULT_LABEL_TO_CATEGORY
+        ):
+            unknown.add(label)
+    if unknown:
+        _LOGGER.warning(
+            "Unknown alarm fault label(s) in category %s: %s",
+            category,
+            ", ".join(sorted(unknown)),
+        )
+    return faults
+
+
+def _parse_alarm_history_objects(returns: list[Element]) -> list[LdAlarmItem]:
+    """Convert alarm history entries to dictionaries of their non-empty fields.
+
+    The 'index' field is skipped, since the position in the list carries it, and
+    entries without any other field are dropped.
+    """
+    return [
+        event
+        for ret in returns
+        if (
+            event := {
+                child.tag: value
+                for child in ret
+                if child.tag != "index" and (value := (child.text or "").strip())
+            }
+        )
+    ]
+
+
+class LifedomusAlarmCoordinator(LdCoordinator[LdAlarmDevice]):
+    """Coordinator for alarm devices, adding the detail items of their active states."""
+
+    async def _async_request_items(
+        self, device_key: str, action: str, category: str
+    ) -> list[Element]:
+        """Return the entries of an alarm object list.
+
+        Nothing is requested without the alarm access code, and a failed request
+        returns no entry.
+        """
+        if not (access_code := self.config_entry.data.get(CONF_ALARM_CODE)):
+            return []
+        try:
+            return await self.api.async_request(
+                namespace="Mobile",
+                action=action,
+                params={
+                    "site_key": self.config_entry.data[CONF_SITE_KEY],
+                    "device_key": device_key,
+                    "access_code": access_code,
+                    "category": category,
+                    "rowIndex": 0,
+                    "count": LD_DEFAULT_ITEMS_LIMIT,
+                },
+            )
+        except LifedomusApiError as err:
+            _LOGGER.debug(
+                "Failed to fetch %s (%s) for %s: %s", action, category, device_key, err
+            )
+            return []
+
+    @override
+    async def _async_enrich(self, device: LdAlarmDevice) -> LdAlarmDevice:
+        """Return the device with the detail items of its active states.
+
+        Fault objects are requested once per category and dispatched to the
+        active warnings by label; the unacknowledged events state receives the
+        matching alarm history entries. Items are empty when the access code is
+        missing or a request fails.
+        """
+        fault_labels = {
+            key: label
+            for key, is_on in device.bool_states.items()
+            if is_on and (label := ALARM_BOOL_STATES[key].fault_label)
+        }
+        faults: dict[str, list[LdAlarmItem]] = {}
+        for category in dict.fromkeys(
+            ALARM_FAULT_LABEL_TO_CATEGORY[label] for label in fault_labels.values()
+        ):
+            faults |= _parse_alarm_fault_objects(
+                await self._async_request_items(
+                    device.device_key, "GetAlarmFaultObjectList", category
+                ),
+                category,
+            )
+        items = {key: faults.get(label, []) for key, label in fault_labels.items()}
+        if device.bool_states.get(LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED):
+            items[LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED] = (
+                _parse_alarm_history_objects(
+                    await self._async_request_items(
+                        device.device_key, "GetAlarmHistoryObjectList", "UNACKNOWLEDGED"
+                    )
+                )
+            )
+        return replace(device, items=items)

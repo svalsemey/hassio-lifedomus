@@ -12,21 +12,24 @@ from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
+    async_capture_events,
     async_fire_time_changed,
     async_load_fixture,
     snapshot_platform,
 )
 from syrupy.assertion import SnapshotAssertion
 
-from homeassistant.const import STATE_OFF, STATE_ON, Platform
+from homeassistant.const import EVENT_STATE_CHANGED, STATE_OFF, STATE_ON, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .conftest import ENTRY_DATA, FakeGateway
 
 BATTERY = "binary_sensor.alarm_panel_battery_status"
+POWER = "binary_sensor.alarm_panel_power"
 UNACKNOWLEDGED = "binary_sensor.alarm_panel_unacknowledged_events"
 DETECTORS = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_DETECTOR}"
+ALARMS = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_PROTECTION}"
 FAULTS = "Mobile/GetAlarmFaultObjectList"
 HISTORY = "Mobile/GetAlarmHistoryObjectList"
 
@@ -76,7 +79,7 @@ async def test_detector_without_triggered_state(hass: HomeAssistant) -> None:
 
 @pytest.mark.usefixtures("init_integration")
 async def test_unknown_fault_label(caplog: pytest.LogCaptureFixture) -> None:
-    """Test that unknown fault labels of the requested category are reported."""
+    """Test that fault labels unknown to the integration are reported."""
     assert any(
         "{CLSID-LBL-XXD-FAULTS-UNEXPECTED}" in record.getMessage()
         for record in caplog.get_records("setup")
@@ -89,7 +92,7 @@ async def test_warning_cleared(
 ) -> None:
     """Test that the detail items are dropped once the warning clears."""
     gateway.set(
-        f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_PROTECTION}",
+        ALARMS,
         (await async_load_fixture(hass, "devices_alarm.xml")).replace(
             "<state_clsid>CLSID-STATE-ALARM-WARN-BATTERY</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value>",
             "<state_clsid>CLSID-STATE-ALARM-WARN-BATTERY</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value>",
@@ -103,6 +106,54 @@ async def test_warning_cleared(
     state = hass.states.get(BATTERY)
     assert state.state == STATE_OFF
     assert "items" not in state.attributes
+
+
+async def test_items_published_with_state(
+    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that an active warning is published once, with its detail items."""
+    gateway.load_devices()
+    events = async_capture_events(hass, EVENT_STATE_CHANGED)
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    [event] = [event for event in events if event.data["entity_id"] == BATTERY]
+    assert event.data["new_state"].attributes["items"] == [
+        {
+            "product_id": "12",
+            "product_name": "Entrance detector",
+            "product_type": "DETECTOR",
+            "zone": 1,
+        }
+    ]
+
+
+async def test_fault_objects_requested_once_per_category(
+    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that warnings sharing a fault category share a single request."""
+    gateway.load_devices()
+    gateway.set(
+        ALARMS,
+        (await async_load_fixture(hass, "devices_alarm.xml")).replace(
+            "<state_clsid>CLSID-STATE-ALARM-WARN-POWER</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>false</value>",
+            "<state_clsid>CLSID-STATE-ALARM-WARN-POWER</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value>",
+        ),
+    )
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert len(gateway.requests(FAULTS)) == 1
+    assert [
+        item["product_name"] for item in hass.states.get(BATTERY).attributes["items"]
+    ] == ["Entrance detector"]
+    assert [
+        item["product_name"] for item in hass.states.get(POWER).attributes["items"]
+    ] == ["Siren"]
 
 
 async def test_details_unavailable(

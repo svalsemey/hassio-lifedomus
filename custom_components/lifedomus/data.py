@@ -9,7 +9,7 @@ from .api import LifedomusApi
 from .coordinator import LdCoordinator
 
 if TYPE_CHECKING:
-    from .alarm import LdAlarmDevice
+    from .alarm import LifedomusAlarmCoordinator
     from .binary_sensor import LdDetectorDevice
     from .button import LdPushButtonDevice
     from .climate import LdClimateDevice
@@ -35,7 +35,7 @@ class LifedomusRuntimeData:
     site_key: str
     alarm_code: str
     monitor: LifedomusMonitor
-    alarm: LdCoordinator[LdAlarmDevice]
+    alarm: LifedomusAlarmCoordinator
     climate: LdCoordinator[LdClimateDevice]
     cover: LdCoordinator[LdCoverDevice]
     detector: LdCoordinator[LdDetectorDevice]

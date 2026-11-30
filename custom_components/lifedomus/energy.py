@@ -51,38 +51,25 @@ ENERGY_COORDINATOR_CONFIG: Final[LdCoordinatorConfig[LdEnergyMeter]] = (
 class LifedomusEnergyCoordinator(LdCoordinator[LdEnergyMeter]):
     """Coordinator for energy meters, enriching heating managers with their totals."""
 
-    async def _async_enrich(self, meter: LdEnergyMeter) -> LdEnergyMeter:
+    @override
+    async def _async_enrich(self, device: LdEnergyMeter) -> LdEnergyMeter:
         """Return the meter completed with its totals, unchanged when unsupported or on failure."""
-        if meter.device_clsid != LD_DEVICE_TYPE_HEATING_MANAGER:
-            return meter
+        if device.device_clsid != LD_DEVICE_TYPE_HEATING_MANAGER:
+            return device
         try:
             data = await self.api.async_get_total_data_value(
                 site_key=self.config_entry.data[CONF_SITE_KEY],
-                device_key=meter.device_key,
+                device_key=device.device_key,
             )
         except LifedomusApiError as err:
             _LOGGER.debug(
-                "Failed to fetch energy data for %s: %s", meter.device_key, err
+                "Failed to fetch energy data for %s: %s", device.device_key, err
             )
-            return meter
+            return device
         return replace(
-            meter,
+            device,
             total_value=data["value"],
             total_value_reset=data["value_reset"],
             date=data["date"],
             date_reset=data["date_reset"],
         )
-
-    @override
-    async def _async_update_data(self) -> dict[str, LdEnergyMeter]:
-        """Fetch the device list and enrich heating managers."""
-        devices = await super()._async_update_data()
-        return {key: await self._async_enrich(meter) for key, meter in devices.items()}
-
-    @override
-    async def async_fetch_device_snapshot(
-        self, device_key: str
-    ) -> LdEnergyMeter | None:
-        """Fetch a single meter snapshot with its totals."""
-        stub = await super().async_fetch_device_snapshot(device_key)
-        return None if stub is None else await self._async_enrich(stub)

@@ -283,10 +283,10 @@ actions:
 
 ### Notify when an alarm product needs attention
 
-Get a notification when an alarm product reports a low battery, a power failure or a technical fault. The products concerned are listed in the `items` attribute of the warning, on the page of the alarm device.
+Get a notification when an alarm product reports a low battery, a power failure or a technical fault, with the products concerned. The products are listed only when the alarm access code is stored (see [Configuration](#configuration-config-flow)).
 
 - **Trigger**: *Alarm system Battery status*, *Alarm system Power* or *Alarm system Technical fault* turns on
-- **Action**: Notifications: Send a notification via mobile_app_my_phone, with the name of the warning
+- **Action**: Notifications: Send a notification via mobile_app_my_phone, with the name of the warning and the products concerned
 
 <details>
 <summary>Example YAML configuration</summary>
@@ -304,7 +304,10 @@ actions:
   - action: notify.mobile_app_my_phone
     data:
       title: "Alarm warning"
-      message: "{{ trigger.to_state.name }}"
+      message: >-
+        {{ trigger.to_state.name }}:
+        {{ trigger.to_state.attributes.get('items', [])
+           | map(attribute='product_name') | join(', ') }}
 ```
 
 </details>

@@ -84,7 +84,7 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
         self._cfg = config
 
     async def async_fetch_device_snapshot(self, device_key: str) -> TDev | None:
-        """Fetch a single device snapshot using the configured state action."""
+        """Fetch and enrich a single device snapshot using the configured state action."""
         try:
             returns = await self.api.async_request(
                 namespace=self._cfg.state_namespace,
@@ -94,18 +94,14 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
         except LifedomusApiError as err:
             _LOGGER.debug("Failed to fetch device %s: %s", device_key, err)
             return None
-        return next(
-            (
-                parsed
-                for parsed in self._parse_devices(returns)
-                if parsed.device_key == device_key
-            ),
-            None,
-        )
+        for parsed in self._parse_devices(returns):
+            if parsed.device_key == device_key:
+                return await self._async_enrich(parsed)
+        return None
 
     @override
     async def _async_update_data(self) -> dict[str, TDev]:
-        """Fetch and parse devices using the configured list action."""
+        """Fetch, parse and enrich devices using the configured list action."""
         try:
             returns = await self.api.async_request(
                 namespace=self._cfg.list_namespace,
@@ -118,7 +114,18 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
             raise UpdateFailed(
                 f"Failed to fetch Lifedomus category {self._cfg.category_clsid}: {err}"
             ) from err
-        return {parsed.device_key: parsed for parsed in self._parse_devices(returns)}
+        return {
+            parsed.device_key: await self._async_enrich(parsed)
+            for parsed in self._parse_devices(returns)
+        }
+
+    async def _async_enrich(self, device: TDev) -> TDev:
+        """Return the snapshot completed with data from additional requests.
+
+        Called for every parsed snapshot, on full and single device refreshes.
+        The snapshot is returned unchanged unless a subclass overrides it.
+        """
+        return device
 
     def _parse_devices(self, returns: list[Element]) -> Iterable[TDev]:
         """Yield the snapshots of the devices of a response.

@@ -20,7 +20,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
-from .alarm import ALARM_COORDINATOR_CONFIG
+from .alarm import ALARM_COORDINATOR_CONFIG, LifedomusAlarmCoordinator
 from .api import LifedomusApi, LifedomusApiError, LifedomusAuthError
 from .binary_sensor import DETECTOR_COORDINATOR_CONFIG
 from .button import PUSH_BUTTON_COORDINATOR_CONFIG
@@ -137,7 +137,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
         site_key=entry.data[CONF_SITE_KEY],
         alarm_code=str(entry.data.get(CONF_ALARM_CODE) or ""),
         monitor=LifedomusMonitor(hass, entry, api, host=host),
-        alarm=LdCoordinator(hass, api, entry, ALARM_COORDINATOR_CONFIG),
+        alarm=LifedomusAlarmCoordinator(hass, api, entry, ALARM_COORDINATOR_CONFIG),
         climate=LdCoordinator(hass, api, entry, CLIMATE_COORDINATOR_CONFIG),
         cover=LdCoordinator(hass, api, entry, COVER_COORDINATOR_CONFIG),
         detector=LdCoordinator(hass, api, entry, DETECTOR_COORDINATOR_CONFIG),

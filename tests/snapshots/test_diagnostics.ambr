@@ -45,6 +45,23 @@
             }),
             'device_clsid': 'CLSID-DEVC-S-PR08',
             'device_key': 'DEVC_00000000000000000000000000000000900',
+            'items': dict({
+              'CLSID-STATE-ALARM-WARN-BATTERY': list([
+                dict({
+                  'product_id': '12',
+                  'product_name': 'Entrance detector',
+                  'product_type': 'DETECTOR',
+                  'zone': 1,
+                }),
+              ]),
+              'CLSID-STATE-ALARM-WARN-UNACKNOWLEDGED-EVENTS': list([
+                dict({
+                  'date': '2026-11-28 21:14',
+                  'label': 'Intrusion',
+                  'productName': 'Entrance detector',
+                }),
+              ]),
+            }),
             'label': 'Alarm panel',
             'operating_mode': 'STOP',
             'prop_ack_events': 'CLSID-DEVC-PROP-ALARM-ACKNOWLEDGE-EVENTS',
