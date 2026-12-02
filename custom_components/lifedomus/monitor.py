@@ -190,8 +190,11 @@ class LifedomusMonitor:
     async def _open_ssh_connection(self) -> asyncssh.SSHClientConnection:
         """Establish and return the SSH connection using the SecureConnect private key.
 
-        The host key recorded for the entry is the only one accepted; without a
-        recorded key, the key presented by this connection is recorded.
+        The host key recorded for the entry is the only one trusted for the
+        gateway host; without a recorded key, the key presented by this
+        connection is recorded. Host key algorithms are not narrowed to the type
+        of the recorded key, so that a key of another type is refused as
+        unverifiable too.
         """
         key = asyncssh.import_private_key(
             await self._api.async_get_monitor_private_key()
@@ -202,7 +205,12 @@ class LifedomusMonitor:
             port=LD_MONITOR_SSH_PORT,
             username=LD_MONITOR_SSH_USER,
             client_keys=[key],
-            known_hosts=None if host_key is None else ([host_key], [], []),
+            known_hosts=(
+                None
+                if host_key is None
+                else asyncssh.import_known_hosts(f"{self._host} {host_key}")
+            ),
+            server_host_key_algs="default",
             keepalive_interval=30,
             keepalive_count_max=3,
         )

@@ -121,14 +121,17 @@ class FakeSSH:
     async def connect(self, host: str, **kwargs: Any) -> FakeSSHConnection:
         """Return a new connection, or raise the next queued error.
 
-        Like asyncssh, the host key must be among the trusted keys of
-        known_hosts unless it is None.
+        Unless known_hosts is None, the host key must be trusted by it, as
+        matched by asyncssh itself.
         """
         self.connect_args = (host, kwargs)
         if self.connect_errors:
             raise self.connect_errors.pop(0)
         if (known_hosts := kwargs["known_hosts"]) is not None and (
-            self.host_key_text not in known_hosts[0]
+            self.host_key
+            not in asyncssh.match_known_hosts(known_hosts, host, host, kwargs["port"])[
+                0
+            ]
         ):
             raise asyncssh.HostKeyNotVerifiable("Host key is not trusted")
         self.connections.append(FakeSSHConnection(self.open_error, self.host_key))
@@ -202,7 +205,11 @@ async def test_host_key_recorded(
     freezer: FrozenDateTimeFactory,
     init_integration: MockConfigEntry,
 ) -> None:
-    """Test that the first host key is recorded, then required on reconnection."""
+    """Test that the first host key is recorded, then required on reconnection.
+
+    Host key algorithms stay the default ones, so that a recorded key of
+    another type does not turn a changed key into a key exchange failure.
+    """
     assert ssh.connect_args[1]["known_hosts"] is None
     assert init_integration.data[CONF_SSH_HOST_KEY] == ssh.host_key_text
 
@@ -210,7 +217,8 @@ async def test_host_key_recorded(
     await hass.async_block_till_done()
     await _async_backoff(hass, freezer)
 
-    assert ssh.connect_args[1]["known_hosts"] == ([ssh.host_key_text], [], [])
+    assert ssh.connect_args[1]["known_hosts"] is not None
+    assert ssh.connect_args[1]["server_host_key_algs"] == "default"
     assert len(ssh.connections) == 2
 
 

@@ -8,6 +8,8 @@ It also exposes 3 alarm actions per alarm device (CLSID-DEVC-S-PR):
  - "Full arming": CLSID-ACTION-ALARM-FULL-ARMING on prop CLSID-DEVC-PROP-ALARM-OPERATING-MODE
  - "Stop": CLSID-ACTION-ALARM-STOP on prop CLSID-DEVC-PROP-ALARM-OPERATING-MODE
  - "Acknowledge events": CLSID-ACTION-ALARM-ACKNOWLEDGE-EVENTS on prop CLSID-DEVC-PROP-ALARM-ACKNOWLEDGE-EVENTS
+Alarm actions are sent with the alarm code stored in the config entry; without
+it, the alarm buttons are unavailable.
 """
 
 from collections.abc import Callable
@@ -173,8 +175,12 @@ class LifedomusAlarmActionButton(LifedomusEntity[LdAlarmDevice], ButtonEntity):
     @property
     @override
     def available(self) -> bool:
-        """Return False when the alarm does not expose the action property."""
-        return super().available and self._prop_clsid is not None
+        """Return False without stored alarm code, or when the alarm does not expose the action property."""
+        return (
+            super().available
+            and bool(self._alarm_code)
+            and self._prop_clsid is not None
+        )
 
     @override
     async def async_press(self) -> None:

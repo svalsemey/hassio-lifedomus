@@ -89,9 +89,10 @@ Step overview:
 4. Authentication
    - Enter the user’s password. The session is validated via the gateway.
 5. Alarm code (optional)
-   - If an alarm panel is detected on the site, you can provide a 6-digit access code:
+   - If an alarm panel is detected on the site, you can provide a 6-digit access code, checked by the gateway:
      - Initial configuration: supplying a correct code enables alarm actions and faults.
-     - Reconfigure flow: you can keep, update, or clear the stored code.
+     - Without code, the alarm buttons and the zone switches are unavailable: they cannot be pressed or toggled, and calling them from an automation or a script has no effect. The alarm warnings still report their state, without listing the products concerned.
+     - Reconfigure flow: you can keep, update, or clear the stored code; the alarm buttons and zone switches follow once the entry is reloaded.
 
 Errors are reported on the form so the input can be corrected; the flow only aborts when no action is possible (site already configured, no user on the site).
 
@@ -119,7 +120,7 @@ Afterwards:
 
 - Button
   - Native push buttons (CLSID-DEVC-A-PC), action: `CLSID-ACTION-PUSH`
-  - Alarm buttons per device (CLSID-DEVC-S-PR):
+  - Alarm buttons per device (CLSID-DEVC-S-PR), sent with the stored alarm code and unavailable without it:
     - Full arming: `CLSID-ACTION-ALARM-FULL-ARMING`
     - Stop: `CLSID-ACTION-ALARM-STOP`
     - Acknowledge events: `CLSID-ACTION-ALARM-ACKNOWLEDGE-EVENTS`
@@ -152,7 +153,7 @@ Afterwards:
   - Hub system variables as diagnostic entities: uptime, plus date, time, sun position and sun times (disabled by default)
 
 - Switch
-  - Alarm zone enable/disable with `CLSID-ACTION-ALARM-ZONE-ENABLE` / `…-DISABLE`
+  - Alarm zone enable/disable with `CLSID-ACTION-ALARM-ZONE-ENABLE` / `…-DISABLE`, sent with the stored alarm code and unavailable without it
 
 ## Examples
 
@@ -187,7 +188,7 @@ actions:
 
 ### Arm the alarm when everybody leaves
 
-Arm the alarm when the last person of the household leaves home. If an entrance is still open, the alarm stays disarmed and a notification lists the open entrances instead. Arming requires the alarm access code to be stored (see [Configuration](#configuration-config-flow)).
+Arm the alarm when the last person of the household leaves home. If an entrance is still open, the alarm stays disarmed and a notification lists the open entrances instead. Arming requires the alarm access code to be stored; otherwise the *Full arming* button is unavailable and the automation arms nothing (see [Configuration](#configuration-config-flow)).
 
 - **Trigger**: the *Home* zone changes to 0 persons
 - **Condition**: *Alarm system Operating mode* is *Disarmed*
@@ -347,7 +348,7 @@ actions:
 - New alarm zones or alarm states reported by an existing alarm panel appear after a reload of the entry; new devices are added automatically.
 - A device deleted from its device page while missing from the gateway reappears only after a reload of the entry if the gateway reports it again.
 - The periodic multicast probe only runs while at least one entry is configured; DHCP discovery does not have this limitation.
-- Alarm actions (arming, stop, acknowledge, zone switches) require the 6-digit access code to be stored; without it they fail with an error.
+- Alarm actions (arming, stop, acknowledge, zone switches) require the 6-digit access code to be stored: without it, the alarm buttons and zone switches are unavailable and have no effect. Store the code with Settings → Devices & services → Lifedomus → ⋮ → *Reconfigure*.
 - Partial arming is not exposed.
 - The push monitor needs TCP port 51023 of the gateway to be reachable; when it is not, updates rely on polling only.
 - The gateway uses a self-signed TLS certificate, so its identity is trusted on first contact: the certificate and SSH host key presented when the entry is created, or at the first start of version 0.3.7 for existing entries, are recorded without being checked by an authority.
@@ -358,7 +359,7 @@ actions:
 - Communication stays within your LAN; no third-party cloud involved.
 - Sensitive data stored by Home Assistant:
   - Site key, user key, and password used to obtain a session key.
-  - Optional alarm access code (6 digits) if you choose to store it.
+  - Optional alarm access code (6 digits) if you choose to store it. A stored code lets anyone with access to Home Assistant arm and disarm the alarm and switch its zones; leave it empty to keep these actions out of Home Assistant.
 - Do not expose your Lifedomus gateway or Home Assistant instance directly to the internet.
 - The identity of the gateway is pinned: the fingerprint of its self-signed TLS certificate and its SSH host key are recorded on first contact, and every later connection requires them. Another device impersonating the gateway on the network, even at its IP address, receives neither the password, nor the alarm code, nor the monitoring key.
 - When the gateway presents another identity, communication stops and a repair issue appears (see [Troubleshooting](#troubleshooting)).

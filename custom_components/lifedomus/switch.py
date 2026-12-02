@@ -4,7 +4,9 @@ Creates one switch per zone from CLSID-STATE-ALARM-ZONESTATUS for all alarms in
 category CLSID-DEVC-S-PR. Toggling the switch sends:
  - ON  -> CLSID-ACTION-ALARM-ZONE-ENABLE
  - OFF -> CLSID-ACTION-ALARM-ZONE-DISABLE
-on prop CLSID-DEVC-PROP-ALARM-ZONE-SW with descriptor including the 'index'.
+on prop CLSID-DEVC-PROP-ALARM-ZONE-SW with descriptor including the 'index' and
+the alarm code stored in the config entry; without it, the switches are
+unavailable.
 """
 
 from typing import Any, override
@@ -54,9 +56,10 @@ class LifedomusAlarmZoneSwitch(LifedomusEntity[LdAlarmDevice], SwitchEntity):
     @property
     @override
     def available(self) -> bool:
-        """Return False when the alarm exposes no zone switch property."""
+        """Return False without stored alarm code, or when the alarm exposes no zone switch property."""
         return (
             super().available
+            and bool(self._alarm_code)
             and (device := self.device) is not None
             and device.prop_zone_sw is not None
         )
