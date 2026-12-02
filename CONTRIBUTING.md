@@ -21,7 +21,7 @@ Thank you for your interest in improving Lifedomus for Home Assistant.
 
 ## Tests
 
-- Tests use [`pytest-homeassistant`](https://pypi.org/project/pytest-homeassistant/), released with Home Assistant; its version in `requirements_test.txt` matches the minimum supported Home Assistant version.
+- Tests use [`pytest-homeassistant`](https://pypi.org/project/pytest-homeassistant/), released with Home Assistant; its version in `requirements_test.txt` matches the minimum supported Home Assistant version (`homeassistant` in `hacs.json`). Renovate only proposes its patch releases; raise it by hand together with that minimum version, and regenerate the snapshots.
 - The gateway is simulated at the HTTP level (`FakeGateway` in `tests/conftest.py`); responses live in `tests/fixtures`. Device fixtures follow real gateway responses with anonymized labels and identifiers: never commit real data.
 - Entity states are checked with snapshots (`tests/snapshots`); after an intended change, regenerate them with `.venv/bin/pytest --snapshot-update` and review the diff.
 - Run them in a dedicated virtual environment:

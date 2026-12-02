@@ -113,7 +113,7 @@ def _device_model(device_clsid: str) -> str | None:
 def _unsupported_device_types(
     hass: HomeAssistant, entry: LifedomusConfigEntry, raw_texts: Iterable[str]
 ) -> dict[str, dict[str, Any]]:
-    """Describe, per type, the gateway devices without Home Assistant device.
+    """Describe, per type, the gateway devices without device in the config entry.
 
     The devices are read from raw GetDevicesFromCatg and GetDeviceState
     responses; each one is described once. Each type gives its model name when
@@ -136,7 +136,9 @@ def _unsupported_device_types(
             if (
                 not (device_key := api.txt("device_key", dev_el))
                 or device_key in described
-                or device_registry.async_get_device(identifiers={(DOMAIN, device_key)})
+                or device_registry.async_get_device_by_identifier(
+                    (DOMAIN, device_key), entry.entry_id
+                )
             ):
                 continue
             described.add(device_key)
