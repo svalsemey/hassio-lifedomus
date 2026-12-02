@@ -12,8 +12,9 @@ coordinators, which expose async_fetch_device_snapshot() helpers.
 The SSH host key of the gateway is recorded on the first connection and
 required afterwards; another key stops the monitor and raises a repair issue.
 
-Ignored notifications are counted, and the last raw frames of each kind kept,
-so that diagnostics reveal the states and devices not supported yet.
+Every notification, handled or ignored, and every byte the framer discards are
+counted, and the last raw frames of each kind kept, so that diagnostics reveal
+the states and devices not supported yet.
 """
 
 import asyncio
@@ -108,15 +109,17 @@ RX_MAX_BUFFER_BYTES: Final[int] = 2_000_000
 # Minimum delay between two refreshes of a device; the notifications received
 # meanwhile are merged into a single refresh at the end of the delay.
 REFRESH_COOLDOWN_S: Final[float] = 0.4
-# Bounds of the record of ignored notifications.
-IGNORED_MAX_KINDS: Final[int] = 100
-IGNORED_FRAMES_PER_KIND: Final[int] = 5
-IGNORED_FRAME_MAX_CHARS: Final[int] = 1000
+# Bounds of the notification log, per outcome and per kind.
+NOTIFICATION_MAX_KINDS: Final[int] = 100
+NOTIFICATION_FRAMES_PER_KIND: Final[int] = 5
+NOTIFICATION_FRAME_MAX_CHARS: Final[int] = 1000
 
 
-class IgnoredReason(StrEnum):
-    """Reason why a notification is ignored."""
+class NotificationOutcome(StrEnum):
+    """Outcome of a notification: handled, or the reason why it was ignored."""
 
+    HANDLED = "handled"
+    DISCARDED = "discarded"
     MALFORMED = "malformed"
     NOT_STATE = "not_state"
     UNACCEPTED_STATE = "unaccepted_state"
@@ -126,56 +129,58 @@ class IgnoredReason(StrEnum):
 
 
 @dataclass(slots=True)
-class _IgnoredKind:
-    """Count and last raw frames of a kind of ignored notification."""
+class _NotificationKind:
+    """Count and last raw frames of a kind of notification."""
 
     count: int = 0
     frames: deque[str] = field(
-        default_factory=lambda: deque(maxlen=IGNORED_FRAMES_PER_KIND)
+        default_factory=lambda: deque(maxlen=NOTIFICATION_FRAMES_PER_KIND)
     )
 
 
-class IgnoredNotifications:
-    """Bounded record of the notifications ignored since the monitor started.
+class NotificationLog:
+    """Bounded log of the notifications received since the monitor started.
 
-    Notifications are grouped per reason and kind: the root element for other
-    roots, the system variable key for unknown variables, the device key for
-    unknown devices, and the state CLSID otherwise. Each kind keeps its count
-    and its last IGNORED_FRAMES_PER_KIND raw frames, truncated to
-    IGNORED_FRAME_MAX_CHARS. Past IGNORED_MAX_KINDS distinct kinds, new ones
-    are grouped as 'other'.
+    Notifications are grouped per outcome and kind: the device key for handled
+    device states and unknown devices, the system variable key for system
+    variables, the root element for other roots, the cause for discarded bytes,
+    and the state CLSID otherwise. Each kind keeps its count and its last
+    NOTIFICATION_FRAMES_PER_KIND raw frames, truncated to
+    NOTIFICATION_FRAME_MAX_CHARS. Past NOTIFICATION_MAX_KINDS kinds for an
+    outcome, new ones are grouped as 'other'.
     """
 
     def __init__(self) -> None:
-        """Initialize an empty record."""
-        self._kinds: dict[IgnoredReason, dict[str, _IgnoredKind]] = {}
+        """Initialize an empty log."""
+        self._kinds: dict[NotificationOutcome, dict[str, _NotificationKind]] = {}
 
-    def record(self, reason: IgnoredReason, kind: str, frame: str) -> None:
-        """Count an ignored notification and keep its raw frame."""
-        kinds = self._kinds.setdefault(reason, {})
+    def record(self, outcome: NotificationOutcome, kind: str, frame: str) -> None:
+        """Count a notification and keep its raw frame."""
+        kinds = self._kinds.setdefault(outcome, {})
         kind = kind or "-"
-        if (
-            kind not in kinds
-            and sum(map(len, self._kinds.values())) >= IGNORED_MAX_KINDS
-        ):
+        if kind not in kinds and len(kinds) >= NOTIFICATION_MAX_KINDS:
             kind = "other"
-        ignored = kinds.setdefault(kind, _IgnoredKind())
-        ignored.count += 1
-        ignored.frames.append(frame[:IGNORED_FRAME_MAX_CHARS])
+        notification = kinds.setdefault(kind, _NotificationKind())
+        notification.count += 1
+        notification.frames.append(frame[:NOTIFICATION_FRAME_MAX_CHARS])
+
+    def kinds(self, outcome: NotificationOutcome) -> list[str]:
+        """Return the kinds logged for an outcome, without the 'other' group."""
+        return [kind for kind in self._kinds.get(outcome, {}) if kind != "other"]
 
     def as_dict(
         self, redact: Callable[[str], str]
     ) -> dict[str, dict[str, dict[str, Any]]]:
-        """Return the count and last frames of each kind per reason, frames passed to redact."""
+        """Return the count and last frames of each kind per outcome, frames passed to redact."""
         return {
-            reason: {
+            outcome: {
                 kind: {
-                    "count": ignored.count,
-                    "frames": [redact(frame) for frame in ignored.frames],
+                    "count": notification.count,
+                    "frames": [redact(frame) for frame in notification.frames],
                 }
-                for kind, ignored in kinds.items()
+                for kind, notification in kinds.items()
             }
-            for reason, kinds in self._kinds.items()
+            for outcome, kinds in self._kinds.items()
         }
 
 
@@ -203,7 +208,7 @@ class LifedomusMonitor:
 
         # Per-device refresh debouncers, created on the first notification
         self._refreshers: dict[str, Debouncer[Coroutine[Any, Any, None]]] = {}
-        self.ignored = IgnoredNotifications()
+        self.notifications = NotificationLog()
 
         # Incremental receive buffer used to frame complete XML documents
         self._rx_buf: bytearray = bytearray()
@@ -421,7 +426,14 @@ class LifedomusMonitor:
         # Keep buffer bounded to avoid unbounded growth on long-lived streams
         if len(self._rx_buf) > RX_MAX_BUFFER_BYTES:
             # Drop older half; only the tail may contain an incomplete document
-            del self._rx_buf[: len(self._rx_buf) // 2]
+            half = len(self._rx_buf) // 2
+            self._log_discarded("overflow", self._rx_buf[:half])
+            del self._rx_buf[:half]
+
+    def _log_discarded(self, cause: str, data: bytearray) -> None:
+        """Log discarded bytes that are not only whitespace."""
+        if text := bytes(data).decode("utf-8", errors="replace").strip():
+            self.notifications.record(NotificationOutcome.DISCARDED, cause, text)
 
     def _prepare_root_start(self, buf: bytearray) -> int | None:
         """Normalize buffer to the root start tag and return the index of '>'. None if incomplete."""
@@ -430,6 +442,7 @@ class LifedomusMonitor:
         if lt == -1:
             return None
         if lt > 0:
+            self._log_discarded("noise", buf[:lt])
             del buf[:lt]
 
         # Optional XML declaration
@@ -442,6 +455,7 @@ class LifedomusMonitor:
             if lt2 == -1:
                 return None
             if lt2 > 0:
+                self._log_discarded("noise", buf[:lt2])
                 del buf[:lt2]
 
         # Expect a root start tag '<name ...>' or '<name/>'
@@ -546,6 +560,7 @@ class LifedomusMonitor:
         while (gt := self._prepare_root_start(buf)) is not None and (
             root_name := self._extract_root_name(buf, gt)
         ) is None:
+            self._log_discarded("noise", buf[:1])
             del buf[:1]
         if gt is None or root_name is None:
             return None
@@ -581,18 +596,18 @@ class LifedomusMonitor:
         - 'device_key' must match PATTERN_DEVICE_KEY, or 'system_variable_key' must be valid.
         - On success, schedule the refresh of this device if a coordinator knows it.
 
-        Every ignored notification is recorded in self.ignored.
+        Every notification is logged in self.notifications with its outcome.
         """
         try:
             root = ET.fromstring(xml_text)
         except ET.ParseError as err:
             _LOGGER.debug("Skipping malformed XML frame: %s", err)
-            self.ignored.record(IgnoredReason.MALFORMED, "", xml_text)
+            self.notifications.record(NotificationOutcome.MALFORMED, "", xml_text)
             return
 
         if root.tag != "State":
             _LOGGER.debug("XML frame ignored (root element is not <State/>)")
-            self.ignored.record(IgnoredReason.NOT_STATE, root.tag, xml_text)
+            self.notifications.record(NotificationOutcome.NOT_STATE, root.tag, xml_text)
             return
 
         clsid = root.attrib.get("clsid", "")
@@ -601,17 +616,24 @@ class LifedomusMonitor:
 
         if clsid not in ACCEPTED_STATE_CLSIDS:
             _LOGGER.debug("State ignored (clsid %s not accepted)", clsid)
-            self.ignored.record(IgnoredReason.UNACCEPTED_STATE, clsid, xml_text)
+            self.notifications.record(
+                NotificationOutcome.UNACCEPTED_STATE, clsid, xml_text
+            )
             return
 
         if system_variable_key:
             if system_variable_key not in LD_CLSID_SYSTEM_VARIABLES:
                 _LOGGER.debug("System variable %s unknown", system_variable_key)
-                self.ignored.record(
-                    IgnoredReason.UNKNOWN_SYSTEM_VARIABLE, system_variable_key, xml_text
+                self.notifications.record(
+                    NotificationOutcome.UNKNOWN_SYSTEM_VARIABLE,
+                    system_variable_key,
+                    xml_text,
                 )
                 return
             _LOGGER.debug("System variable notification: %s", system_variable_key)
+            self.notifications.record(
+                NotificationOutcome.HANDLED, system_variable_key, xml_text
+            )
             async_dispatcher_send(
                 self._hass,
                 system_variable_signal(self._entry.entry_id),
@@ -621,7 +643,9 @@ class LifedomusMonitor:
 
         if not device_key or not PATTERN_DEVICE_KEY.fullmatch(device_key):
             _LOGGER.debug("State ignored (invalid or missing device_key)")
-            self.ignored.record(IgnoredReason.INVALID_DEVICE_KEY, clsid, xml_text)
+            self.notifications.record(
+                NotificationOutcome.INVALID_DEVICE_KEY, clsid, xml_text
+            )
             return
 
         _LOGGER.debug("Notification: %s -> %s", clsid, device_key)
@@ -631,9 +655,12 @@ class LifedomusMonitor:
             for coordinator in self._entry.runtime_data.coordinators
         ):
             _LOGGER.debug("State ignored (device %s unknown)", device_key)
-            self.ignored.record(IgnoredReason.UNKNOWN_DEVICE, device_key, xml_text)
+            self.notifications.record(
+                NotificationOutcome.UNKNOWN_DEVICE, device_key, xml_text
+            )
             return
 
+        self.notifications.record(NotificationOutcome.HANDLED, device_key, xml_text)
         if (refresher := self._refreshers.get(device_key)) is None:
             refresher = self._refreshers[device_key] = Debouncer(
                 self._hass,

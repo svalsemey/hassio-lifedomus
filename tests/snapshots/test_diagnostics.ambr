@@ -484,34 +484,34 @@
       'monitor_connected': False,
       'version': '5.2.1',
     }),
-    'unsupported': dict({
-      'device_types': dict({
-        'CLSID-DEVC-A-VE04': dict({
-          'actions': list([
-            'CLSID-DEVC-PROP-VENTILATION-SPEED/CLSID-ACTION-VALUE',
-            'CLSID-DEVC-PROP-VENTILATION-SW/CLSID-ACTION-ON',
-          ]),
-          'devices': list([
-            'DEVC_00000000000000000000000000000001001',
-          ]),
-          'model': 'Mechanical extract ventilation',
-          'states': list([
-            'CLSID-STATE-ON',
-            'CLSID-STATE-VALUE',
-          ]),
-        }),
-        'CLSID-DEVC-M-CP01': dict({
-          'actions': list([
-          ]),
-          'devices': list([
-            'DEVC_00000000000000000000000000000000602',
-          ]),
-          'model': None,
-          'states': list([
-          ]),
-        }),
+    'monitor_notifications': dict({
+    }),
+    'raw_unknown_device_states': dict({
+    }),
+    'unsupported_device_types': dict({
+      'CLSID-DEVC-A-VE04': dict({
+        'actions': list([
+          'CLSID-DEVC-PROP-VENTILATION-SPEED/CLSID-ACTION-VALUE',
+          'CLSID-DEVC-PROP-VENTILATION-SW/CLSID-ACTION-ON',
+        ]),
+        'devices': list([
+          'DEVC_00000000000000000000000000000001001',
+        ]),
+        'model': 'Mechanical extract ventilation',
+        'states': list([
+          'CLSID-STATE-ON',
+          'CLSID-STATE-VALUE',
+        ]),
       }),
-      'monitor_ignored': dict({
+      'CLSID-DEVC-M-CP01': dict({
+        'actions': list([
+        ]),
+        'devices': list([
+          'DEVC_00000000000000000000000000000000602',
+        ]),
+        'model': None,
+        'states': list([
+        ]),
       }),
     }),
   })

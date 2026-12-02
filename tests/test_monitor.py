@@ -18,9 +18,9 @@ from custom_components.lifedomus.const import (
     LD_MONITOR_TUNNEL_PORT,
 )
 from custom_components.lifedomus.monitor import (
-    IGNORED_FRAME_MAX_CHARS,
-    IGNORED_FRAMES_PER_KIND,
-    IGNORED_MAX_KINDS,
+    NOTIFICATION_FRAME_MAX_CHARS,
+    NOTIFICATION_FRAMES_PER_KIND,
+    NOTIFICATION_MAX_KINDS,
     REFRESH_COOLDOWN_S,
     RX_MAX_BUFFER_BYTES,
 )
@@ -470,14 +470,13 @@ async def test_large_frames(
     assert _refreshed(gateway) == [LAUNDRY, GARDEN, KITCHEN]
 
 
-async def _async_ignored_notifications(
+async def _async_diagnostics(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     entry: MockConfigEntry,
 ) -> dict[str, Any]:
-    """Return the notifications ignored by the monitor, as reported by the diagnostics."""
-    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
-    return diagnostics["unsupported"]["monitor_ignored"]
+    """Return the config entry diagnostics."""
+    return await get_diagnostics_for_config_entry(hass, hass_client, entry)
 
 
 async def test_ignored_notifications(
@@ -505,7 +504,8 @@ async def test_ignored_notifications(
     )
     await hass.async_block_till_done()
 
-    assert await _async_ignored_notifications(hass, hass_client, init_integration) == {
+    diagnostics = await _async_diagnostics(hass, hass_client, init_integration)
+    assert diagnostics["monitor_notifications"] == {
         "malformed": {"-": {"count": 1, "frames": [malformed]}},
         "not_state": {"Event": {"count": 1, "frames": [other_root]}},
         "unaccepted_state": {
@@ -538,29 +538,96 @@ async def test_ignored_notifications_bounded(
     ssh: FakeSSH,
     init_integration: MockConfigEntry,
 ) -> None:
-    """Test that the record of ignored notifications keeps a bounded size."""
+    """Test that the notification log keeps a bounded size."""
     ssh.channel.feed(
         *(
             _state(LAUNDRY, f"CLSID-STATE-UNKNOWN-{index}")
-            for index in range(IGNORED_MAX_KINDS + 5)
+            for index in range(NOTIFICATION_MAX_KINDS + 5)
         ),
         *(
             _state(LAUNDRY, "CLSID-STATE-UNKNOWN-0", f' pad="{"x" * 2000}"')
-            for _ in range(IGNORED_FRAMES_PER_KIND)
+            for _ in range(NOTIFICATION_FRAMES_PER_KIND)
         ),
     )
     await hass.async_block_till_done()
 
-    ignored = await _async_ignored_notifications(hass, hass_client, init_integration)
+    diagnostics = await _async_diagnostics(hass, hass_client, init_integration)
 
-    kinds = ignored["unaccepted_state"]
-    assert len(kinds) == IGNORED_MAX_KINDS + 1
+    kinds = diagnostics["monitor_notifications"]["unaccepted_state"]
+    assert len(kinds) == NOTIFICATION_MAX_KINDS + 1
     assert kinds["other"]["count"] == 5
-    assert len(kinds["other"]["frames"]) == IGNORED_FRAMES_PER_KIND
-    assert kinds["CLSID-STATE-UNKNOWN-0"]["count"] == IGNORED_FRAMES_PER_KIND + 1
+    assert len(kinds["other"]["frames"]) == NOTIFICATION_FRAMES_PER_KIND
+    assert kinds["CLSID-STATE-UNKNOWN-0"]["count"] == NOTIFICATION_FRAMES_PER_KIND + 1
     assert [len(frame) for frame in kinds["CLSID-STATE-UNKNOWN-0"]["frames"]] == [
-        IGNORED_FRAME_MAX_CHARS
-    ] * IGNORED_FRAMES_PER_KIND
+        NOTIFICATION_FRAME_MAX_CHARS
+    ] * NOTIFICATION_FRAMES_PER_KIND
+
+
+async def test_handled_and_discarded(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that handled notifications and discarded bytes are logged with their raw content."""
+    variable = "CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP"
+    variable_frame = (
+        f'<State clsid="CLSID-STATE-VALUE" system_variable_key="{variable}"/>'
+    )
+    ssh.channel.feed(
+        b"Event: scene 3 pressed\n" + _state(LAUNDRY),
+        b"\n<> " + variable_frame.encode(),
+        b"<State " + b"x" * RX_MAX_BUFFER_BYTES,
+    )
+    await hass.async_block_till_done()
+
+    notifications = (await _async_diagnostics(hass, hass_client, init_integration))[
+        "monitor_notifications"
+    ]
+
+    assert notifications["handled"] == {
+        LAUNDRY: {"count": 1, "frames": [_state(LAUNDRY).decode()]},
+        variable: {"count": 1, "frames": [variable_frame]},
+    }
+    discarded = notifications["discarded"]
+    assert discarded["noise"] == {
+        "count": 3,
+        "frames": ["Event: scene 3 pressed", "<", ">"],
+    }
+    assert discarded["overflow"]["count"] == 1
+    assert discarded["overflow"]["frames"][0].startswith("<State xxx")
+
+
+async def test_unknown_device_described(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a notified device of an unlisted category is described by its state."""
+    transmitter = "DEVC_00000000000000000000000000000001101"
+    state = (
+        f"<return><device_key>{transmitter}</device_key>"
+        "<device_clsid>CLSID-DEVC-X-TX01</device_clsid><label>Hall switch</label>"
+        "<states><state><state_clsid>CLSID-STATE-SCENE</state_clsid>"
+        "<type>NUMERIC</type><values><value><index>0</index><value>1</value>"
+        "</value></values></state></states></return>"
+    )
+    gateway.set(DEVICE_STATE, state)
+    ssh.channel.feed(_state(transmitter, "CLSID-STATE-VALUE"))
+    await hass.async_block_till_done()
+
+    diagnostics = await _async_diagnostics(hass, hass_client, init_integration)
+
+    assert "CLSID-DEVC-X-TX01" in diagnostics["raw_unknown_device_states"][transmitter]
+    assert diagnostics["unsupported_device_types"]["CLSID-DEVC-X-TX01"] == {
+        "model": None,
+        "devices": [transmitter],
+        "states": ["CLSID-STATE-SCENE"],
+        "actions": [],
+    }
 
 
 async def test_reconnection(
