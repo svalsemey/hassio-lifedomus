@@ -82,6 +82,8 @@ DEVICE_FIXTURES = {
     LdDeviceCategory.MEASURE_SENSOR: "devices_sensor.xml",
     LdDeviceCategory.SURVEILLANCE_DETECTOR: "devices_detector.xml",
     LdDeviceCategory.SURVEILLANCE_PROTECTION: "devices_alarm.xml",
+    # Category not supported by the integration, reported by the diagnostics.
+    LdDeviceCategory.ACTUATOR_VENTILATION: "devices_ventilation.xml",
 }
 
 

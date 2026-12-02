@@ -475,7 +475,7 @@
       'label': 'Home',
       'name': 'Home',
       'password': '**REDACTED**',
-      'site_key': '**REDACTED**',
+      'site_key': 'SITE_00000000000000000000000000000000001',
       'user_key': '**REDACTED**',
       'uuid': '**REDACTED**',
       'version': '5.2.1',
@@ -483,6 +483,36 @@
     'gateway': dict({
       'monitor_connected': False,
       'version': '5.2.1',
+    }),
+    'unsupported': dict({
+      'device_types': dict({
+        'CLSID-DEVC-A-VE04': dict({
+          'actions': list([
+            'CLSID-DEVC-PROP-VENTILATION-SPEED/CLSID-ACTION-VALUE',
+            'CLSID-DEVC-PROP-VENTILATION-SW/CLSID-ACTION-ON',
+          ]),
+          'devices': list([
+            'DEVC_00000000000000000000000000000001001',
+          ]),
+          'model': 'Mechanical extract ventilation',
+          'states': list([
+            'CLSID-STATE-ON',
+            'CLSID-STATE-VALUE',
+          ]),
+        }),
+        'CLSID-DEVC-M-CP01': dict({
+          'actions': list([
+          ]),
+          'devices': list([
+            'DEVC_00000000000000000000000000000000602',
+          ]),
+          'model': None,
+          'states': list([
+          ]),
+        }),
+      }),
+      'monitor_ignored': dict({
+      }),
     }),
   })
 # ---

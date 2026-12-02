@@ -17,7 +17,13 @@ from custom_components.lifedomus.const import (
     LD_MONITOR_SSH_USER,
     LD_MONITOR_TUNNEL_PORT,
 )
-from custom_components.lifedomus.monitor import REFRESH_COOLDOWN_S, RX_MAX_BUFFER_BYTES
+from custom_components.lifedomus.monitor import (
+    IGNORED_FRAME_MAX_CHARS,
+    IGNORED_FRAMES_PER_KIND,
+    IGNORED_MAX_KINDS,
+    REFRESH_COOLDOWN_S,
+    RX_MAX_BUFFER_BYTES,
+)
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import (
@@ -25,6 +31,8 @@ from pytest_homeassistant.common import (
     async_fire_time_changed,
     async_load_fixture,
 )
+from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, Platform
@@ -460,6 +468,99 @@ async def test_large_frames(
     await hass.async_block_till_done()
 
     assert _refreshed(gateway) == [LAUNDRY, GARDEN, KITCHEN]
+
+
+async def _async_ignored_notifications(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    entry: MockConfigEntry,
+) -> dict[str, Any]:
+    """Return the notifications ignored by the monitor, as reported by the diagnostics."""
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    return diagnostics["unsupported"]["monitor_ignored"]
+
+
+async def test_ignored_notifications(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that ignored notifications are grouped per reason and kind, with their redacted raw frames."""
+    unknown_device = "DEVC_00000000000000000000000000000000999"
+    malformed = f'<State clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"><a></State>'
+    other_root = f'<Event clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"/>'
+    unaccepted = _state(STUDIO, "CLSID-STATE-UNKNOWN", f' url="https://{HOST}/"')
+    variable = (
+        '<State clsid="CLSID-STATE-VALUE" system_variable_key="CLSID-SYSTEM-OTHER"/>'
+    )
+    ssh.channel.feed(
+        malformed.encode(),
+        other_root.encode(),
+        unaccepted,
+        variable.encode(),
+        _state("DEVC_1"),
+        _state(unknown_device),
+        _state(unknown_device, "CLSID-STATE-VALUE"),
+    )
+    await hass.async_block_till_done()
+
+    assert await _async_ignored_notifications(hass, hass_client, init_integration) == {
+        "malformed": {"-": {"count": 1, "frames": [malformed]}},
+        "not_state": {"Event": {"count": 1, "frames": [other_root]}},
+        "unaccepted_state": {
+            "CLSID-STATE-UNKNOWN": {
+                "count": 1,
+                "frames": [unaccepted.decode().replace(HOST, "**REDACTED**")],
+            }
+        },
+        "unknown_system_variable": {
+            "CLSID-SYSTEM-OTHER": {"count": 1, "frames": [variable]}
+        },
+        "invalid_device_key": {
+            "CLSID-STATE-LIGHT": {"count": 1, "frames": [_state("DEVC_1").decode()]}
+        },
+        "unknown_device": {
+            unknown_device: {
+                "count": 2,
+                "frames": [
+                    _state(unknown_device).decode(),
+                    _state(unknown_device, "CLSID-STATE-VALUE").decode(),
+                ],
+            }
+        },
+    }
+
+
+async def test_ignored_notifications_bounded(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that the record of ignored notifications keeps a bounded size."""
+    ssh.channel.feed(
+        *(
+            _state(LAUNDRY, f"CLSID-STATE-UNKNOWN-{index}")
+            for index in range(IGNORED_MAX_KINDS + 5)
+        ),
+        *(
+            _state(LAUNDRY, "CLSID-STATE-UNKNOWN-0", f' pad="{"x" * 2000}"')
+            for _ in range(IGNORED_FRAMES_PER_KIND)
+        ),
+    )
+    await hass.async_block_till_done()
+
+    ignored = await _async_ignored_notifications(hass, hass_client, init_integration)
+
+    kinds = ignored["unaccepted_state"]
+    assert len(kinds) == IGNORED_MAX_KINDS + 1
+    assert kinds["other"]["count"] == 5
+    assert len(kinds["other"]["frames"]) == IGNORED_FRAMES_PER_KIND
+    assert kinds["CLSID-STATE-UNKNOWN-0"]["count"] == IGNORED_FRAMES_PER_KIND + 1
+    assert [len(frame) for frame in kinds["CLSID-STATE-UNKNOWN-0"]["frames"]] == [
+        IGNORED_FRAME_MAX_CHARS
+    ] * IGNORED_FRAMES_PER_KIND
 
 
 async def test_reconnection(

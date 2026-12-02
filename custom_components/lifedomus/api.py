@@ -495,16 +495,22 @@ class LifedomusApi:
         params: Mapping[str, object] | None = None,
     ) -> list[Element]:
         """Perform a gateway request and return the <return> elements of the SOAP body."""
-        text = await self.async_request_text(namespace, action, params)
+        return self.parse_returns(
+            await self.async_request_text(namespace, action, params),
+            f"{namespace}/{action}",
+        )
+
+    def parse_returns(self, text: str, source: str) -> list[Element]:
+        """Return the <return> elements of the SOAP body of a response from source."""
         try:
             root = ET.fromstring(text)
         except ET.ParseError as err:
             raise LifedomusApiError(
-                f"Invalid XML from {namespace}/{action} on {self._host}: {err}"
+                f"Invalid XML from {source} on {self._host}: {err}"
             ) from err
         if (body_el := root.find(f"{{{SOAP_NAMESPACE}}}Body")) is None:
             raise LifedomusApiError(
-                f"SOAP Body not found in XML from {namespace}/{action} on {self._host}"
+                f"SOAP Body not found in XML from {source} on {self._host}"
             )
         return body_el.findall(".//return")
 

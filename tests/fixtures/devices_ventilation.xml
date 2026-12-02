@@ -1,0 +1,17 @@
+<return>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000001001</device_key>
+    <device_clsid>CLSID-DEVC-A-VE04</device_clsid>
+    <room_label>Bathroom</room_label>
+    <category_clsid>CLSID-DEVC-A-VE</category_clsid>
+    <label>Bathroom</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-VALUE</state_clsid><type>NUMERIC</type><values><value><index>0</index><value>2</value><description></description><unit></unit></value></values></state>
+      <state><state_clsid>CLSID-STATE-ON</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description><unit></unit></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-VENTILATION-SPEED</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-VENTILATION-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid></action>
+    </actions>
+  </device>
+</return>

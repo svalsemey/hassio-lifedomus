@@ -11,11 +11,17 @@ coordinators, which expose async_fetch_device_snapshot() helpers.
 
 The SSH host key of the gateway is recorded on the first connection and
 required afterwards; another key stops the monitor and raises a repair issue.
+
+Ignored notifications are counted, and the last raw frames of each kind kept,
+so that diagnostics reveal the states and devices not supported yet.
 """
 
 import asyncio
-from collections.abc import Coroutine
+from collections import deque
+from collections.abc import Callable, Coroutine
 from contextlib import suppress
+from dataclasses import dataclass, field
+from enum import StrEnum
 from functools import partial
 import logging
 from typing import Any, Final, cast
@@ -102,6 +108,75 @@ RX_MAX_BUFFER_BYTES: Final[int] = 2_000_000
 # Minimum delay between two refreshes of a device; the notifications received
 # meanwhile are merged into a single refresh at the end of the delay.
 REFRESH_COOLDOWN_S: Final[float] = 0.4
+# Bounds of the record of ignored notifications.
+IGNORED_MAX_KINDS: Final[int] = 100
+IGNORED_FRAMES_PER_KIND: Final[int] = 5
+IGNORED_FRAME_MAX_CHARS: Final[int] = 1000
+
+
+class IgnoredReason(StrEnum):
+    """Reason why a notification is ignored."""
+
+    MALFORMED = "malformed"
+    NOT_STATE = "not_state"
+    UNACCEPTED_STATE = "unaccepted_state"
+    UNKNOWN_SYSTEM_VARIABLE = "unknown_system_variable"
+    INVALID_DEVICE_KEY = "invalid_device_key"
+    UNKNOWN_DEVICE = "unknown_device"
+
+
+@dataclass(slots=True)
+class _IgnoredKind:
+    """Count and last raw frames of a kind of ignored notification."""
+
+    count: int = 0
+    frames: deque[str] = field(
+        default_factory=lambda: deque(maxlen=IGNORED_FRAMES_PER_KIND)
+    )
+
+
+class IgnoredNotifications:
+    """Bounded record of the notifications ignored since the monitor started.
+
+    Notifications are grouped per reason and kind: the root element for other
+    roots, the system variable key for unknown variables, the device key for
+    unknown devices, and the state CLSID otherwise. Each kind keeps its count
+    and its last IGNORED_FRAMES_PER_KIND raw frames, truncated to
+    IGNORED_FRAME_MAX_CHARS. Past IGNORED_MAX_KINDS distinct kinds, new ones
+    are grouped as 'other'.
+    """
+
+    def __init__(self) -> None:
+        """Initialize an empty record."""
+        self._kinds: dict[IgnoredReason, dict[str, _IgnoredKind]] = {}
+
+    def record(self, reason: IgnoredReason, kind: str, frame: str) -> None:
+        """Count an ignored notification and keep its raw frame."""
+        kinds = self._kinds.setdefault(reason, {})
+        kind = kind or "-"
+        if (
+            kind not in kinds
+            and sum(map(len, self._kinds.values())) >= IGNORED_MAX_KINDS
+        ):
+            kind = "other"
+        ignored = kinds.setdefault(kind, _IgnoredKind())
+        ignored.count += 1
+        ignored.frames.append(frame[:IGNORED_FRAME_MAX_CHARS])
+
+    def as_dict(
+        self, redact: Callable[[str], str]
+    ) -> dict[str, dict[str, dict[str, Any]]]:
+        """Return the count and last frames of each kind per reason, frames passed to redact."""
+        return {
+            reason: {
+                kind: {
+                    "count": ignored.count,
+                    "frames": [redact(frame) for frame in ignored.frames],
+                }
+                for kind, ignored in kinds.items()
+            }
+            for reason, kinds in self._kinds.items()
+        }
 
 
 class LifedomusMonitor:
@@ -128,6 +203,7 @@ class LifedomusMonitor:
 
         # Per-device refresh debouncers, created on the first notification
         self._refreshers: dict[str, Debouncer[Coroutine[Any, Any, None]]] = {}
+        self.ignored = IgnoredNotifications()
 
         # Incremental receive buffer used to frame complete XML documents
         self._rx_buf: bytearray = bytearray()
@@ -504,15 +580,19 @@ class LifedomusMonitor:
         - 'clsid' must be in ACCEPTED_STATE_CLSIDS.
         - 'device_key' must match PATTERN_DEVICE_KEY, or 'system_variable_key' must be valid.
         - On success, schedule the refresh of this device if a coordinator knows it.
+
+        Every ignored notification is recorded in self.ignored.
         """
         try:
             root = ET.fromstring(xml_text)
         except ET.ParseError as err:
             _LOGGER.debug("Skipping malformed XML frame: %s", err)
+            self.ignored.record(IgnoredReason.MALFORMED, "", xml_text)
             return
 
         if root.tag != "State":
             _LOGGER.debug("XML frame ignored (root element is not <State/>)")
+            self.ignored.record(IgnoredReason.NOT_STATE, root.tag, xml_text)
             return
 
         clsid = root.attrib.get("clsid", "")
@@ -521,9 +601,16 @@ class LifedomusMonitor:
 
         if clsid not in ACCEPTED_STATE_CLSIDS:
             _LOGGER.debug("State ignored (clsid %s not accepted)", clsid)
+            self.ignored.record(IgnoredReason.UNACCEPTED_STATE, clsid, xml_text)
             return
 
-        if system_variable_key in LD_CLSID_SYSTEM_VARIABLES:
+        if system_variable_key:
+            if system_variable_key not in LD_CLSID_SYSTEM_VARIABLES:
+                _LOGGER.debug("System variable %s unknown", system_variable_key)
+                self.ignored.record(
+                    IgnoredReason.UNKNOWN_SYSTEM_VARIABLE, system_variable_key, xml_text
+                )
+                return
             _LOGGER.debug("System variable notification: %s", system_variable_key)
             async_dispatcher_send(
                 self._hass,
@@ -534,6 +621,7 @@ class LifedomusMonitor:
 
         if not device_key or not PATTERN_DEVICE_KEY.fullmatch(device_key):
             _LOGGER.debug("State ignored (invalid or missing device_key)")
+            self.ignored.record(IgnoredReason.INVALID_DEVICE_KEY, clsid, xml_text)
             return
 
         _LOGGER.debug("Notification: %s -> %s", clsid, device_key)
@@ -543,6 +631,7 @@ class LifedomusMonitor:
             for coordinator in self._entry.runtime_data.coordinators
         ):
             _LOGGER.debug("State ignored (device %s unknown)", device_key)
+            self.ignored.record(IgnoredReason.UNKNOWN_DEVICE, device_key, xml_text)
             return
 
         if (refresher := self._refreshers.get(device_key)) is None:

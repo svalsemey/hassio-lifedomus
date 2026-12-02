@@ -52,7 +52,7 @@ async def test_raw_responses_redacted(
     init_integration: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Test that echoed identifiers are blanked and failed requests reported."""
+    """Test that echoed identifiers are blanked, except the site key, and failed requests reported."""
     gateway.set(
         f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_LIGHT}",
         HTTPStatus.SERVICE_UNAVAILABLE,
@@ -75,11 +75,11 @@ async def test_raw_responses_redacted(
     )
 
     dump = json.dumps(diagnostics)
-    assert not any(
-        secret in dump for secret in (SITE_KEY, USER_KEY, HOST, UUID, PASSWORD)
-    )
+    assert not any(secret in dump for secret in (USER_KEY, HOST, UUID, PASSWORD))
     raw = diagnostics["raw_devices_by_category"]
-    assert raw["AUTOMATION_SCENES"].count(REDACTED) == 4
+    assert raw["AUTOMATION_SCENES"].count(REDACTED) == 3
+    assert f"<site_key>{SITE_KEY}</site_key>" in raw["AUTOMATION_SCENES"]
+    assert diagnostics["entry"]["site_key"] == SITE_KEY
     # Digits unrelated to a secret stay readable, even when they contain one.
     assert f"<value>{ALARM_CODE}0</value>" in raw["AUTOMATION_SCENES"]
     assert raw["AUTOMATION_IO"].startswith("ERROR: HTTP 503")

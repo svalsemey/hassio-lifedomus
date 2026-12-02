@@ -3,18 +3,21 @@
 Config entry diagnostics include the redacted entry, the gateway version and
 push monitor status, the refresh state and parsed snapshots of every
 coordinator, and the raw XML returned by Mobile/GetDevicesFromCatg for each
-device category. Device diagnostics include the snapshots and the raw
-Mobile/GetDeviceState response of one device; the hub device yields the
-config entry diagnostics.
+device category. They also report what the integration does not support yet:
+the gateway devices without Home Assistant device, grouped by type with their
+states and actions, and the notifications ignored by the push monitor. Device
+diagnostics include the snapshots and the raw Mobile/GetDeviceState response of
+one device; the hub device yields the config entry diagnostics.
 """
 
 from collections.abc import Mapping
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
+from functools import partial
 from typing import Any, Final
 
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntry
+from homeassistant.helpers import device_registry as dr
 
 from .api import LifedomusApiError
 from .const import (
@@ -22,11 +25,11 @@ from .const import (
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
     CONF_PASSWORD,
-    CONF_SITE_KEY,
     CONF_SSH_HOST_KEY,
     CONF_USER_KEY,
     CONF_UUID,
     DOMAIN,
+    LD_CLSID_DEVICE_CATEGORIES,
     LdDeviceCategory,
 )
 from .coordinator import LdCoordinator
@@ -38,7 +41,6 @@ TO_REDACT: Final[frozenset[str]] = frozenset(
         CONF_CERTIFICATE_FINGERPRINT,
         CONF_HOST,
         CONF_PASSWORD,
-        CONF_SITE_KEY,
         CONF_SSH_HOST_KEY,
         CONF_USER_KEY,
         CONF_UUID,
@@ -46,13 +48,28 @@ TO_REDACT: Final[frozenset[str]] = frozenset(
 )
 # Entry values the gateway may echo in its responses and error messages. The
 # password and the alarm code are never returned; blanking them in raw text
-# would only mangle unrelated digits.
-RAW_TEXT_REDACT: Final[tuple[str, ...]] = (
-    CONF_HOST,
-    CONF_SITE_KEY,
-    CONF_USER_KEY,
-    CONF_UUID,
-)
+# would only mangle unrelated digits. The site key identifies a site of the
+# gateway, like room keys, and is kept readable.
+RAW_TEXT_REDACT: Final[tuple[str, ...]] = (CONF_HOST, CONF_USER_KEY, CONF_UUID)
+
+
+@dataclass(slots=True)
+class _UnsupportedDeviceType:
+    """Devices of a type without Home Assistant device, with their states and actions."""
+
+    model: str | None
+    devices: list[str] = field(default_factory=list)
+    states: set[str] = field(default_factory=set)
+    actions: set[str] = field(default_factory=set)
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the type description with sorted states and actions."""
+        return {
+            "model": self.model,
+            "devices": self.devices,
+            "states": sorted(self.states),
+            "actions": sorted(self.actions),
+        }
 
 
 async def _async_raw_response(
@@ -78,6 +95,52 @@ def _redact_text(entry: LifedomusConfigEntry, text: str) -> str:
     return text
 
 
+def _unsupported_device_types(
+    hass: HomeAssistant,
+    entry: LifedomusConfigEntry,
+    raw_devices: Mapping[LdDeviceCategory, str],
+) -> dict[str, dict[str, Any]]:
+    """Describe, per type, the gateway devices without Home Assistant device.
+
+    Each type gives its model name when known, its device keys, and the state
+    CLSIDs and property/action CLSID pairs of its devices. Responses that are
+    not valid SOAP, such as request errors, are skipped.
+    """
+    api = entry.runtime_data.api
+    device_registry = dr.async_get(hass)
+    types: dict[str, _UnsupportedDeviceType] = {}
+    for category, text in raw_devices.items():
+        try:
+            returns = api.parse_returns(text, f"Mobile/GetDevicesFromCatg/{category}")
+        except LifedomusApiError:
+            continue
+        for dev_el in (dev_el for ret in returns for dev_el in ret.findall("device")):
+            if not (device_key := api.txt("device_key", dev_el)) or (
+                device_registry.async_get_device(identifiers={(DOMAIN, device_key)})
+            ):
+                continue
+            device_clsid = api.txt("device_clsid", dev_el)
+            device_type = types.setdefault(
+                device_clsid,
+                _UnsupportedDeviceType(
+                    LD_CLSID_DEVICE_CATEGORIES.get(category, {}).get(device_clsid)
+                ),
+            )
+            device_type.devices.append(device_key)
+            device_type.states.update(
+                api.txt("state_clsid", st_el)
+                for st_el in dev_el.findall("./states/state")
+            )
+            device_type.actions.update(
+                f"{api.txt('prop_clsid', action_el)}/{api.txt('action_clsid', action_el)}"
+                for action_el in dev_el.findall("./actions/action")
+            )
+    return {
+        device_clsid: device_type.as_dict()
+        for device_clsid, device_type in sorted(types.items())
+    }
+
+
 def _coordinator_diagnostics(
     entry: LifedomusConfigEntry, coordinator: LdCoordinator[Any]
 ) -> dict[str, Any]:
@@ -98,6 +161,12 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     runtime = entry.runtime_data
+    raw_devices = {
+        category: await _async_raw_response(
+            entry, "Mobile", "GetDevicesFromCatg", {"category_clsid": category}
+        )
+        for category in LdDeviceCategory
+    }
     return {
         "entry": async_redact_data(entry.data, TO_REDACT),
         "gateway": {
@@ -109,16 +178,19 @@ async def async_get_config_entry_diagnostics(
             for coordinator in runtime.coordinators
         },
         "raw_devices_by_category": {
-            category.name: await _async_raw_response(
-                entry, "Mobile", "GetDevicesFromCatg", {"category_clsid": category}
-            )
-            for category in LdDeviceCategory
+            category.name: text for category, text in raw_devices.items()
+        },
+        "unsupported": {
+            "device_types": _unsupported_device_types(hass, entry, raw_devices),
+            "monitor_ignored": runtime.monitor.ignored.as_dict(
+                partial(_redact_text, entry)
+            ),
         },
     }
 
 
 async def async_get_device_diagnostics(
-    hass: HomeAssistant, entry: LifedomusConfigEntry, device: DeviceEntry
+    hass: HomeAssistant, entry: LifedomusConfigEntry, device: dr.DeviceEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a device; the hub device yields the entry diagnostics."""
     runtime = entry.runtime_data

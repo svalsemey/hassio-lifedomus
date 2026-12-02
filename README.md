@@ -32,7 +32,7 @@ Ready-to-use automations are given in [Examples](#examples).
 - Per-site and per-user selection with authentication
 - Optional 6-digit alarm access code management (with verification and reconfigure flow)
 - Reauthentication flow when the gateway rejects the stored password, and reconfiguration flow to change the gateway host
-- Diagnostics download (config entry and per device) including the raw XML returned by the gateway
+- Diagnostics download (config entry and per device) including the raw XML returned by the gateway, and a report of the devices and push notifications not supported yet
 - Gateway identity pinning: the TLS certificate and SSH host key of the gateway are recorded on first contact and required afterwards, with a repair flow to accept the new identity of a reset or replaced gateway
 - Manual removal of devices no longer reported by the gateway
 - Local push (SSH tunnel + XML dispatcher) to minimize polling where possible
@@ -382,6 +382,12 @@ actions:
   - Enable debug logging for the integration to assist diagnosis.
 - Reporting a problem:
   - Download the diagnostics (Settings → Devices & services → Lifedomus → ⋮ → *Download diagnostics*, or from a device page) and attach the file to the issue; secrets, the gateway IP address, its UUID and its identity (certificate fingerprint and SSH host key) are redacted, including inside the raw XML and error messages.
+- Requesting support for a device or a state:
+  - The `unsupported` section of the config entry diagnostics lists what the integration does not handle yet:
+    - `device_types`: the gateway devices that have no device in Home Assistant, grouped by type, with the model name when known, the device keys, and the states and actions of these devices;
+    - `monitor_ignored`: the push notifications ignored since the last start, grouped per reason (malformed frame, other root element, state not handled, unknown system variable, invalid device key, unknown device) and per kind (state, system variable or device concerned), each with its count and its last 5 raw frames.
+  - To capture notifications, download the diagnostics after the device concerned has changed state, for example after using it from its own remote or from the Lifedomus app.
+  - Open a feature request and attach the diagnostics; device and room labels are not part of this section.
 
 Example logger configuration in Home Assistant:
 ```yaml
