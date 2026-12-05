@@ -95,7 +95,9 @@
       "cannot_connect": "Kunne ikke oprette forbindelse til gatewayen.",
       "invalid_alarm_code": "Ugyldig alarmkode (6 cifre krævet).",
       "invalid_auth": "Ugyldig godkendelse.",
-      "no_site_configured": "Intet site konfigureret på denne gateway."
+      "no_site_configured": "Intet site konfigureret på denne gateway.",
+      "invalid_response": "Gatewayen besvarede anmodningen {request} med et svar, som integrationen ikke kan læse.",
+      "request_timeout": "Gatewayen accepterede forbindelsen, men besvarede ikke anmodningen {request} inden for {timeout} sekunder."
     },
     "abort": {
       "already_configured": "Dette site er allerede konfigureret.",

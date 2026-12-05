@@ -95,7 +95,9 @@
       "cannot_connect": "Verbindung zum Gateway fehlgeschlagen.",
       "invalid_alarm_code": "Ungültiger Alarmcode (6 Ziffern erforderlich).",
       "invalid_auth": "Ungültige Authentifizierung.",
-      "no_site_configured": "Auf diesem Gateway ist kein Standort konfiguriert."
+      "no_site_configured": "Auf diesem Gateway ist kein Standort konfiguriert.",
+      "invalid_response": "Das Gateway hat die Anfrage {request} mit einer Antwort beantwortet, die die Integration nicht lesen kann.",
+      "request_timeout": "Das Gateway hat die Verbindung angenommen, aber die Anfrage {request} nicht innerhalb von {timeout} Sekunden beantwortet."
     },
     "abort": {
       "already_configured": "Dieser Standort ist bereits konfiguriert.",

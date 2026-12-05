@@ -95,7 +95,9 @@
       "cannot_connect": "فشل الاتصال بالبوابة.",
       "invalid_alarm_code": "رمز إنذار غير صالح (مطلوب 6 أرقام).",
       "invalid_auth": "مصادقة غير صالحة.",
-      "no_site_configured": "لا يوجد موقع مهيأ على هذه البوابة."
+      "no_site_configured": "لا يوجد موقع مهيأ على هذه البوابة.",
+      "invalid_response": "ردّت البوابة على الطلب {request} باستجابة لا يستطيع التكامل قراءتها.",
+      "request_timeout": "قبلت البوابة الاتصال، لكنها لم تردّ على الطلب {request} خلال {timeout} ثانية."
     },
     "abort": {
       "already_configured": "تم تهيئة هذا الموقع مسبقًا.",

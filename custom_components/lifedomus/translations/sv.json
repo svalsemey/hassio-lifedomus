@@ -95,7 +95,9 @@
       "cannot_connect": "Det gick inte att ansluta till gatewayen.",
       "invalid_alarm_code": "Ogiltig larmkod (6 siffror krävs).",
       "invalid_auth": "Ogiltig autentisering.",
-      "no_site_configured": "Ingen plats konfigurerad på denna gateway."
+      "no_site_configured": "Ingen plats konfigurerad på denna gateway.",
+      "invalid_response": "Gatewayen besvarade begäran {request} med ett svar som integrationen inte kan läsa.",
+      "request_timeout": "Gatewayen accepterade anslutningen men besvarade inte begäran {request} inom {timeout} sekunder."
     },
     "abort": {
       "already_configured": "Denna plats är redan konfigurerad.",

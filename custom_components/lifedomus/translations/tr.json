@@ -95,7 +95,9 @@
       "cannot_connect": "Ağ geçidine bağlanılamadı.",
       "invalid_alarm_code": "Geçersiz alarm kodu (6 hane gerekli).",
       "invalid_auth": "Geçersiz kimlik doğrulama.",
-      "no_site_configured": "Bu ağ geçidinde yapılandırılmış bir site yok."
+      "no_site_configured": "Bu ağ geçidinde yapılandırılmış bir site yok.",
+      "invalid_response": "Ağ geçidi {request} isteğine entegrasyonun okuyamadığı bir yanıt verdi.",
+      "request_timeout": "Ağ geçidi bağlantıyı kabul etti ancak {request} isteğini {timeout} saniye içinde yanıtlamadı."
     },
     "abort": {
       "already_configured": "Bu site zaten yapılandırılmış.",

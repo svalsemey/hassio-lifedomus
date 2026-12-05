@@ -95,7 +95,9 @@
       "cannot_connect": "Nie udało się połączyć z bramką.",
       "invalid_alarm_code": "Nieprawidłowy kod alarmu (wymagane 6 cyfr).",
       "invalid_auth": "Nieprawidłowe uwierzytelnienie.",
-      "no_site_configured": "Na tej bramce nie skonfigurowano żadnej witryny."
+      "no_site_configured": "Na tej bramce nie skonfigurowano żadnej witryny.",
+      "invalid_response": "Bramka odpowiedziała na żądanie {request} odpowiedzią, której integracja nie potrafi odczytać.",
+      "request_timeout": "Bramka przyjęła połączenie, ale nie odpowiedziała na żądanie {request} w ciągu {timeout} s."
     },
     "abort": {
       "already_configured": "Ta witryna jest już skonfigurowana.",

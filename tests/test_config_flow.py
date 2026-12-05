@@ -178,10 +178,29 @@ async def test_user_flow_gateway_errors(
 
 
 @pytest.mark.parametrize(
-    ("key", "response", "error"),
+    ("key", "response", "error", "placeholders"),
     [
-        ("Account/GetUUID", HTTPStatus.SERVICE_UNAVAILABLE, "cannot_connect"),
-        ("Site/GetNameList", "", "no_site_configured"),
+        ("Account/GetUUID", ClientError(), "cannot_connect", {}),
+        (
+            "Account/GetUUID",
+            TimeoutError(),
+            "request_timeout",
+            {"request": "Account/GetUUID", "timeout": "10"},
+        ),
+        (
+            "Account/GetUUID",
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "invalid_response",
+            {"request": "Account/GetUUID"},
+        ),
+        ("Account/GetUUID", "", "invalid_response", {"request": "Account/GetUUID"}),
+        (
+            "CoreServices/GetVersion",
+            b"<html/>",
+            "invalid_response",
+            {"request": "CoreServices/GetVersion"},
+        ),
+        ("Site/GetNameList", "", "no_site_configured", {}),
     ],
 )
 async def test_manual_host_errors(
@@ -189,10 +208,11 @@ async def test_manual_host_errors(
     gateway: FakeGateway,
     mock_discovery: AsyncMock,
     key: str,
-    response: str | HTTPStatus,
+    response: str | bytes | HTTPStatus | Exception,
     error: str,
+    placeholders: dict[str, str],
 ) -> None:
-    """Test the errors of a manually entered host and the recovery."""
+    """Test the errors of a manually entered host, naming the failed request, and the recovery."""
     gateway.set(f"{OTHER_HOST}/{key}", response)
 
     result = await hass.config_entries.flow.async_init(
@@ -206,6 +226,7 @@ async def test_manual_host_errors(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "gateway_manual"
     assert result["errors"] == {"base": error}
+    assert result["description_placeholders"] == placeholders
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: HOST}
@@ -213,6 +234,23 @@ async def test_manual_host_errors(
     result = await _async_complete_credentials(hass, result)
 
     _assert_entry_created(result)
+
+
+async def test_certificate_unreadable(
+    hass: HomeAssistant, gateway: FakeGateway, tls: FakeTLS, mock_discovery: AsyncMock
+) -> None:
+    """Test that a gateway whose certificate cannot be read cannot be reached."""
+    tls.error = OSError("Connection refused")
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: HOST}
+    )
+
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert not gateway.requests("Account/GetUUID")
 
 
 async def test_site_already_configured(
@@ -277,7 +315,7 @@ async def test_user_select_aborts(
     ("response", "error"),
     [
         ("", "invalid_auth"),
-        (HTTPStatus.SERVICE_UNAVAILABLE, "cannot_connect"),
+        (HTTPStatus.SERVICE_UNAVAILABLE, "invalid_response"),
         ("<return>not-a-session-key</return>", "cannot_connect"),
     ],
 )

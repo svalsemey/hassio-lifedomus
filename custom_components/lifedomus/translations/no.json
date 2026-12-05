@@ -95,7 +95,9 @@
       "cannot_connect": "Kunne ikke koble til gatewayen.",
       "invalid_alarm_code": "Ugyldig alarmkode (6 sifre kreves).",
       "invalid_auth": "Ugyldig autentisering.",
-      "no_site_configured": "Intet område konfigurert på denne gatewayen."
+      "no_site_configured": "Intet område konfigurert på denne gatewayen.",
+      "invalid_response": "Gatewayen svarte på forespørselen {request} med et svar som integrasjonen ikke kan lese.",
+      "request_timeout": "Gatewayen godtok tilkoblingen, men svarte ikke på forespørselen {request} innen {timeout} sekunder."
     },
     "abort": {
       "already_configured": "Dette området er allerede konfigurert.",

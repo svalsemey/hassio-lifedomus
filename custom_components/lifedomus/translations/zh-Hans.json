@@ -95,7 +95,9 @@
       "cannot_connect": "无法连接到网关。",
       "invalid_alarm_code": "无效的报警代码（需要 6 位数字）。",
       "invalid_auth": "无效的身份验证。",
-      "no_site_configured": "此网关上未配置任何站点。"
+      "no_site_configured": "此网关上未配置任何站点。",
+      "invalid_response": "网关对 {request} 请求返回了集成无法读取的响应。",
+      "request_timeout": "网关已接受连接，但未在 {timeout} 秒内响应 {request} 请求。"
     },
     "abort": {
       "already_configured": "此站点已配置。",

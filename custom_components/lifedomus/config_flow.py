@@ -38,7 +38,13 @@ from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.typing import DiscoveryInfoType
 from homeassistant.util.network import is_ip_address
 
-from .api import LifedomusApi, LifedomusApiError, LifedomusAuthError
+from .api import (
+    LifedomusApi,
+    LifedomusApiError,
+    LifedomusAuthError,
+    LifedomusResponseError,
+    LifedomusTimeoutError,
+)
 from .const import (
     CONF_ALARM_CODE,
     CONF_CERTIFICATE_FINGERPRINT,
@@ -51,6 +57,7 @@ from .const import (
     CONF_VERSION,
     DISCOVERY_TIMEOUT_S,
     DOMAIN,
+    LD_REQUEST_TIMEOUT_S,
     MANUAL_SELECT_VALUE,
     MODEL,
     LdDeviceCategory,
@@ -93,6 +100,8 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         # Pinned certificate fingerprint, None until the gateway is selected.
         self._fingerprint: str | None = None
         self._gateway_choices: list[SelectOptionDict] = []
+        # Placeholders of the last request error shown on a form.
+        self._error_placeholders: dict[str, str] = {}
         self._sites: dict[str, str] = {}
         self._alarm_device_key: str | None = None
         # None keeps the stored code during reconfiguration; "" clears it.
@@ -104,20 +113,40 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             self.hass, self._host, certificate_fingerprint=self._fingerprint
         )
 
-    async def _async_load_gateway(self) -> str | None:
-        """Pin the gateway certificate, fetch its identity and sites.
+    def _error_key(self, err: LifedomusApiError) -> str:
+        """Return the error key of a failed request and set its placeholders.
 
-        Return an error key on failure.
+        A request left unanswered and an unusable response name the request
+        concerned; any other failure means the gateway cannot be reached.
+        """
+        match err:
+            case LifedomusTimeoutError():
+                self._error_placeholders = {
+                    "request": err.request,
+                    "timeout": f"{LD_REQUEST_TIMEOUT_S:g}",
+                }
+                return "request_timeout"
+            case LifedomusResponseError():
+                self._error_placeholders = {"request": err.request}
+                return "invalid_response"
+        return "cannot_connect"
+
+    async def _async_load_gateway(self) -> str | None:
+        """Pin the gateway certificate, fetch its version, identity and sites.
+
+        Return an error key on failure. The version comes first, so that the
+        debug log tells it even when the identification fails.
         """
         api = self._new_api()
         try:
             self._fingerprint = await api.async_pin_certificate()
-            self._uuid = await api.async_get_uuid()
             self._version = await api.async_get_version()
+            _LOGGER.debug("Gateway %s runs version %s", self._host, self._version)
+            self._uuid = await api.async_get_uuid()
             sites = await api.async_get_site_list()
         except LifedomusApiError as err:
             _LOGGER.debug("Gateway %s is not usable: %s", self._host, err)
-            return "cannot_connect"
+            return self._error_key(err)
         self._sites = {site.site_key: site.label for site in sites if site.label}
         return None if self._sites else "no_site_configured"
 
@@ -134,7 +163,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             return "invalid_auth"
         except LifedomusApiError as err:
             _LOGGER.debug("Login failed on %s: %s", self._host, err)
-            return "cannot_connect"
+            return self._error_key(err)
         self._api = api
         return None
 
@@ -178,6 +207,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 }
             ),
+            description_placeholders=self._error_placeholders,
             errors=errors,
         )
 
@@ -192,7 +222,10 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_site_select()
             errors["base"] = error
         return self.async_show_form(
-            step_id="gateway_manual", data_schema=STEP_HOST_SCHEMA, errors=errors
+            step_id="gateway_manual",
+            data_schema=STEP_HOST_SCHEMA,
+            description_placeholders=self._error_placeholders,
+            errors=errors,
         )
 
     @override
@@ -268,7 +301,10 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = error
         return self.async_show_form(
             step_id="discovery_confirm",
-            description_placeholders=self.context["title_placeholders"],
+            description_placeholders={
+                **self.context["title_placeholders"],
+                **self._error_placeholders,
+            },
             errors=errors,
         )
 
@@ -320,7 +356,10 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_alarm_code()
             errors["base"] = error
         return self.async_show_form(
-            step_id="password", data_schema=STEP_PASSWORD_SCHEMA, errors=errors
+            step_id="password",
+            data_schema=STEP_PASSWORD_SCHEMA,
+            description_placeholders=self._error_placeholders,
+            errors=errors,
         )
 
     async def async_step_reauth(
@@ -349,7 +388,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=STEP_PASSWORD_SCHEMA,
-            description_placeholders={"host": self._host},
+            description_placeholders={"host": self._host} | self._error_placeholders,
             errors=errors,
         )
 
@@ -380,6 +419,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 STEP_HOST_SCHEMA, {CONF_HOST: entry.data[CONF_HOST]}
             ),
+            description_placeholders=self._error_placeholders,
             errors=errors,
         )
 

@@ -369,7 +369,18 @@ actions:
 
 - Discovery not finding gateways:
   - Ensure the DHCP discovery of Home Assistant is enabled (part of the default configuration) and that multicast traffic is not blocked on your network.
+  - When Home Assistant runs in a virtual machine, give it a bridged network adapter: behind a NAT adapter, the discovery cannot reach the gateway.
   - Use manual host entry as a fallback.
+- Setup failing at the gateway step: the error tells which step failed.
+  - *Failed to connect to the gateway*: the gateway cannot be reached on TCP port 8443; check its IP address and the network between Home Assistant and the gateway.
+  - *The gateway accepted the connection but did not answer the … request*: the gateway is reachable, but left the named request unanswered within the request timeout.
+  - *The gateway answered the … request with a response the integration cannot read*: the gateway returned an HTTP error or an unexpected content to the named request.
+  - The requests of the gateway step can be tried by hand from any computer of the network, replacing `GATEWAY_IP`; each command prints the response, then its HTTP status and duration:
+
+    ```shell
+    curl -k --max-time 120 -w '\nHTTP %{http_code} in %{time_total} s\n' https://GATEWAY_IP:8443/DomoBox/CoreServices/GetVersion
+    curl -k --max-time 120 -w '\nHTTP %{http_code} in %{time_total} s\n' https://GATEWAY_IP:8443/DomoBox/Account/GetUUID
+    ```
 - Authentication failures:
   - Double-check user credentials and gateway reachability.
 - Alarm code denied:
@@ -380,6 +391,7 @@ actions:
   - Otherwise, do not confirm: another device may be impersonating the gateway on your network.
 - Logs:
   - Enable debug logging for the integration to assist diagnosis.
+  - Before the integration is configured, enable it from Developer tools → Actions, with the `logger.set_level` action and the data `custom_components.lifedomus: debug`, then retry the setup and download the log from Settings → System → Logs → ⋮ → *Download full log*. Each request to the gateway is logged with its HTTP status and duration, never with its content.
 - Reporting a problem:
   - Download the diagnostics (Settings → Devices & services → Lifedomus → ⋮ → *Download diagnostics*, or from a device page) and attach the file to the issue; secrets, the gateway IP address, its UUID and its identity (certificate fingerprint and SSH host key) are redacted, including inside the raw XML and error messages.
 - Requesting support for a device or a state:

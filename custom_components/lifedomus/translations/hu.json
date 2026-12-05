@@ -95,7 +95,9 @@
       "cannot_connect": "Nem sikerült csatlakozni az átjáróhoz.",
       "invalid_alarm_code": "Érvénytelen riasztókód (6 számjegy szükséges).",
       "invalid_auth": "Érvénytelen hitelesítés.",
-      "no_site_configured": "Ezen az átjárón nincs konfigurált helyszín."
+      "no_site_configured": "Ezen az átjárón nincs konfigurált helyszín.",
+      "invalid_response": "Az átjáró olyan választ adott a(z) {request} kérésre, amelyet az integráció nem tud értelmezni.",
+      "request_timeout": "Az átjáró elfogadta a kapcsolatot, de {timeout} másodpercen belül nem válaszolt a(z) {request} kérésre."
     },
     "abort": {
       "already_configured": "Ez a helyszín már konfigurálva van.",

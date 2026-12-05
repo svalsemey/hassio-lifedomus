@@ -95,7 +95,9 @@
       "cannot_connect": "Nepodařilo se připojit k bráně.",
       "invalid_alarm_code": "Neplatný kód alarmu (vyžadováno 6 číslic).",
       "invalid_auth": "Neplatné ověření.",
-      "no_site_configured": "Na této bráně není nakonfigurována žádná lokalita."
+      "no_site_configured": "Na této bráně není nakonfigurována žádná lokalita.",
+      "invalid_response": "Brána odpověděla na požadavek {request} odpovědí, kterou integrace neumí přečíst.",
+      "request_timeout": "Brána přijala spojení, ale na požadavek {request} neodpověděla do {timeout} s."
     },
     "abort": {
       "already_configured": "Tato lokalita je již nakonfigurována.",

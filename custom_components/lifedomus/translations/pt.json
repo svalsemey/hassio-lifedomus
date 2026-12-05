@@ -95,7 +95,9 @@
       "cannot_connect": "Falha ao ligar à gateway.",
       "invalid_alarm_code": "Código de alarme inválido (são necessários 6 dígitos).",
       "invalid_auth": "Autenticação inválida.",
-      "no_site_configured": "Nenhum site configurado nesta gateway."
+      "no_site_configured": "Nenhum site configurado nesta gateway.",
+      "invalid_response": "A gateway respondeu ao pedido {request} com uma resposta que a integração não consegue ler.",
+      "request_timeout": "A gateway aceitou a ligação, mas não respondeu ao pedido {request} em {timeout} segundos."
     },
     "abort": {
       "already_configured": "Este site já está configurado.",

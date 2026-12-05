@@ -95,7 +95,9 @@
       "cannot_connect": "Conectarea la gateway a eșuat.",
       "invalid_alarm_code": "Cod de alarmă invalid (sunt necesare 6 cifre).",
       "invalid_auth": "Autentificare invalidă.",
-      "no_site_configured": "Niciun site configurat pe acest gateway."
+      "no_site_configured": "Niciun site configurat pe acest gateway.",
+      "invalid_response": "Gateway-ul a răspuns la cererea {request} cu un răspuns pe care integrarea nu îl poate citi.",
+      "request_timeout": "Gateway-ul a acceptat conexiunea, dar nu a răspuns la cererea {request} în {timeout} secunde."
     },
     "abort": {
       "already_configured": "Acest site este deja configurat.",

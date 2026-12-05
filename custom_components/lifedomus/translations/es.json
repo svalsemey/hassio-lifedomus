@@ -95,7 +95,9 @@
       "cannot_connect": "No se pudo conectar con la pasarela.",
       "invalid_alarm_code": "Código de alarma inválido (se requieren 6 dígitos).",
       "invalid_auth": "Autenticación inválida.",
-      "no_site_configured": "No hay ningún sitio configurado en esta pasarela."
+      "no_site_configured": "No hay ningún sitio configurado en esta pasarela.",
+      "invalid_response": "La pasarela respondió a la solicitud {request} con una respuesta que la integración no puede leer.",
+      "request_timeout": "La pasarela aceptó la conexión, pero no respondió a la solicitud {request} en {timeout} segundos."
     },
     "abort": {
       "already_configured": "Este sitio ya está configurado.",

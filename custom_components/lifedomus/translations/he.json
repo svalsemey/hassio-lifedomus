@@ -95,7 +95,9 @@
       "cannot_connect": "החיבור לשער נכשל.",
       "invalid_alarm_code": "קוד אזעקה שגוי (נדרשות 6 ספרות).",
       "invalid_auth": "אימות שגוי.",
-      "no_site_configured": "לא הוגדר אתר בשער זה."
+      "no_site_configured": "לא הוגדר אתר בשער זה.",
+      "invalid_response": "השער השיב לבקשה {request} בתגובה שהשילוב אינו יודע לקרוא.",
+      "request_timeout": "השער קיבל את החיבור, אך לא השיב לבקשה {request} בתוך {timeout} שניות."
     },
     "abort": {
       "already_configured": "אתר זה כבר הוגדר.",

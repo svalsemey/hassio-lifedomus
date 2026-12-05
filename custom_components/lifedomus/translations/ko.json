@@ -95,7 +95,9 @@
       "cannot_connect": "게이트웨이에 연결하지 못했습니다.",
       "invalid_alarm_code": "유효하지 않은 알람 코드(6자리 필요).",
       "invalid_auth": "유효하지 않은 인증입니다.",
-      "no_site_configured": "이 게이트웨이에 구성된 사이트가 없습니다."
+      "no_site_configured": "이 게이트웨이에 구성된 사이트가 없습니다.",
+      "invalid_response": "게이트웨이가 {request} 요청에 통합에서 읽을 수 없는 응답을 보냈습니다.",
+      "request_timeout": "게이트웨이가 연결을 수락했지만 {timeout}초 이내에 {request} 요청에 응답하지 않았습니다."
     },
     "abort": {
       "already_configured": "이 사이트는 이미 구성되어 있습니다.",

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 import hashlib
+import logging
 from typing import Final, TypedDict
 from xml.etree.ElementTree import Element
 from xml.sax.saxutils import escape
@@ -45,6 +46,8 @@ from .const import (
     SOAP_NAMESPACE,
     SystemVariableConfig,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 HTTP_RESPONSE_OK: Final = 200
 # HTTP statuses the gateway returns when a session key is no longer accepted.
@@ -92,6 +95,23 @@ class LifedomusAuthError(LifedomusApiError):
 
 class LifedomusIdentityError(LifedomusApiError):
     """Certificate presented by the gateway differs from the pinned one."""
+
+
+class LifedomusRequestError(LifedomusApiError):
+    """Failure of a gateway request, named 'Namespace/Action' in request."""
+
+    def __init__(self, message: str, *, request: str) -> None:
+        """Initialize the error with the name of the failed request."""
+        super().__init__(message)
+        self.request = request
+
+
+class LifedomusTimeoutError(LifedomusRequestError):
+    """Request left unanswered by the gateway within the request timeout."""
+
+
+class LifedomusResponseError(LifedomusRequestError):
+    """Response that cannot be used: HTTP error status, invalid XML or missing value."""
 
 
 type SystemVariableValue = bool | date | datetime | int | float | str | None
@@ -245,8 +265,9 @@ class LifedomusApi:
         action = "GetUUID"
         elements = await self.async_request(namespace=namespace, action=action)
         if not elements or elements[0].text is None:
-            raise LifedomusApiError(
-                f"No UUID found in response from {namespace}/{action} on {self._host}"
+            raise LifedomusResponseError(
+                f"No UUID found in response from {namespace}/{action} on {self._host}",
+                request=f"{namespace}/{action}",
             )
         return elements[0].text.strip()
 
@@ -256,8 +277,9 @@ class LifedomusApi:
         action = "GetVersion"
         elements = await self.async_request(namespace=namespace, action=action)
         if not elements or elements[0].text is None:
-            raise LifedomusApiError(
-                f"No version information found in response from {namespace}/{action} on {self._host}"
+            raise LifedomusResponseError(
+                f"No version information found in response from {namespace}/{action} on {self._host}",
+                request=f"{namespace}/{action}",
             )
         return elements[0].text.strip()
 
@@ -434,9 +456,16 @@ class LifedomusApi:
     async def _async_http_request(
         self, method: str, path: str, data: str | None = None
     ) -> ClientResponse:
-        """Send an HTTP request to the gateway, checking the pinned certificate."""
+        """Send an HTTP request to the gateway, checking the pinned certificate.
+
+        The outcome and duration of every request are logged at debug level,
+        without its content.
+        """
+        request = path.removeprefix("DomoBox/").partition("?")[0]
+        loop = asyncio.get_running_loop()
+        start = loop.time()
         try:
-            return await self._session.request(
+            resp = await self._session.request(
                 method,
                 f"https://{self._host}:{LD_PORT}/{path}",
                 headers=LD_HTTP_HEADERS,
@@ -448,10 +477,40 @@ class LifedomusApi:
             raise LifedomusIdentityError(
                 f"Certificate of {self._host} differs from the pinned one"
             ) from err
-        except (ClientError, TimeoutError) as err:
+        except TimeoutError as err:
+            _LOGGER.debug(
+                "%s %s on %s: no answer after %.1f s",
+                method,
+                request,
+                self._host,
+                loop.time() - start,
+            )
+            raise LifedomusTimeoutError(
+                f"No answer to {request} from {self._host} "
+                f"within {self._timeout.total:g} s",
+                request=request,
+            ) from err
+        except ClientError as err:
+            _LOGGER.debug(
+                "%s %s on %s: %r after %.1f s",
+                method,
+                request,
+                self._host,
+                err,
+                loop.time() - start,
+            )
             raise LifedomusApiError(
                 f"HTTP error while calling {path} on {self._host}: {err}"
             ) from err
+        _LOGGER.debug(
+            "%s %s on %s: HTTP %s after %.1f s",
+            method,
+            request,
+            self._host,
+            resp.status,
+            loop.time() - start,
+        )
+        return resp
 
     async def async_request_text(
         self,
@@ -483,8 +542,9 @@ class LifedomusApi:
                 attempted_refresh = True
                 continue
             if resp.status != HTTP_RESPONSE_OK:
-                raise LifedomusApiError(
-                    f"HTTP {resp.status} returned by {namespace}/{action} on {self._host}"
+                raise LifedomusResponseError(
+                    f"HTTP {resp.status} returned by {namespace}/{action} on {self._host}",
+                    request=f"{namespace}/{action}",
                 )
             return await resp.text()
 
@@ -505,12 +565,13 @@ class LifedomusApi:
         try:
             root = ET.fromstring(text)
         except ET.ParseError as err:
-            raise LifedomusApiError(
-                f"Invalid XML from {source} on {self._host}: {err}"
+            raise LifedomusResponseError(
+                f"Invalid XML from {source} on {self._host}: {err}", request=source
             ) from err
         if (body_el := root.find(f"{{{SOAP_NAMESPACE}}}Body")) is None:
-            raise LifedomusApiError(
-                f"SOAP Body not found in XML from {source} on {self._host}"
+            raise LifedomusResponseError(
+                f"SOAP Body not found in XML from {source} on {self._host}",
+                request=source,
             )
         return body_el.findall(".//return")
 

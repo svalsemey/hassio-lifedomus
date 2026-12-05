@@ -95,7 +95,9 @@
       "cannot_connect": "Échec de connexion à la passerelle.",
       "invalid_alarm_code": "Code d’alarme invalide (6 chiffres requis).",
       "invalid_auth": "Authentification invalide.",
-      "no_site_configured": "Aucun site configuré sur cette passerelle."
+      "no_site_configured": "Aucun site configuré sur cette passerelle.",
+      "invalid_response": "La passerelle a répondu à la requête {request} par une réponse que l’intégration ne sait pas lire.",
+      "request_timeout": "La passerelle a accepté la connexion mais n’a pas répondu à la requête {request} en {timeout} secondes."
     },
     "abort": {
       "already_configured": "Ce site est déjà configuré.",

@@ -95,7 +95,9 @@
       "cannot_connect": "Failed to connect to the gateway.",
       "invalid_alarm_code": "Invalid alarm code (6 digits required).",
       "invalid_auth": "Invalid authentication.",
-      "no_site_configured": "No site configured on this gateway."
+      "no_site_configured": "No site configured on this gateway.",
+      "invalid_response": "The gateway answered the {request} request with a response the integration cannot read.",
+      "request_timeout": "The gateway accepted the connection but did not answer the {request} request within {timeout} seconds."
     },
     "abort": {
       "already_configured": "This site is already configured.",

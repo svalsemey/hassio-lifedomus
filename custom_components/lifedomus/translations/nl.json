@@ -95,7 +95,9 @@
       "cannot_connect": "Kan geen verbinding maken met de gateway.",
       "invalid_alarm_code": "Ongeldige alarmcode (6 cijfers vereist).",
       "invalid_auth": "Ongeldige authenticatie.",
-      "no_site_configured": "Geen site geconfigureerd op deze gateway."
+      "no_site_configured": "Geen site geconfigureerd op deze gateway.",
+      "invalid_response": "De gateway heeft het verzoek {request} beantwoord met een antwoord dat de integratie niet kan lezen.",
+      "request_timeout": "De gateway heeft de verbinding geaccepteerd, maar heeft het verzoek {request} niet binnen {timeout} seconden beantwoord."
     },
     "abort": {
       "already_configured": "Deze site is al geconfigureerd.",

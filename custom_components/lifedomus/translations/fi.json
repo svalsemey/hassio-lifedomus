@@ -95,7 +95,9 @@
       "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui.",
       "invalid_alarm_code": "Virheellinen hälytyskoodi (6 numeroa vaaditaan).",
       "invalid_auth": "Virheellinen todennus.",
-      "no_site_configured": "Tässä yhdyskäytävässä ei ole määritetty sivustoa."
+      "no_site_configured": "Tässä yhdyskäytävässä ei ole määritetty sivustoa.",
+      "invalid_response": "Yhdyskäytävä vastasi pyyntöön {request} vastauksella, jota integraatio ei osaa lukea.",
+      "request_timeout": "Yhdyskäytävä hyväksyi yhteyden, mutta ei vastannut pyyntöön {request} {timeout} sekunnin kuluessa."
     },
     "abort": {
       "already_configured": "Tämä sivusto on jo määritetty.",

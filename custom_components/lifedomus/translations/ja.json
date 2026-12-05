@@ -95,7 +95,9 @@
       "cannot_connect": "ゲートウェイへの接続に失敗しました。",
       "invalid_alarm_code": "無効なアラームコード（6 桁が必要）。",
       "invalid_auth": "無効な認証です。",
-      "no_site_configured": "このゲートウェイにはサイトが設定されていません。"
+      "no_site_configured": "このゲートウェイにはサイトが設定されていません。",
+      "invalid_response": "ゲートウェイは {request} リクエストに、統合が読み取れない応答を返しました。",
+      "request_timeout": "ゲートウェイは接続を受け入れましたが、{timeout} 秒以内に {request} リクエストに応答しませんでした。"
     },
     "abort": {
       "already_configured": "このサイトはすでに設定されています。",

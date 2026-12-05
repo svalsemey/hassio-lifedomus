@@ -95,7 +95,9 @@
       "cannot_connect": "Povezava s prehodom ni uspela.",
       "invalid_alarm_code": "Neveljavna alarmna koda (zahtevano 6 številk).",
       "invalid_auth": "Neveljavna avtentikacija.",
-      "no_site_configured": "Na tem prehodu ni konfiguriranega mesta."
+      "no_site_configured": "Na tem prehodu ni konfiguriranega mesta.",
+      "invalid_response": "Prehod je na zahtevo {request} odgovoril z odgovorom, ki ga integracija ne zna prebrati.",
+      "request_timeout": "Prehod je sprejel povezavo, vendar na zahtevo {request} ni odgovoril v {timeout} s."
     },
     "abort": {
       "already_configured": "To mesto je že konfigurirano.",
