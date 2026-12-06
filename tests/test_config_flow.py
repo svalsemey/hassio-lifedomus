@@ -195,6 +195,18 @@ async def test_user_flow_gateway_errors(
         ),
         ("Account/GetUUID", "", "invalid_response", {"request": "Account/GetUUID"}),
         (
+            "Account/GetUUID",
+            "<return/>",
+            "invalid_response",
+            {"request": "Account/GetUUID"},
+        ),
+        (
+            "Account/GetUUID",
+            "<return>\n </return>",
+            "invalid_response",
+            {"request": "Account/GetUUID"},
+        ),
+        (
             "CoreServices/GetVersion",
             b"<html/>",
             "invalid_response",

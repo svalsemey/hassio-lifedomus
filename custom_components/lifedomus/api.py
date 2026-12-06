@@ -264,12 +264,12 @@ class LifedomusApi:
         namespace = "Account"
         action = "GetUUID"
         elements = await self.async_request(namespace=namespace, action=action)
-        if not elements or elements[0].text is None:
+        if not elements or not (uuid := (elements[0].text or "").strip()):
             raise LifedomusResponseError(
                 f"No UUID found in response from {namespace}/{action} on {self._host}",
                 request=f"{namespace}/{action}",
             )
-        return elements[0].text.strip()
+        return uuid
 
     async def async_get_version(self) -> str:
         """Return version information."""
