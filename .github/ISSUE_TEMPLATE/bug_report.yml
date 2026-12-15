@@ -29,7 +29,7 @@ body:
     id: integration_version
     attributes:
       label: Integration version
-      description: Shown in HACS or in `custom_components/lifedomus/manifest.json`.
+      description: Shown in the Marketplace or in `custom_components/lifedomus/manifest.json`.
       placeholder: "0.2.0"
     validations:
       required: true

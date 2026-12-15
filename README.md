@@ -1,5 +1,5 @@
-[![HACS Default](https://img.shields.io/badge/HACS-Default-blue?style=flat&logo=homeassistantcommunitystore&logoSize=auto)](https://my.home-assistant.io/redirect/hacs_repository/?owner=svalsemey&repository=hassio-lifedomus&category=plugin)
-[![HACS Passing](https://github.com/svalsemey/hassio-lifedomus/actions/workflows/validate.yml/badge.svg)](https://github.com/svalsemey/hassio-lifedomus/actions/workflows/validate.yml)
+[![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-blue?style=flat&logo=homeassistant&logoSize=auto)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=svalsemey&repository=hassio-lifedomus&category=integration)
+[![Validate](https://github.com/svalsemey/hassio-lifedomus/actions/workflows/validate.yml/badge.svg)](https://github.com/svalsemey/hassio-lifedomus/actions/workflows/validate.yml)
 [![Total Downloads](https://img.shields.io/github/downloads/svalsemey/hassio-lifedomus/total.svg)](https://github.com/svalsemey/hassio-lifedomus/releases)
 [![Latest Release Downloads](https://img.shields.io/github/downloads/svalsemey/hassio-lifedomus/latest/total.svg)](https://github.com/svalsemey/hassio-lifedomus/releases/latest)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-orange?logo=buy-me-a-coffee)](https://www.buymeacoffee.com/sebastien_valsemey)
@@ -57,17 +57,14 @@ Ready-to-use automations are given in [Examples](#examples).
 
 ## Installation
 
-### HACS
+### Marketplace
 
-Use this link to directly go to the repository in HACS
+1. Go to **Settings → Marketplace** and search for **Lifedomus**.
+2. Install the integration and restart Home Assistant.
 
-[![Add this integration to Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=svalsemey&repository=hassio-lifedomus&category=integration)
+You can also open the integration in the Marketplace directly:
 
-or
-
-1. In HACS, go to Integrations.
-2. Search for **Lifedomus**.
-3. Install the integration and restart Home Assistant.
+[![Open your Home Assistant instance and open the repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=svalsemey&repository=hassio-lifedomus&category=integration)
 
 ### Manual
 1. Copy the `custom_components/lifedomus` directory into your Home Assistant `config/custom_components` folder.
