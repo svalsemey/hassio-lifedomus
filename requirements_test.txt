@@ -1,5 +1,8 @@
 # Test dependencies, aligned with the minimum supported Home Assistant version.
 pytest-homeassistant==2026.11.3
+# The Bluetooth fixture of this pytest-homeassistant version patches
+# habluetooth.util.recover_adapter, which habluetooth 10 removed.
+habluetooth<10
 pytest-cov==7.1.0
 mypy==2.5.0
 types-defusedxml==0.7.0.20260504
