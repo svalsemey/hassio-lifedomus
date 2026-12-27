@@ -1,0 +1,10 @@
+# Written by Copier, never edited by hand.
+_commit: v1.0.0
+_src_path: https://github.com/svalsemey/hassio-harness.git
+coverage: 95
+domain: lifedomus
+import_module: coordinator
+name: Lifedomus
+repository: svalsemey/hassio-lifedomus
+run_tests: true
+skeleton: false

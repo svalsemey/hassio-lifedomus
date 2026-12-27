@@ -2,66 +2,24 @@ name: Validate
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  hassfest:
-    name: hassfest
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Run hassfest
-        uses: home-assistant/actions/hassfest@master
-
-  hacs:
-    name: HACS validation
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: HACS action
-        uses: hacs/action@main
-        with:
-          category: integration
-
-  tests:
-    name: Tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: requirements_test.txt
-      - name: Install test requirements
-        run: pip install -r requirements_test.txt
-      - name: Check typing
-        run: mypy
-      - name: Run tests
-        run: pytest --cov --cov-report=term-missing
-
-  json-validate:
-    name: Validate translation JSON
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Validate JSON files under translations
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y jq
-          set -e
-          if [ -d "custom_components/lifedomus/translations" ]; then
-            find custom_components/lifedomus/translations -type f -name "*.json" -print0 | xargs -0 -n1 jq empty
-          else
-            echo "No translations directory found; skipping."
-          fi
+  validate:
+    name: Validate
+    permissions:
+      contents: read
+    uses: svalsemey/hassio-harness/.github/workflows/validate.yml@be7edfbe4b407618bd826d9f64cba0285614e3d6 # v1.0.0
+    with:
+      domain: lifedomus
