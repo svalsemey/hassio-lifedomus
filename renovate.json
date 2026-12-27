@@ -1,21 +1,4 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
-  ],
-  "minimumReleaseAge": "7 days",
-  "osvVulnerabilityAlerts": true,
-  "packageRules": [
-    {
-      "description": "pytest-homeassistant follows the minimum supported Home Assistant version set in hacs.json: only its patch releases are proposed, and it is raised by hand with that minimum version.",
-      "matchPackageNames": [
-        "pytest-homeassistant"
-      ],
-      "matchUpdateTypes": [
-        "major",
-        "minor"
-      ],
-      "enabled": false
-    }
-  ]
+  "extends": ["github>svalsemey/hassio-harness"]
 }
