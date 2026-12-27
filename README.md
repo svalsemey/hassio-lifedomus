@@ -52,7 +52,7 @@ Ready-to-use automations are given in [Examples](#examples).
 - Home Assistant 2026.11+
 - Python 3.14+ (required by Home Assistant)
 - Lifedomus gateway (reachable on your LAN for discovery)
-- asyncssh >=2.14.2, <3.0.0 (installed automatically by Home Assistant)
+- asyncssh >=2.24.0, <3.0.0 (installed automatically by Home Assistant)
 - defusedxml >=0.7.1 (installed automatically by Home Assistant)
 
 ## Installation
