@@ -1,5 +1,6 @@
-# Test dependencies, aligned with the minimum supported Home Assistant version.
-pytest-homeassistant[bluetooth]==2026.11.3
+# Test dependencies. The latest pytest-homeassistant brings the latest stable
+# Home Assistant; the validation workflow also tests the minimum version.
+pytest-homeassistant[bluetooth]
 pytest-cov==7.1.0
 mypy==2.5.0
 types-defusedxml==0.7.0.20261226

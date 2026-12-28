@@ -21,14 +21,16 @@ Thank you for your interest in improving Lifedomus for Home Assistant.
 
 ## Tests
 
-- Tests use [`pytest-homeassistant`](https://pypi.org/project/pytest-homeassistant/), released with Home Assistant; its version in `requirements_test.txt` matches the minimum supported Home Assistant version (`homeassistant` in `hacs.json`). Renovate only proposes its patch releases; raise it by hand together with that minimum version, and regenerate the snapshots.
+- Tests use [`pytest-homeassistant`](https://pypi.org/project/pytest-homeassistant/), released with Home Assistant, and run on its latest stable version. The validation workflow also runs them on the minimum supported version (`homeassistant` in `hacs.json`), without comparing the snapshots.
 - The gateway is simulated at the HTTP level (`FakeGateway` in `tests/conftest.py`); responses live in `tests/fixtures`. Device fixtures follow real gateway responses with anonymized labels and identifiers: never commit real data.
-- Entity states are checked with snapshots (`tests/snapshots`); after an intended change, regenerate them with `.venv/bin/pytest --snapshot-update` and review the diff.
-- Run them in a dedicated virtual environment:
+- Entity states are checked with snapshots (`tests/snapshots`); after an intended change or a new Home Assistant release, regenerate them with `.venv/bin/pytest --snapshot-update` and review the diff.
+- Run them in a dedicated virtual environment. The second installation brings every package to the version Home Assistant pins; repeat both for a new release:
 
   ```shell
   uv venv .venv --python 3.14
-  VIRTUAL_ENV=.venv uv pip install -r requirements_test.txt
+  VIRTUAL_ENV=.venv uv pip install -U -r requirements_test.txt
+  VIRTUAL_ENV=.venv uv pip install -r requirements_test.txt \
+    -c .venv/lib/python3.14/site-packages/homeassistant/package_constraints.txt
   .venv/bin/pytest --cov
   ```
 
