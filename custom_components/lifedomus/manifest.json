@@ -1,8 +1,10 @@
 {
   "domain": "lifedomus",
   "name": "Lifedomus",
+  "categories": ["hubs_protocols.smart_home_hubs"],
   "codeowners": ["@svalsemey"],
   "config_flow": true,
+  "connectivity": ["network"],
   "dhcp": [
     {
       "macaddress": "94C691*"
