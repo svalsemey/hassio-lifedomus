@@ -2,6 +2,7 @@
 
 from http import HTTPStatus
 
+from aiohttp import ClientPayloadError
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
@@ -17,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from .conftest import FakeGateway
+from .conftest import BrokenBody, FakeGateway, GatewayResponse
 
 ON_OFF_LIGHT = "light.laundry_laundry"
 DIMMER = "light.kitchen_kitchen"
@@ -157,10 +158,20 @@ async def test_led_strip(hass: HomeAssistant, gateway: FakeGateway) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "response",
+    [
+        pytest.param(HTTPStatus.SERVICE_UNAVAILABLE, id="http error"),
+        pytest.param(BrokenBody(TimeoutError()), id="stalled body"),
+        pytest.param(BrokenBody(ClientPayloadError()), id="interrupted body"),
+    ],
+)
 @pytest.mark.usefixtures("init_integration")
-async def test_action_failure(hass: HomeAssistant, gateway: FakeGateway) -> None:
-    """Test that a rejected action raises and restores the reported state."""
-    gateway.set("CoreServices/ExecuteOneAction", HTTPStatus.SERVICE_UNAVAILABLE)
+async def test_action_failure(
+    hass: HomeAssistant, gateway: FakeGateway, response: GatewayResponse
+) -> None:
+    """Test that a failed action raises and restores the reported state."""
+    gateway.set("CoreServices/ExecuteOneAction", response)
 
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(

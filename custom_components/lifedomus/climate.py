@@ -65,7 +65,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import LifedomusApi, build_action_descriptor, parse_bool, parse_number
+from .api import (
+    XML_PARSE_ERRORS,
+    LifedomusApi,
+    build_action_descriptor,
+    parse_bool,
+    parse_number,
+)
 from .const import (
     DOMAIN,
     LD_ACTION_HEATMODE_COMFORT,
@@ -296,7 +302,7 @@ def _parse_climate_descriptor_limits(
         return None, None
     try:
         root = ET.fromstring(html.unescape(descriptor_text))
-    except ET.ParseError:
+    except XML_PARSE_ERRORS:
         min_match = re.search(r'min="([0-9]+(?:\.[0-9]+)?)"', descriptor_text)
         max_match = re.search(r'max="([0-9]+(?:\.[0-9]+)?)"', descriptor_text)
         return (
@@ -307,15 +313,7 @@ def _parse_climate_descriptor_limits(
     param = root.find(".//parameter[@name='temperature']")
     if param is None:
         return None, None
-    min_attr = param.get("min")
-    max_attr = param.get("max")
-    try:
-        return (
-            float(min_attr) if min_attr else None,
-            float(max_attr) if max_attr else None,
-        )
-    except ValueError:
-        return None, None
+    return parse_number(param.get("min")), parse_number(param.get("max"))
 
 
 def _parse_climate_actions_capabilities(

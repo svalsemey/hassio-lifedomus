@@ -77,13 +77,25 @@ async def test_detector_without_triggered_state(hass: HomeAssistant) -> None:
     assert hass.states.get("binary_sensor.cellar_cellar_leak").state == STATE_ON
 
 
-@pytest.mark.usefixtures("init_integration")
-async def test_unknown_fault_label(caplog: pytest.LogCaptureFixture) -> None:
-    """Test that fault labels unknown to the integration are reported."""
-    assert any(
+async def test_unknown_fault_label(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test that a fault label unknown to the integration is reported only once."""
+    assert len(gateway.requests(FAULTS)) == 1
+    freezer.tick(timedelta(seconds=LD_POLL_INTERVAL_S))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert len(gateway.requests(FAULTS)) == 2
+    assert [
         "{CLSID-LBL-XXD-FAULTS-UNEXPECTED}" in record.getMessage()
-        for record in caplog.get_records("setup")
-    )
+        for record in (*caplog.get_records("setup"), *caplog.records)
+        if "Unknown alarm fault label" in record.getMessage()
+    ] == [True]
 
 
 @pytest.mark.usefixtures("init_integration")

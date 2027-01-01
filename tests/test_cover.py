@@ -1,5 +1,6 @@
 """Tests for the Lifedomus covers."""
 
+from custom_components.lifedomus.const import LdDeviceCategory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
@@ -11,7 +12,8 @@ from homeassistant.components.cover import (
     CoverServiceArgument,
     CoverState,
 )
-from homeassistant.const import ATTR_ENTITY_ID, Platform
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -19,6 +21,15 @@ from .conftest import FakeGateway
 
 COVER = "cover.kitchen_kitchen"
 COVER_KEY = "DEVC_00000000000000000000000000000000301"
+COVERS = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_MOTOR}"
+POSITION_DEVICE = (
+    "<return><device><device_key>DEVC_00000000000000000000000000000000399</device_key>"
+    "<device_clsid>CLSID-DEVC-A-MO09</device_clsid><room_label>Hall</room_label>"
+    "<label>Hall</label><states><state>"
+    "<state_clsid>CLSID-STATE-POSITION-PERCENTAGE</state_clsid>"
+    "<values><value><value>{}</value></value></values>"
+    "</state></states></device></return>"
+)
 
 
 @pytest.fixture
@@ -36,6 +47,21 @@ async def test_entities(
 ) -> None:
     """Test the cover entities and their states."""
     await snapshot_platform(hass, entity_registry, snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "gateway_overrides",
+    [
+        pytest.param({COVERS: POSITION_DEVICE.format(value)}, id=value)
+        for value in ("NaN", "Infinity")
+    ],
+)
+async def test_position_not_finite(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test that a position that is not a finite number is unknown, without any failure."""
+    assert init_integration.state is ConfigEntryState.LOADED
+    assert hass.states.get("cover.hall_hall").state == STATE_UNKNOWN
 
 
 @pytest.mark.usefixtures("init_integration")

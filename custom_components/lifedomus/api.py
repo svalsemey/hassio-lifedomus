@@ -9,21 +9,22 @@ import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from functools import partial
 import hashlib
 import logging
+import math
 from typing import Final, TypedDict
 from xml.etree.ElementTree import Element
 from xml.sax.saxutils import escape
 
 from aiohttp import (
     ClientError,
-    ClientResponse,
     ClientSession,
     ClientTimeout,
     Fingerprint,
     ServerFingerprintMismatch,
 )
-from defusedxml import ElementTree as ET
+from defusedxml import DefusedXmlException, ElementTree as ET
 
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.core import HomeAssistant
@@ -52,6 +53,9 @@ _LOGGER = logging.getLogger(__name__)
 HTTP_RESPONSE_OK: Final = 200
 # HTTP statuses the gateway returns when a session key is no longer accepted.
 SESSION_RETRY_STATUSES: Final[frozenset[int]] = frozenset({401, 403, 500})
+# Errors raised by defusedxml for a text that is not XML, or XML it refuses to
+# parse, such as entity declarations.
+XML_PARSE_ERRORS: Final = (ET.ParseError, DefusedXmlException)
 
 
 @dataclass(slots=True)
@@ -126,11 +130,13 @@ def parse_number(txt: str | None, *, prefer_int: bool = False) -> float | int | 
     """Convert a string with optional comma decimal separator to a number.
 
     Exact integers are returned as int when prefer_int is set; invalid or
-    missing text yields None.
+    missing text yields None, like the NaN and infinite values float() accepts.
     """
     try:
         val = float((txt or "").strip().replace(",", "."))
     except ValueError:
+        return None
+    if not math.isfinite(val):
         return None
     return int(val) if prefer_int and val.is_integer() else val
 
@@ -231,6 +237,11 @@ class LifedomusApi:
         self._user_key: str | None = None
         self._password: str | None = None
         self._session_key: str | None = None
+        # Renewals of the session, counted so that the requests refused together
+        # share a single one and its error, if any.
+        self._renewal_lock = asyncio.Lock()
+        self._renewals = 0
+        self._renewal_error: LifedomusApiError | None = None
 
     def _ensure_valid_device_key(self, value: str) -> str:
         """Validate and return a device/target key in the expected format."""
@@ -455,62 +466,56 @@ class LifedomusApi:
 
     async def _async_http_request(
         self, method: str, path: str, data: str | None = None
-    ) -> ClientResponse:
+    ) -> tuple[int, str]:
         """Send an HTTP request to the gateway, checking the pinned certificate.
 
-        The outcome and duration of every request are logged at debug level,
-        without its content.
+        Return the status and the body of the response. The body is only read
+        for a successful status, and is empty otherwise. The outcome and
+        duration of every request are logged at debug level, without its content.
         """
         request = path.removeprefix("DomoBox/").partition("?")[0]
         loop = asyncio.get_running_loop()
         start = loop.time()
+        log_outcome = partial(
+            _LOGGER.debug, "%s %s on %s: %s after %.1f s", method, request, self._host
+        )
+        outcome = "no answer"
         try:
-            resp = await self._session.request(
+            async with self._session.request(
                 method,
                 f"https://{self._host}:{LD_PORT}/{path}",
                 headers=LD_HTTP_HEADERS,
                 data=data,
                 timeout=self._timeout,
                 ssl=self._ssl,
-            )
+            ) as resp:
+                status = resp.status
+                outcome = f"HTTP {status}"
+                text = await resp.text() if status == HTTP_RESPONSE_OK else ""
         except ServerFingerprintMismatch as err:
             raise LifedomusIdentityError(
                 f"Certificate of {self._host} differs from the pinned one"
             ) from err
         except TimeoutError as err:
-            _LOGGER.debug(
-                "%s %s on %s: no answer after %.1f s",
-                method,
-                request,
-                self._host,
-                loop.time() - start,
-            )
+            log_outcome(f"{outcome}, timed out", loop.time() - start)
             raise LifedomusTimeoutError(
                 f"No answer to {request} from {self._host} "
                 f"within {self._timeout.total:g} s",
                 request=request,
             ) from err
+        except UnicodeDecodeError as err:
+            log_outcome(f"{outcome}, undecodable body", loop.time() - start)
+            raise LifedomusResponseError(
+                f"Undecodable response to {request} from {self._host}: {err}",
+                request=request,
+            ) from err
         except ClientError as err:
-            _LOGGER.debug(
-                "%s %s on %s: %r after %.1f s",
-                method,
-                request,
-                self._host,
-                err,
-                loop.time() - start,
-            )
+            log_outcome(f"{outcome}, {err!r}", loop.time() - start)
             raise LifedomusApiError(
                 f"HTTP error while calling {path} on {self._host}: {err}"
             ) from err
-        _LOGGER.debug(
-            "%s %s on %s: HTTP %s after %.1f s",
-            method,
-            request,
-            self._host,
-            resp.status,
-            loop.time() - start,
-        )
-        return resp
+        log_outcome(outcome, loop.time() - start)
+        return status, text
 
     async def async_request_text(
         self,
@@ -520,33 +525,34 @@ class LifedomusApi:
     ) -> str:
         """Perform a gateway request and return the raw response body.
 
-        A status suggesting a rejected session key triggers one re-login through
-        User/Login before the request is retried. Every other failure is a
+        A status suggesting a rejected session key triggers one renewal of the
+        session before the request is retried. Every other failure is a
         LifedomusApiError: authentication outcomes travel in the SOAP body and
         are interpreted by async_refresh_session().
         """
         attempted_refresh = False
         while True:
+            renewals = self._renewals
             method, payload = self._build_payload(namespace, action, params)
-            resp = await self._async_http_request(
+            status, text = await self._async_http_request(
                 method, f"DomoBox/{namespace}/{action}", payload or None
             )
 
             if (
-                resp.status in SESSION_RETRY_STATUSES
+                status in SESSION_RETRY_STATUSES
                 and self._session_key is not None
                 and action != "Login"
                 and not attempted_refresh
             ):
-                await self.async_refresh_session()
+                await self._async_renew_session(renewals)
                 attempted_refresh = True
                 continue
-            if resp.status != HTTP_RESPONSE_OK:
+            if status != HTTP_RESPONSE_OK:
                 raise LifedomusResponseError(
-                    f"HTTP {resp.status} returned by {namespace}/{action} on {self._host}",
+                    f"HTTP {status} returned by {namespace}/{action} on {self._host}",
                     request=f"{namespace}/{action}",
                 )
-            return await resp.text()
+            return text
 
     async def async_request(
         self,
@@ -564,7 +570,7 @@ class LifedomusApi:
         """Return the <return> elements of the SOAP body of a response from source."""
         try:
             root = ET.fromstring(text)
-        except ET.ParseError as err:
+        except XML_PARSE_ERRORS as err:
             raise LifedomusResponseError(
                 f"Invalid XML from {source} on {self._host}: {err}", request=source
             ) from err
@@ -607,6 +613,25 @@ class LifedomusApi:
             )
         self._set_session_key(returns[0].text)
 
+    async def _async_renew_session(self, renewals: int) -> None:
+        """Renew the session, once for all the requests refused together.
+
+        renewals is the number of renewals when the refused request was built.
+        When another request has renewed the session since, or failed to, the
+        caller shares its outcome: a refused password is thus submitted once. A
+        renewal cancelled with its request has no outcome, and is done again.
+        """
+        async with self._renewal_lock:
+            if renewals == self._renewals:
+                self._renewal_error = None
+                try:
+                    await self.async_refresh_session()
+                except LifedomusApiError as err:
+                    self._renewal_error = err
+                self._renewals += 1
+            if self._renewal_error is not None:
+                raise self._renewal_error
+
     async def async_execute_one_action(
         self,
         *,
@@ -641,13 +666,14 @@ class LifedomusApi:
         The key is fetched using a GET request on /SecureConnect?format=classic.
         The returned content is expected to be a PEM-encoded private key.
         """
-        resp = await self._async_http_request("GET", "SecureConnect?format=classic")
-        if resp.status != HTTP_RESPONSE_OK:
+        status, key_text = await self._async_http_request(
+            "GET", "SecureConnect?format=classic"
+        )
+        if status != HTTP_RESPONSE_OK:
             raise LifedomusApiError(
-                f"Failed to fetch SecureConnect key on {self._host} (status {resp.status})"
+                f"Failed to fetch SecureConnect key on {self._host} (status {status})"
             )
 
-        key_text = await resp.text()
         # Basic sanity check for PEM content
         if "BEGIN" not in key_text or "PRIVATE KEY" not in key_text:
             raise LifedomusApiError(

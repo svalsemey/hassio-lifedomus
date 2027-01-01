@@ -34,7 +34,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from .api import LifedomusApi, LifedomusApiError
+from .api import XML_PARSE_ERRORS, LifedomusApi, LifedomusApiError
 from .const import (
     CONF_SSH_HOST_KEY,
     LD_CLSID_SYSTEM_VARIABLES,
@@ -109,6 +109,9 @@ RX_MAX_BUFFER_BYTES: Final[int] = 2_000_000
 # Minimum delay between two refreshes of a device; the notifications received
 # meanwhile are merged into a single refresh at the end of the delay.
 REFRESH_COOLDOWN_S: Final[float] = 0.4
+# Bounds of the delay before reconnecting, doubled after each failed attempt.
+_RECONNECT_DELAY_MIN_S: Final = 2.0
+_RECONNECT_DELAY_MAX_S: Final = 300.0
 # Bounds of the notification log, per outcome and per kind.
 NOTIFICATION_MAX_KINDS: Final[int] = 100
 NOTIFICATION_FRAMES_PER_KIND: Final[int] = 5
@@ -204,7 +207,11 @@ class LifedomusMonitor:
         # SSH connection and direct TCP channel to the remote push service
         self._conn: asyncssh.SSHClientConnection | None = None
         self._rdr: asyncssh.SSHReader[bytes] | None = None
-        self._wtr: asyncssh.SSHWriter | None = None
+
+        # Both are reset by received data, the only proof that the push service
+        # works: a gateway may accept the channel, then close it at once.
+        self._reconnect_delay = _RECONNECT_DELAY_MIN_S
+        self._loss_logged = False
 
         # Per-device refresh debouncers, created on the first notification
         self._refreshers: dict[str, Debouncer[Coroutine[Any, Any, None]]] = {}
@@ -254,12 +261,11 @@ class LifedomusMonitor:
         await self._close_resources()
 
     async def _close_resources(self) -> None:
-        """Close the direct TCP channel and SSH connection."""
-        if self._wtr is not None:
-            with suppress(asyncssh.Error, OSError):
-                self._wtr.close()
-                await self._wtr.wait_closed()
-            self._wtr = None
+        """Close the SSH connection, and the direct TCP channel with it.
+
+        The channel is not closed on its own: this waits for the gateway to
+        confirm, which an unreachable gateway never does.
+        """
         self._rdr = None
 
         if self._conn is not None:
@@ -277,9 +283,13 @@ class LifedomusMonitor:
         of the recorded key, so that a key of another type is refused as
         unverifiable too.
         """
-        key = asyncssh.import_private_key(
-            await self._api.async_get_monitor_private_key()
-        )
+        key_text = await self._api.async_get_monitor_private_key()
+        try:
+            key = asyncssh.import_private_key(key_text)
+        except asyncssh.KeyImportError as err:
+            raise LifedomusApiError(
+                f"Unusable SecureConnect key returned by {self._host}: {err}"
+            ) from err
         host_key = self._entry.data.get(CONF_SSH_HOST_KEY)
         self._conn = await asyncssh.connect(
             self._host,
@@ -303,7 +313,7 @@ class LifedomusMonitor:
                     CONF_SSH_HOST_KEY: server_key.export_public_key().decode().strip(),
                 },
             )
-        _LOGGER.info(
+        _LOGGER.debug(
             "Lifedomus SSH monitor connected to %s:%s",
             self._host,
             LD_MONITOR_SSH_PORT,
@@ -313,36 +323,22 @@ class LifedomusMonitor:
     async def _open_direct_channel(
         self, conn: asyncssh.SSHClientConnection
     ) -> asyncssh.SSHReader[bytes]:
-        """Open the direct TCP channel to the remote push service and return its reader."""
-        try:
-            rdr, wtr = await conn.open_connection(
-                LD_MONITOR_SSH_USER,
-                LD_MONITOR_TUNNEL_PORT,
-                encoding=None,  # ensure bytes -> SSHReader[bytes]
-            )
-        except asyncssh.ChannelOpenError as ch_err:
-            _LOGGER.error(
-                "Lifedomus SSH monitor: direct channel refused to %s:%s "
-                "(reason=%s, code=%s)",
-                LD_MONITOR_SSH_USER,
-                LD_MONITOR_TUNNEL_PORT,
-                ch_err.reason,
-                getattr(ch_err, "code", "n/a"),
-            )
-            raise
-        except (asyncssh.Error, OSError) as err:
-            _LOGGER.error(
-                "Lifedomus SSH monitor: failed opening channel to %s:%s: %s",
-                LD_MONITOR_SSH_USER,
-                LD_MONITOR_TUNNEL_PORT,
-                err,
-            )
-            raise
+        """Open the direct TCP channel to the remote push service and return its reader.
+
+        The end of a frame interrupted by the loss of the previous channel never
+        comes: its beginning is discarded, or it would hide the next frames.
+        """
+        rdr, _ = await conn.open_connection(
+            LD_MONITOR_SSH_USER,
+            LD_MONITOR_TUNNEL_PORT,
+            encoding=None,  # ensure bytes -> SSHReader[bytes]
+        )
+        self._log_discarded("interrupted", self._rx_buf)
+        self._rx_buf.clear()
 
         # Without encoding, the channel reads bytes
         self._rdr = cast(asyncssh.SSHReader[bytes], rdr)
-        self._wtr = wtr
-        _LOGGER.info(
+        _LOGGER.debug(
             "Lifedomus SSH monitor opened channel to remote %s:%s",
             LD_MONITOR_SSH_USER,
             LD_MONITOR_TUNNEL_PORT,
@@ -352,6 +348,11 @@ class LifedomusMonitor:
     async def _read_loop(self, rdr: asyncssh.SSHReader[bytes]) -> None:
         """Process the remote stream until the gateway closes the channel."""
         while chunk := await rdr.read(READ_CHUNK_SIZE):
+            self._reconnect_delay = _RECONNECT_DELAY_MIN_S
+            if self._loss_logged:
+                self._loss_logged = False
+                _LOGGER.info("Push updates of %s are back", self._host)
+
             # Keepalive payloads are a single NUL byte; ignore them silently.
             if chunk == b"\x00":
                 _LOGGER.debug("Lifedomus tunnel keepalive (NUL) received")
@@ -359,23 +360,28 @@ class LifedomusMonitor:
 
             self._ingest_chunk(chunk)
 
+    def _log_loss(self, cause: str) -> None:
+        """Log a failed or lost connection, as a warning for the first of an outage only."""
+        _LOGGER.log(
+            logging.DEBUG if self._loss_logged else logging.WARNING,
+            "No push updates from %s, its devices are only polled: %s",
+            self._host,
+            cause,
+        )
+        self._loss_logged = True
+
     async def _runner(self) -> None:
         """Keep the SSH tunnel open and read the remote stream until cancelled.
 
-        Lost connections are retried with an exponential backoff, reset after
-        each successful connection. A host key other than the recorded one
+        Failed and lost connections are retried with an exponential backoff,
+        reset once data is received. A host key other than the recorded one
         stops the monitor until the user accepts it through the repair issue.
         """
-        backoff = 2.0
         while True:
             try:
                 # Direct TCP channel over SSH (equivalent to ssh -L ... -> ld-remote:8090)
                 rdr = await self._open_direct_channel(await self._open_ssh_connection())
-                backoff = 2.0
                 await self._read_loop(rdr)
-                _LOGGER.warning(
-                    "Lifedomus SSH monitor channel closed, attempting reconnect"
-                )
             except asyncssh.HostKeyNotVerifiable as err:
                 _LOGGER.warning(
                     "Lifedomus SSH monitor stopped, unexpected host key: %s", err
@@ -383,12 +389,16 @@ class LifedomusMonitor:
                 async_create_identity_issue(self._hass, self._entry)
                 return
             except (asyncssh.Error, OSError, LifedomusApiError) as err:
-                _LOGGER.warning("Lifedomus SSH monitor error: %s", err)
+                self._log_loss(repr(err))
+            else:
+                self._log_loss("channel closed by the gateway")
             finally:
                 await self._close_resources()
 
-            await asyncio.sleep(backoff)
-            backoff = min(backoff * 2.0, 300.0)  # Cap at 5 minutes
+            await asyncio.sleep(self._reconnect_delay)
+            self._reconnect_delay = min(
+                self._reconnect_delay * 2, _RECONNECT_DELAY_MAX_S
+            )
 
     @callback
     def _ingest_chunk(self, chunk: bytes) -> None:
@@ -436,33 +446,26 @@ class LifedomusMonitor:
             self.notifications.record(NotificationOutcome.DISCARDED, cause, text)
 
     def _prepare_root_start(self, buf: bytearray) -> int | None:
-        """Normalize buffer to the root start tag and return the index of '>'. None if incomplete."""
-        # Skip leading noise until first '<'
-        lt = buf.find(b"<")
-        if lt == -1:
-            return None
-        if lt > 0:
-            self._log_discarded("noise", buf[:lt])
-            del buf[:lt]
+        """Drop what precedes the root start tag and return the index of its '>'.
 
-        # Optional XML declaration
-        if buf.startswith(b"<?xml"):
-            end_decl = buf.find(b"?>", 5)
-            if end_decl == -1:
+        Noise, the XML declaration, comments and a document type may precede the
+        root. None is returned when the buffer does not hold the whole start tag.
+        """
+        while (lt := buf.find(b"<")) != -1:
+            if lt > 0:
+                self._log_discarded("noise", buf[:lt])
+                del buf[:lt]
+            if (end := self._skip_tag_like_sections(buf, 0)) is None:
                 return None
-            del buf[: end_decl + 2]
-            lt2 = buf.find(b"<")
-            if lt2 == -1:
-                return None
-            if lt2 > 0:
-                self._log_discarded("noise", buf[:lt2])
-                del buf[:lt2]
-
-        # Expect a root start tag '<name ...>' or '<name/>'
-        gt = buf.find(b">")
-        if gt == -1:
-            return None
-        return gt
+            if end == 0:
+                # A root start tag '<name ...>' or '<name/>'
+                gt = buf.find(b">")
+                return None if gt == -1 else gt
+            # An XML declaration may precede every notification.
+            if not buf.startswith(b"<?xml"):
+                self._log_discarded("skipped", buf[:end])
+            del buf[:end]
+        return None
 
     @staticmethod
     def _extract_root_name(buf: bytearray, gt: int) -> bytes | None:
@@ -481,7 +484,7 @@ class LifedomusMonitor:
 
     @staticmethod
     def _skip_tag_like_sections(buf: bytearray, start: int) -> int | None:
-        """Skip comments, CDATA and processing instructions starting at 'start'.
+        """Skip comments, CDATA, declarations and processing instructions starting at 'start'.
 
         Returns the index just after the skipped section, or None if incomplete.
         """
@@ -491,7 +494,7 @@ class LifedomusMonitor:
         if buf.startswith(b"<![CDATA[", start):
             endc = buf.find(b"]]>", start + 9)
             return None if endc == -1 else endc + 3
-        if buf.startswith(b"<?", start):
+        if buf.startswith((b"<?", b"<!"), start):
             endc = buf.find(b">", start + 2)
             return None if endc == -1 else endc + 1
         return start
@@ -548,7 +551,7 @@ class LifedomusMonitor:
         Framing strategy:
          - Skip leading noise until '<' (defensive against non-printable prefixes),
            including '<' characters that do not start a tag name.
-         - Skip optional XML declaration '<?xml ...?>'.
+         - Skip the XML declaration, comments and document type before the root.
          - Identify the root start tag and find its matching closing tag with a
            lightweight depth counter when nested tags have the same name.
         """
@@ -600,7 +603,7 @@ class LifedomusMonitor:
         """
         try:
             root = ET.fromstring(xml_text)
-        except ET.ParseError as err:
+        except XML_PARSE_ERRORS as err:
             _LOGGER.debug("Skipping malformed XML frame: %s", err)
             self.notifications.record(NotificationOutcome.MALFORMED, "", xml_text)
             return

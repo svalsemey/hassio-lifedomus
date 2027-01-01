@@ -213,28 +213,28 @@ def _descriptor(parameter: str) -> str:
     )
 
 
+def _limits(minimum: str, maximum: str) -> str:
+    """Return the descriptor of a setpoint action with the given limits."""
+    return _descriptor(
+        f"&lt;parameter name=&quot;temperature&quot; min=&quot;{minimum}&quot; "
+        f"max=&quot;{maximum}&quot; /&gt;"
+    )
+
+
 @pytest.mark.parametrize(
     ("gateway_overrides", "limits"),
     [
-        (_setpoint_device(""), (5.0, 30.0)),
-        (
-            _setpoint_device(
-                _descriptor(
-                    "&lt;parameter name=&quot;temperature&quot; min=&quot;8&quot; "
-                    "max=&quot;27.5&quot; /&gt;"
-                )
-            ),
-            (8.0, 27.5),
+        pytest.param(_setpoint_device(""), (5.0, 30.0), id="no descriptor"),
+        pytest.param(
+            _setpoint_device(_limits("8", "27.5")), (8.0, 27.5), id="both limits"
         ),
-        # Malformed descriptor: the bounds are still read.
-        (
-            _setpoint_device(
-                "<descriptor>&lt;actionType&gt;&lt;parameter name=&quot;temperature&quot;"
-                " min=&quot;12&quot; max=&quot;26.5&quot;&gt;</descriptor>"
-            ),
-            (12.0, 26.5),
+        pytest.param(
+            _setpoint_device(_limits("null", "28")), (5.0, 28.0), id="no minimum"
         ),
-        (
+        pytest.param(
+            _setpoint_device(_limits("NaN", "Infinity")), (5.0, 30.0), id="not finite"
+        ),
+        pytest.param(
             _setpoint_device(
                 _descriptor(
                     "&lt;parameter name=&quot;speed&quot; min=&quot;1&quot; "
@@ -242,15 +242,24 @@ def _descriptor(parameter: str) -> str:
                 )
             ),
             (5.0, 30.0),
+            id="other parameter",
         ),
-        (
+        pytest.param(
             _setpoint_device(
-                _descriptor(
-                    "&lt;parameter name=&quot;temperature&quot; min=&quot;null&quot; "
-                    "max=&quot;28&quot; /&gt;"
-                )
+                "<descriptor>&lt;actionType&gt;&lt;parameter name=&quot;temperature&quot;"
+                " min=&quot;12&quot; max=&quot;26.5&quot;&gt;</descriptor>"
             ),
-            (5.0, 30.0),
+            (12.0, 26.5),
+            id="malformed descriptor",
+        ),
+        pytest.param(
+            _setpoint_device(
+                "<descriptor>&lt;!DOCTYPE a [&lt;!ENTITY b &quot;c&quot;&gt;]&gt;"
+                "&lt;parameter name=&quot;temperature&quot; min=&quot;12&quot;"
+                " max=&quot;26.5&quot; /&gt;</descriptor>"
+            ),
+            (12.0, 26.5),
+            id="forbidden xml",
         ),
     ],
 )
