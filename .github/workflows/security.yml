@@ -22,7 +22,8 @@ jobs:
     name: Security
     permissions:
       contents: read
+      pull-requests: read
       security-events: write
-    uses: svalsemey/hassio-harness/.github/workflows/security.yml@084197f68b704f7f964dd3cceea1d4129f350de6 # v1.2.5
+    uses: svalsemey/hassio-harness/.github/workflows/security.yml@d67ffda96984f30f7ed2b5a20af8660adf27d5b5 # v1.2.7
     with:
       domain: lifedomus
