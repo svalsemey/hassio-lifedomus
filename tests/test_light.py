@@ -7,18 +7,12 @@ from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.light import (
-    ATTR_BRIGHTNESS,
-    ATTR_RGBWW_COLOR,
     DOMAIN as LIGHT_DOMAIN,
+    LightEntityStateAttribute,
+    LightService,
+    LightServiceArgument,
 )
-from homeassistant.const import (
-    ATTR_ENTITY_ID,
-    SERVICE_TURN_OFF,
-    SERVICE_TURN_ON,
-    STATE_OFF,
-    STATE_ON,
-    Platform,
-)
+from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -54,12 +48,18 @@ async def test_entities(
 async def test_on_off_light(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test switching an on/off light through its switch property."""
     await hass.services.async_call(
-        LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: ON_OFF_LIGHT}, blocking=True
+        LIGHT_DOMAIN,
+        LightService.TURN_ON,
+        {ATTR_ENTITY_ID: ON_OFF_LIGHT},
+        blocking=True,
     )
     assert hass.states.get(ON_OFF_LIGHT).state == STATE_ON
 
     await hass.services.async_call(
-        LIGHT_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: ON_OFF_LIGHT}, blocking=True
+        LIGHT_DOMAIN,
+        LightService.TURN_OFF,
+        {ATTR_ENTITY_ID: ON_OFF_LIGHT},
+        blocking=True,
     )
 
     assert hass.states.get(ON_OFF_LIGHT).state == STATE_OFF
@@ -74,17 +74,19 @@ async def test_dimmer(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test the brightness and the switch of a dimmer."""
     await hass.services.async_call(
         LIGHT_DOMAIN,
-        SERVICE_TURN_ON,
-        {ATTR_ENTITY_ID: DIMMER, ATTR_BRIGHTNESS: 64},
+        LightService.TURN_ON,
+        {ATTR_ENTITY_ID: DIMMER, LightServiceArgument.BRIGHTNESS: 64},
         blocking=True,
     )
-    assert hass.states.get(DIMMER).attributes[ATTR_BRIGHTNESS] == 64
+    assert (
+        hass.states.get(DIMMER).attributes[LightEntityStateAttribute.BRIGHTNESS] == 64
+    )
 
     await hass.services.async_call(
-        LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: DIMMER}, blocking=True
+        LIGHT_DOMAIN, LightService.TURN_ON, {ATTR_ENTITY_ID: DIMMER}, blocking=True
     )
     await hass.services.async_call(
-        LIGHT_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: DIMMER}, blocking=True
+        LIGHT_DOMAIN, LightService.TURN_OFF, {ATTR_ENTITY_ID: DIMMER}, blocking=True
     )
 
     assert hass.states.get(DIMMER).state == STATE_OFF
@@ -120,27 +122,30 @@ async def test_led_strip(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test the color, the brightness and the switch of an RGBWW LED strip."""
     await hass.services.async_call(
         LIGHT_DOMAIN,
-        SERVICE_TURN_ON,
-        {ATTR_ENTITY_ID: LED_STRIP, ATTR_RGBWW_COLOR: (255, 0, 0, 0, 0)},
+        LightService.TURN_ON,
+        {
+            ATTR_ENTITY_ID: LED_STRIP,
+            LightServiceArgument.RGBWW_COLOR: (255, 0, 0, 0, 0),
+        },
         blocking=True,
     )
     await hass.services.async_call(
-        LIGHT_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: LED_STRIP}, blocking=True
+        LIGHT_DOMAIN, LightService.TURN_OFF, {ATTR_ENTITY_ID: LED_STRIP}, blocking=True
     )
     await hass.services.async_call(
         LIGHT_DOMAIN,
-        SERVICE_TURN_ON,
-        {ATTR_ENTITY_ID: LED_STRIP, ATTR_BRIGHTNESS: 102},
+        LightService.TURN_ON,
+        {ATTR_ENTITY_ID: LED_STRIP, LightServiceArgument.BRIGHTNESS: 102},
         blocking=True,
     )
     await hass.services.async_call(
-        LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: LED_STRIP}, blocking=True
+        LIGHT_DOMAIN, LightService.TURN_ON, {ATTR_ENTITY_ID: LED_STRIP}, blocking=True
     )
 
     state = hass.states.get(LED_STRIP)
     assert state.state == STATE_ON
-    assert state.attributes[ATTR_BRIGHTNESS] == 102
-    assert state.attributes[ATTR_RGBWW_COLOR] == (255, 0, 0, 0, 0)
+    assert state.attributes[LightEntityStateAttribute.BRIGHTNESS] == 102
+    assert state.attributes[LightEntityStateAttribute.RGBWW_COLOR] == (255, 0, 0, 0, 0)
     # The current brightness scales the requested color, and the warm-white
     # channel is never written at zero.
     assert gateway.actions() == [
@@ -159,7 +164,10 @@ async def test_action_failure(hass: HomeAssistant, gateway: FakeGateway) -> None
 
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(
-            LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: ON_OFF_LIGHT}, blocking=True
+            LIGHT_DOMAIN,
+            LightService.TURN_ON,
+            {ATTR_ENTITY_ID: ON_OFF_LIGHT},
+            blocking=True,
         )
 
     assert err.value.translation_key == "action_failed"

@@ -5,7 +5,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, load_fixture, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
-from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
+from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, ButtonService
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -49,7 +49,7 @@ async def test_invalid_device_key(hass: HomeAssistant, gateway: FakeGateway) -> 
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(
             BUTTON_DOMAIN,
-            SERVICE_PRESS,
+            ButtonService.PRESS,
             {ATTR_ENTITY_ID: "button.kitchen_coffee_machine"},
             blocking=True,
         )
@@ -68,7 +68,10 @@ async def test_press(hass: HomeAssistant, gateway: FakeGateway) -> None:
         "button.alarm_panel_acknowledge_events",
     ):
         await hass.services.async_call(
-            BUTTON_DOMAIN, SERVICE_PRESS, {ATTR_ENTITY_ID: entity_id}, blocking=True
+            BUTTON_DOMAIN,
+            ButtonService.PRESS,
+            {ATTR_ENTITY_ID: entity_id},
+            blocking=True,
         )
 
     password = (
@@ -118,7 +121,10 @@ async def test_alarm_buttons_without_code(
         "button.alarm_panel_acknowledge_events",
     ):
         await hass.services.async_call(
-            BUTTON_DOMAIN, SERVICE_PRESS, {ATTR_ENTITY_ID: entity_id}, blocking=True
+            BUTTON_DOMAIN,
+            ButtonService.PRESS,
+            {ATTR_ENTITY_ID: entity_id},
+            blocking=True,
         )
         assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
 
