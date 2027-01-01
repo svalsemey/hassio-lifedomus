@@ -3,7 +3,7 @@
 from http import HTTPStatus
 from unittest.mock import AsyncMock
 
-from aiohttp import ClientError
+from aiohttp import ClientError, ClientPayloadError
 from custom_components.lifedomus.const import (
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_NAME,
@@ -35,8 +35,10 @@ from .conftest import (
     HOST,
     UUID,
     VERSION,
+    BrokenBody,
     FakeGateway,
     FakeTLS,
+    GatewayResponse,
 )
 
 LEGACY_ENTRY_DATA = {
@@ -76,11 +78,24 @@ async def test_setup_and_unload(
 @pytest.mark.parametrize(
     ("key", "response"),
     [
-        ("Account/GetUUID", ClientError()),
-        ("Account/GetUUID", ""),
-        ("Account/GetUUID", b"not xml"),
-        ("Account/GetUUID", b"<html/>"),
-        ("User/Login", HTTPStatus.SERVICE_UNAVAILABLE),
+        pytest.param("Account/GetUUID", ClientError(), id="unreachable"),
+        pytest.param("Account/GetUUID", "", id="no uuid"),
+        pytest.param("Account/GetUUID", b"not xml", id="not xml"),
+        pytest.param("Account/GetUUID", b"<html/>", id="not soap"),
+        pytest.param(
+            "Account/GetUUID",
+            b'<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>',
+            id="forbidden xml",
+        ),
+        pytest.param("Account/GetUUID", b"\xff", id="undecodable body"),
+        pytest.param(
+            "Account/GetUUID", BrokenBody(ClientPayloadError()), id="interrupted body"
+        ),
+        pytest.param("Account/GetUUID", BrokenBody(TimeoutError()), id="stalled body"),
+        pytest.param("User/Login", HTTPStatus.SERVICE_UNAVAILABLE, id="login error"),
+        pytest.param(
+            "User/Login", BrokenBody(ClientPayloadError()), id="interrupted login"
+        ),
     ],
 )
 async def test_setup_gateway_unavailable(
@@ -88,9 +103,9 @@ async def test_setup_gateway_unavailable(
     gateway: FakeGateway,
     mock_config_entry: MockConfigEntry,
     key: str,
-    response: Exception | HTTPStatus,
+    response: GatewayResponse,
 ) -> None:
-    """Test that the setup is retried while the gateway is unreachable."""
+    """Test that the setup is retried while the gateway cannot be used."""
     gateway.set(key, response)
     mock_config_entry.add_to_hass(hass)
 
@@ -191,12 +206,19 @@ async def test_setup_authentication_failed(
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
-@pytest.mark.parametrize("response", [HTTPStatus.INTERNAL_SERVER_ERROR, ""])
+@pytest.mark.parametrize(
+    "response",
+    [
+        pytest.param(HTTPStatus.INTERNAL_SERVER_ERROR, id="http error"),
+        pytest.param("", id="no version"),
+        pytest.param(BrokenBody(TimeoutError()), id="stalled body"),
+    ],
+)
 async def test_setup_unknown_version_and_title(
     hass: HomeAssistant,
     gateway: FakeGateway,
     device_registry: dr.DeviceRegistry,
-    response: HTTPStatus | str,
+    response: GatewayResponse,
 ) -> None:
     """Test the setup when the version is unavailable and the site was renamed."""
     gateway.set("CoreServices/GetVersion", response)

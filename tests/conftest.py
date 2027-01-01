@@ -1,11 +1,13 @@
 """Fixtures for the Lifedomus tests."""
 
+import asyncio
 from collections.abc import AsyncGenerator, Generator
+from dataclasses import dataclass
 import hashlib
 from http import HTTPStatus
 import re
 from ssl import SSLContext
-from typing import Any
+from typing import Any, override
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiohttp import Fingerprint, ServerFingerprintMismatch
@@ -68,7 +70,18 @@ ENTRY_DATA = {
     CONF_CERTIFICATE_FINGERPRINT: CERTIFICATE_FINGERPRINT,
 }
 
-type GatewayResponse = str | bytes | HTTPStatus | Exception | list[GatewayResponse]
+
+@dataclass(frozen=True, slots=True)
+class BrokenBody:
+    """Response whose body fails to be read with an error."""
+
+    error: Exception
+    status: HTTPStatus = HTTPStatus.OK
+
+
+type GatewayResponse = (
+    str | bytes | HTTPStatus | BrokenBody | Exception | list[GatewayResponse]
+)
 
 # Parameters telling apart the requests sent to a shared endpoint.
 _DISCRIMINATOR_PATTERN = re.compile(r"<(category_clsid|target_key)>([^<]+)</\1>")
@@ -94,6 +107,20 @@ def soap_envelope(returns: str) -> str:
         f'<ns2:Response xmlns:ns2="http://lifedomus.test/">{returns}</ns2:Response>'
         "</soap:Body></soap:Envelope>"
     )
+
+
+class BrokenResponse(AiohttpClientMockResponse):
+    """HTTP response interrupted after its headers."""
+
+    def __init__(self, method: str, url: URL, body: BrokenBody) -> None:
+        """Initialize a response failing with the error of its body."""
+        super().__init__(method, url, status=body.status)
+        self._error = body.error
+
+    @override
+    async def text(self, encoding: str | None = None, errors: str = "strict") -> str:
+        """Fail to read the body."""
+        raise self._error
 
 
 class FakeTLS:
@@ -123,10 +150,10 @@ class FakeGateway:
     Responses are keyed by "Namespace/Action", optionally extended with the
     category or target key of the request, and may be restricted to one host
     by prefixing the key with "host/"; the most specific key wins. A response
-    is the inner XML of the SOAP body, a raw body as bytes, an HTTP status, an
-    exception raised by the HTTP client, or a list of responses served in order
-    whose last one is then repeated. Requests without a response get an empty
-    SOAP body.
+    is the inner XML of the SOAP body, a raw body as bytes, an HTTP status, a
+    body that cannot be read, an exception raised by the HTTP client, or a list
+    of responses served in order whose last one is then repeated. Requests
+    without a response get an empty SOAP body.
 
     Like aiohttp, requests pinning a certificate fail when the TLS endpoint
     presents another one.
@@ -142,6 +169,8 @@ class FakeGateway:
             "User/Login": f"<return>{SESSION_KEY}</return>",
             "SecureConnect": HTTPStatus.NOT_FOUND,
         }
+        # Events holding back the responses of an endpoint until they are set.
+        self.gates: dict[str, asyncio.Event] = {}
         self._mock = aioclient_mock
         endpoint = re.compile(r"^https://[^/]+:8443/")
         aioclient_mock.get(endpoint, side_effect=self._async_respond)
@@ -204,6 +233,8 @@ class FakeGateway:
     ) -> AiohttpClientMockResponse:
         """Answer a request from the canned responses."""
         key = url.path.removeprefix("/DomoBox/").strip("/")
+        if (gate := self.gates.get(key)) is not None:
+            await gate.wait()
         keys = [key]
         if (match := _DISCRIMINATOR_PATTERN.search(data or "")) is not None:
             keys.insert(0, f"{key}/{match.group(2)}")
@@ -220,6 +251,8 @@ class FakeGateway:
             response = response.pop(0) if len(response) > 1 else response[0]
         if isinstance(response, Exception):
             raise response
+        if isinstance(response, BrokenBody):
+            return BrokenResponse(method, url, response)
         if isinstance(response, HTTPStatus):
             return AiohttpClientMockResponse(method, url, status=response)
         if isinstance(response, bytes):

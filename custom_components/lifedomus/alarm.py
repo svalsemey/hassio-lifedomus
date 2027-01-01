@@ -17,7 +17,9 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntityDescription,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
 
 from .api import LifedomusApi, LifedomusApiError, parse_bool
 from .const import (
@@ -310,12 +312,13 @@ ALARM_COORDINATOR_CONFIG: Final[LdCoordinatorConfig[LdAlarmDevice]] = (
 
 
 def _parse_alarm_fault_objects(
-    returns: list[Element], category: str
+    returns: list[Element], category: str, reported_labels: set[str]
 ) -> dict[str, list[LdAlarmItem]]:
     """Group the fault objects of a GetAlarmFaultObjectList response by label.
 
-    Entries labelled for another category are skipped; fault labels unknown to
-    the integration are reported.
+    Entries labelled for another category are skipped. A fault label unknown to
+    the integration is logged once, then remembered in reported_labels: the
+    response is read again at every refresh while the fault is active.
     """
     faults: dict[str, list[LdAlarmItem]] = {}
     unknown: set[str] = set()
@@ -336,7 +339,8 @@ def _parse_alarm_fault_objects(
             and label not in ALARM_FAULT_LABEL_TO_CATEGORY
         ):
             unknown.add(label)
-    if unknown:
+    if unknown := unknown - reported_labels:
+        reported_labels.update(unknown)
         _LOGGER.warning(
             "Unknown alarm fault label(s) in category %s: %s",
             category,
@@ -367,6 +371,17 @@ def _parse_alarm_history_objects(returns: list[Element]) -> list[LdAlarmItem]:
 
 class LifedomusAlarmCoordinator(LdCoordinator[LdAlarmDevice]):
     """Coordinator for alarm devices, adding the detail items of their active states."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api: LifedomusApi,
+        entry: ConfigEntry,
+        config: LdCoordinatorConfig[LdAlarmDevice],
+    ) -> None:
+        """Initialize the coordinator without any unknown fault label reported."""
+        super().__init__(hass, api, entry, config)
+        self._reported_fault_labels: set[str] = set()
 
     async def _async_request_items(
         self, device_key: str, action: str, category: str
@@ -420,6 +435,7 @@ class LifedomusAlarmCoordinator(LdCoordinator[LdAlarmDevice]):
                     device.device_key, "GetAlarmFaultObjectList", category
                 ),
                 category,
+                self._reported_fault_labels,
             )
         items = {key: faults.get(label, []) for key, label in fault_labels.items()}
         if device.bool_states.get(LD_STATE_ALARM_WARN_EVENTS_UNACKNOWLEDGED):

@@ -4,11 +4,12 @@ import asyncio
 from collections.abc import Generator
 from datetime import timedelta
 from http import HTTPStatus
+import logging
 import re
 from typing import Any
 from unittest.mock import patch
 
-from aiohttp import ClientError
+from aiohttp import ClientError, ClientPayloadError
 import asyncssh
 from custom_components.lifedomus.const import (
     CONF_SSH_HOST_KEY,
@@ -24,6 +25,7 @@ from custom_components.lifedomus.monitor import (
     REFRESH_COOLDOWN_S,
     RX_MAX_BUFFER_BYTES,
 )
+from defusedxml import EntitiesForbidden
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import (
@@ -39,7 +41,14 @@ from homeassistant.const import STATE_OFF, STATE_ON, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from .conftest import ALARM_DEVICE_KEY, ENTRY_DATA, HOST, FakeGateway
+from .conftest import (
+    ALARM_DEVICE_KEY,
+    ENTRY_DATA,
+    HOST,
+    BrokenBody,
+    FakeGateway,
+    GatewayResponse,
+)
 
 DEVICE_STATE = "Mobile/GetDeviceState"
 LAUNDRY = "DEVC_00000000000000000000000000000000401"
@@ -59,7 +68,6 @@ class FakeSSHChannel:
     def __init__(self) -> None:
         """Initialize an empty channel."""
         self._chunks: asyncio.Queue[bytes] = asyncio.Queue()
-        self.closed = False
 
     def feed(self, *chunks: bytes) -> None:
         """Queue chunks for the reader; an empty chunk closes the channel."""
@@ -69,13 +77,6 @@ class FakeSSHChannel:
     async def read(self, _size: int) -> bytes:
         """Return the next queued chunk."""
         return await self._chunks.get()
-
-    def close(self) -> None:
-        """Close the channel."""
-        self.closed = True
-
-    async def wait_closed(self) -> None:
-        """Wait for the channel to close."""
 
 
 class FakeSSHConnection:
@@ -189,9 +190,11 @@ async def _async_cooldown(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -
     await hass.async_block_till_done()
 
 
-async def _async_backoff(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    """Let the reconnection delay of the monitor elapse."""
-    freezer.tick(timedelta(seconds=2))
+async def _async_backoff(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, seconds: float = 2
+) -> None:
+    """Let the reconnection delay of the monitor elapse, the shortest one by default."""
+    freezer.tick(timedelta(seconds=seconds))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
 
@@ -451,6 +454,60 @@ async def test_stream_framing(
     ]
 
 
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        pytest.param(b"<!-- <State> -->", id="comment"),
+        pytest.param(b"<?pi x?>", id="processing instruction"),
+        pytest.param(b"<!DOCTYPE State>", id="document type"),
+        pytest.param(b'<!DOCTYPE State [<!ENTITY a "b">]>', id="entity declaration"),
+        pytest.param(b"<![CDATA[<State>]]>", id="cdata"),
+    ],
+)
+async def test_content_before_root(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+    prefix: bytes,
+) -> None:
+    """Test that what may precede a root element does not hide the notifications.
+
+    It is received in one piece, then split in the middle, and kept in the
+    diagnostics both times.
+    """
+    ssh.channel.feed(
+        prefix + _state(LAUNDRY),
+        prefix[: len(prefix) // 2],
+        prefix[len(prefix) // 2 :] + _state(GARDEN),
+    )
+    await hass.async_block_till_done()
+
+    assert _refreshed(gateway) == [LAUNDRY, GARDEN]
+    diagnostics = await _async_diagnostics(hass, hass_client, init_integration)
+    assert diagnostics["monitor_notifications"]["discarded"]["skipped"]["count"] == 2
+
+
+async def test_forbidden_xml(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a frame refused by the XML parser is ignored like a malformed one."""
+    with patch(
+        "custom_components.lifedomus.monitor.ET.fromstring",
+        side_effect=EntitiesForbidden("a", "b", None, None, None, None),
+    ):
+        ssh.channel.feed(_state(LAUNDRY))
+        await hass.async_block_till_done()
+    ssh.channel.feed(_state(GARDEN))
+    await hass.async_block_till_done()
+
+    assert _refreshed(gateway) == [GARDEN]
+
+
 async def test_large_frames(
     hass: HomeAssistant,
     gateway: FakeGateway,
@@ -630,6 +687,15 @@ async def test_unknown_device_described(
     }
 
 
+def _push_logs(caplog: pytest.LogCaptureFixture) -> list[tuple[int, str]]:
+    """Return the level and message of the visible logs about push updates."""
+    return [
+        (record.levelno, record.getMessage())
+        for record in caplog.records
+        if record.levelno >= logging.INFO and "ush updates" in record.getMessage()
+    ]
+
+
 async def test_reconnection(
     hass: HomeAssistant,
     gateway: FakeGateway,
@@ -638,35 +704,104 @@ async def test_reconnection(
     freezer: FrozenDateTimeFactory,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Test the reconnection after a refused connection and a closed channel."""
+    """Test that an outage is logged once, and its end when data is received.
+
+    The delay before reconnecting doubles until then, even when the gateway
+    accepts the channel and closes it at once.
+    """
+    caplog.set_level(logging.INFO)
+    lost = f"No push updates from {HOST}, its devices are only polled: "
     ssh.connect_errors.append(OSError("Connection refused"))
     gateway.load_devices()
     mock_config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     assert not ssh.connections
-    assert "Lifedomus SSH monitor error: Connection refused" in caplog.text
+    assert _push_logs(caplog) == [
+        (logging.WARNING, f"{lost}OSError('Connection refused')")
+    ]
 
     await _async_backoff(hass, freezer)
     assert len(ssh.connections) == 1
-
     ssh.channel.feed(b"")
     await hass.async_block_till_done()
-    assert "channel closed, attempting reconnect" in caplog.text
     assert ssh.connections[0].closed
 
     await _async_backoff(hass, freezer)
+    assert len(ssh.connections) == 1
+    await _async_backoff(hass, freezer)
     assert len(ssh.connections) == 2
+    assert len(_push_logs(caplog)) == 1
+
+    caplog.clear()
+    ssh.channel.feed(b"\x00", b"")
+    await hass.async_block_till_done()
+    assert _push_logs(caplog) == [
+        (logging.INFO, f"Push updates of {HOST} are back"),
+        (logging.WARNING, f"{lost}channel closed by the gateway"),
+    ]
+
+    await _async_backoff(hass, freezer)
+    assert len(ssh.connections) == 3
+
+
+async def test_reconnection_delay_bounded(
+    hass: HomeAssistant,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that the delay before reconnecting stops growing at 5 minutes."""
+    ssh.open_error = OSError("Reset")
+    ssh.channel.feed(b"")
+    await hass.async_block_till_done()
+
+    for count, seconds in enumerate((2, 4, 8, 16, 32, 64, 128, 256, 300, 300), 1):
+        await _async_backoff(hass, freezer, seconds - 1)
+        assert len(ssh.connections) == count
+        await _async_backoff(hass, freezer, 1)
+        assert len(ssh.connections) == count + 1
 
 
 @pytest.mark.parametrize(
-    ("error", "message"),
+    "interrupted",
     [
-        (
+        pytest.param(b'<State clsid="CLSID-ST', id="start tag"),
+        pytest.param(b'<State clsid="CLSID-STATE-LIGHT"><a/>', id="content"),
+    ],
+)
+async def test_interrupted_frame(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    interrupted: bytes,
+) -> None:
+    """Test that a frame cut by a lost connection does not hide the next ones."""
+    ssh.channel.feed(interrupted, b"")
+    await hass.async_block_till_done()
+    await _async_backoff(hass, freezer)
+
+    ssh.channel.feed(_state(LAUNDRY), _state(GARDEN))
+    await hass.async_block_till_done()
+
+    assert _refreshed(gateway) == [LAUNDRY, GARDEN]
+    diagnostics = await _async_diagnostics(hass, hass_client, init_integration)
+    assert diagnostics["monitor_notifications"]["discarded"] == {
+        "interrupted": {"count": 1, "frames": [interrupted.decode()]}
+    }
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(
             asyncssh.ChannelOpenError(asyncssh.OPEN_CONNECT_FAILED, "Refused"),
-            "direct channel refused",
+            id="refused",
         ),
-        (OSError("Reset"), "failed opening channel"),
+        pytest.param(OSError("Reset"), id="reset"),
     ],
 )
 async def test_channel_errors(
@@ -676,7 +811,6 @@ async def test_channel_errors(
     mock_config_entry: MockConfigEntry,
     caplog: pytest.LogCaptureFixture,
     error: Exception,
-    message: str,
 ) -> None:
     """Test that a channel that cannot be opened closes the connection."""
     ssh.open_error = error
@@ -686,20 +820,35 @@ async def test_channel_errors(
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
-    assert message in caplog.text
+    assert repr(error) in caplog.text
     assert ssh.connections[0].closed
 
 
-@pytest.mark.parametrize("response", [b"not a key", ClientError()])
+@pytest.mark.parametrize(
+    "response",
+    [
+        pytest.param(b"not a key", id="not a key"),
+        pytest.param(
+            b"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----",
+            id="unusable key",
+        ),
+        pytest.param(b"\xff", id="undecodable body"),
+        pytest.param(ClientError(), id="unreachable"),
+        pytest.param(BrokenBody(ClientPayloadError()), id="interrupted body"),
+        pytest.param(BrokenBody(TimeoutError()), id="stalled body"),
+    ],
+)
 async def test_monitoring_key_unavailable(
     hass: HomeAssistant,
     gateway: FakeGateway,
     ssh: FakeSSH,
     mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
     caplog: pytest.LogCaptureFixture,
-    response: bytes | Exception,
+    response: GatewayResponse,
 ) -> None:
-    """Test that no connection is attempted without a valid monitoring key."""
+    """Test that the monitor waits for a valid monitoring key before connecting."""
+    valid_key = gateway.responses["SecureConnect"]
     gateway.set("SecureConnect", response)
     gateway.load_devices()
     mock_config_entry.add_to_hass(hass)
@@ -709,6 +858,10 @@ async def test_monitoring_key_unavailable(
 
     assert ssh.connect_args is None
     assert "SecureConnect" in caplog.text
+
+    gateway.set("SecureConnect", valid_key)
+    await _async_backoff(hass, freezer)
+    assert len(ssh.connections) == 1
 
 
 async def test_unload(
@@ -728,5 +881,4 @@ async def test_unload(
 
     assert init_integration.state is ConfigEntryState.NOT_LOADED
     assert ssh.connections[0].closed
-    assert ssh.channel.closed
     assert _refreshed(gateway) == [LAUNDRY]
