@@ -8,27 +8,17 @@ from pytest_homeassistant.common import MockConfigEntry, load_fixture, snapshot_
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.climate import (
-    ATTR_HVAC_ACTION,
-    ATTR_HVAC_MODE,
-    ATTR_MAX_TEMP,
-    ATTR_MIN_TEMP,
-    ATTR_PRESET_MODE,
     DOMAIN as CLIMATE_DOMAIN,
     PRESET_COMFORT,
     PRESET_HOME,
-    SERVICE_SET_HVAC_MODE,
-    SERVICE_SET_PRESET_MODE,
-    SERVICE_SET_TEMPERATURE,
+    ClimateEntityCapabilityAttribute,
+    ClimateEntityStateAttribute,
+    ClimateService,
+    ClimateServiceArgument,
     HVACAction,
     HVACMode,
 )
-from homeassistant.const import (
-    ATTR_ENTITY_ID,
-    ATTR_TEMPERATURE,
-    SERVICE_TURN_OFF,
-    SERVICE_TURN_ON,
-    Platform,
-)
+from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -77,16 +67,21 @@ async def test_direct_setpoint(hass: HomeAssistant, gateway: FakeGateway) -> Non
     """Test the setpoint, rounded to the step, and the stop property."""
     await _async_call(
         hass,
-        SERVICE_SET_TEMPERATURE,
-        {ATTR_ENTITY_ID: DIRECT_SETPOINT, ATTR_TEMPERATURE: 18.3},
+        ClimateService.SET_TEMPERATURE,
+        {ATTR_ENTITY_ID: DIRECT_SETPOINT, ClimateServiceArgument.TEMPERATURE: 18.3},
     )
-    assert hass.states.get(DIRECT_SETPOINT).attributes[ATTR_TEMPERATURE] == 18.5
+    assert (
+        hass.states.get(DIRECT_SETPOINT).attributes[
+            ClimateEntityStateAttribute.TARGET_TEMPERATURE
+        ]
+        == 18.5
+    )
 
-    await _async_call(hass, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: DIRECT_SETPOINT})
+    await _async_call(hass, ClimateService.TURN_OFF, {ATTR_ENTITY_ID: DIRECT_SETPOINT})
     assert hass.states.get(DIRECT_SETPOINT).state == HVACMode.OFF
 
     # Re-sending the setpoint is the only way to resume heating.
-    await _async_call(hass, SERVICE_TURN_ON, {ATTR_ENTITY_ID: DIRECT_SETPOINT})
+    await _async_call(hass, ClimateService.TURN_ON, {ATTR_ENTITY_ID: DIRECT_SETPOINT})
 
     assert hass.states.get(DIRECT_SETPOINT).state == HVACMode.HEAT
     setpoint = "<args><arg><name>temperature</name><value>18.5</value></arg></args>"
@@ -108,23 +103,26 @@ async def test_six_positions(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test the presets and the stop position of a 6-position thermostat."""
     await _async_call(
         hass,
-        SERVICE_SET_PRESET_MODE,
-        {ATTR_ENTITY_ID: SIX_POSITIONS, ATTR_PRESET_MODE: PRESET_COMFORT},
+        ClimateService.SET_PRESET_MODE,
+        {
+            ATTR_ENTITY_ID: SIX_POSITIONS,
+            ClimateServiceArgument.PRESET_MODE: PRESET_COMFORT,
+        },
     )
     assert hass.states.get(SIX_POSITIONS).state == HVACMode.HEAT
 
     await _async_call(
         hass,
-        SERVICE_SET_HVAC_MODE,
-        {ATTR_ENTITY_ID: SIX_POSITIONS, ATTR_HVAC_MODE: HVACMode.OFF},
+        ClimateService.SET_HVAC_MODE,
+        {ATTR_ENTITY_ID: SIX_POSITIONS, ClimateServiceArgument.HVAC_MODE: HVACMode.OFF},
     )
     assert hass.states.get(SIX_POSITIONS).state == HVACMode.OFF
 
-    await _async_call(hass, SERVICE_TURN_ON, {ATTR_ENTITY_ID: SIX_POSITIONS})
+    await _async_call(hass, ClimateService.TURN_ON, {ATTR_ENTITY_ID: SIX_POSITIONS})
 
     state = hass.states.get(SIX_POSITIONS)
     assert state.state == HVACMode.HEAT
-    assert state.attributes[ATTR_PRESET_MODE] == PRESET_COMFORT
+    assert state.attributes[ClimateEntityStateAttribute.PRESET_MODE] == PRESET_COMFORT
     assert gateway.actions() == [
         (
             SIX_POSITIONS_KEY,
@@ -152,16 +150,19 @@ async def test_heat_modes(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test the heat mode presets of a thermostat that cannot be switched off."""
     await _async_call(
         hass,
-        SERVICE_SET_PRESET_MODE,
-        {ATTR_ENTITY_ID: HEAT_MODES, ATTR_PRESET_MODE: PRESET_HOME},
+        ClimateService.SET_PRESET_MODE,
+        {ATTR_ENTITY_ID: HEAT_MODES, ClimateServiceArgument.PRESET_MODE: PRESET_HOME},
     )
     await _async_call(
         hass,
-        SERVICE_SET_HVAC_MODE,
-        {ATTR_ENTITY_ID: HEAT_MODES, ATTR_HVAC_MODE: HVACMode.HEAT},
+        ClimateService.SET_HVAC_MODE,
+        {ATTR_ENTITY_ID: HEAT_MODES, ClimateServiceArgument.HVAC_MODE: HVACMode.HEAT},
     )
 
-    assert hass.states.get(HEAT_MODES).attributes[ATTR_PRESET_MODE] == PRESET_HOME
+    assert (
+        hass.states.get(HEAT_MODES).attributes[ClimateEntityStateAttribute.PRESET_MODE]
+        == PRESET_HOME
+    )
     assert gateway.actions() == [
         (
             HEAT_MODES_KEY,
@@ -175,10 +176,10 @@ async def test_heat_modes(hass: HomeAssistant, gateway: FakeGateway) -> None:
 @pytest.mark.usefixtures("init_integration")
 async def test_virtual_thermostat(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test the regulation switch of a virtual thermostat."""
-    await _async_call(hass, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: VIRTUAL})
+    await _async_call(hass, ClimateService.TURN_OFF, {ATTR_ENTITY_ID: VIRTUAL})
     assert hass.states.get(VIRTUAL).state == HVACMode.OFF
 
-    await _async_call(hass, SERVICE_TURN_ON, {ATTR_ENTITY_ID: VIRTUAL})
+    await _async_call(hass, ClimateService.TURN_ON, {ATTR_ENTITY_ID: VIRTUAL})
 
     assert hass.states.get(VIRTUAL).state == HVACMode.HEAT
     regulation = "CLSID-DEVC-PROP-THERMOSTAT-REGULATION-SW"
@@ -261,7 +262,10 @@ async def test_setpoint_limits(
     state = hass.states.get(GUEST_ROOM)
 
     assert state.state == HVACMode.HEAT
-    assert (state.attributes[ATTR_MIN_TEMP], state.attributes[ATTR_MAX_TEMP]) == limits
+    assert (
+        state.attributes[ClimateEntityCapabilityAttribute.MIN_TEMP],
+        state.attributes[ClimateEntityCapabilityAttribute.MAX_TEMP],
+    ) == limits
 
 
 @pytest.mark.parametrize(
@@ -283,7 +287,7 @@ async def test_regulation_off(hass: HomeAssistant) -> None:
     state = hass.states.get(VIRTUAL)
 
     assert state.state == HVACMode.OFF
-    assert state.attributes[ATTR_HVAC_ACTION] == HVACAction.OFF
+    assert state.attributes[ClimateEntityStateAttribute.HVAC_ACTION] == HVACAction.OFF
 
 
 async def test_heat_demand_climate_removed(

@@ -5,19 +5,13 @@ from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.cover import (
-    ATTR_CURRENT_POSITION,
-    ATTR_POSITION,
     DOMAIN as COVER_DOMAIN,
+    CoverEntityStateAttribute,
+    CoverService,
+    CoverServiceArgument,
     CoverState,
 )
-from homeassistant.const import (
-    ATTR_ENTITY_ID,
-    SERVICE_CLOSE_COVER,
-    SERVICE_OPEN_COVER,
-    SERVICE_SET_COVER_POSITION,
-    SERVICE_STOP_COVER,
-    Platform,
-)
+from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -49,22 +43,25 @@ async def test_cover_actions(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test the motor actions, with the position scale inverted for the gateway."""
     await hass.services.async_call(
         COVER_DOMAIN,
-        SERVICE_SET_COVER_POSITION,
-        {ATTR_ENTITY_ID: COVER, ATTR_POSITION: 25},
+        CoverService.SET_POSITION,
+        {ATTR_ENTITY_ID: COVER, CoverServiceArgument.POSITION: 25},
         blocking=True,
     )
-    assert hass.states.get(COVER).attributes[ATTR_CURRENT_POSITION] == 25
+    assert (
+        hass.states.get(COVER).attributes[CoverEntityStateAttribute.CURRENT_POSITION]
+        == 25
+    )
 
     await hass.services.async_call(
-        COVER_DOMAIN, SERVICE_CLOSE_COVER, {ATTR_ENTITY_ID: COVER}, blocking=True
+        COVER_DOMAIN, CoverService.CLOSE, {ATTR_ENTITY_ID: COVER}, blocking=True
     )
     assert hass.states.get(COVER).state == CoverState.CLOSED
 
     await hass.services.async_call(
-        COVER_DOMAIN, SERVICE_OPEN_COVER, {ATTR_ENTITY_ID: COVER}, blocking=True
+        COVER_DOMAIN, CoverService.OPEN, {ATTR_ENTITY_ID: COVER}, blocking=True
     )
     await hass.services.async_call(
-        COVER_DOMAIN, SERVICE_STOP_COVER, {ATTR_ENTITY_ID: COVER}, blocking=True
+        COVER_DOMAIN, CoverService.STOP, {ATTR_ENTITY_ID: COVER}, blocking=True
     )
 
     assert hass.states.get(COVER).state == CoverState.OPEN

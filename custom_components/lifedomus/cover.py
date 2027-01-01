@@ -18,10 +18,10 @@ from typing import Any, Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.cover import (
-    ATTR_POSITION,
     CoverDeviceClass,
     CoverEntity,
     CoverEntityFeature,
+    CoverServiceArgument,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -139,7 +139,7 @@ class LifedomusCover(LifedomusEntity[LdCoverDevice], CoverEntity):
     @override
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Set the position using VALUE on MOTOR-VA-POS, inverting the HA scale."""
-        position: int = kwargs[ATTR_POSITION]
+        position: int = kwargs[CoverServiceArgument.POSITION]
         self._write_optimistic_position(position)
         await self._async_execute_action(
             LD_PROP_MOTOR_VA_POS,

@@ -17,12 +17,7 @@ from dataclasses import dataclass
 from typing import Any, Final, override
 from xml.etree.ElementTree import Element
 
-from homeassistant.components.light import (
-    ATTR_BRIGHTNESS,
-    ATTR_RGBWW_COLOR,
-    ColorMode,
-    LightEntity,
-)
+from homeassistant.components.light import ColorMode, LightEntity, LightServiceArgument
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -280,11 +275,11 @@ class LifedomusDimmerLight(_LdBaseLight):
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the dimmer, optionally setting brightness."""
-        if ATTR_BRIGHTNESS not in kwargs:
+        if LightServiceArgument.BRIGHTNESS not in kwargs:
             await super().async_turn_on()
             return
 
-        percentage = round(kwargs[ATTR_BRIGHTNESS] * 100 / 255)
+        percentage = round(kwargs[LightServiceArgument.BRIGHTNESS] * 100 / 255)
 
         self._attr_brightness = round(percentage * 255 / 100)
         self._write_optimistic_power(percentage > 0)
@@ -362,8 +357,8 @@ class LifedomusRgbLight(_LdBaseLight):
         level is never written at zero since the gateway would switch the strip
         off (see _async_write_channels).
         """
-        rgbww: RgbwwColor | None = kwargs.get(ATTR_RGBWW_COLOR)
-        brightness: int | None = kwargs.get(ATTR_BRIGHTNESS)
+        rgbww: RgbwwColor | None = kwargs.get(LightServiceArgument.RGBWW_COLOR)
+        brightness: int | None = kwargs.get(LightServiceArgument.BRIGHTNESS)
 
         if rgbww is None and brightness is None:
             await super().async_turn_on()

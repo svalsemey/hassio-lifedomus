@@ -18,5 +18,5 @@
     "asyncssh>=2.24.0,<3.0.0",
     "defusedxml>=0.7.1"
   ],
-  "version": "0.4.4"
+  "version": "0.4.5"
 }

@@ -56,10 +56,11 @@ from homeassistant.components.climate import (
     PRESET_HOME,
     ClimateEntity,
     ClimateEntityFeature,
+    ClimateServiceArgument,
     HVACAction,
     HVACMode,
 )
-from homeassistant.const import ATTR_TEMPERATURE, Platform, UnitOfTemperature
+from homeassistant.const import Platform, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -542,7 +543,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
     @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set the target temperature on direct setpoint devices."""
-        await self._async_send_setpoint(kwargs[ATTR_TEMPERATURE])
+        await self._async_send_setpoint(kwargs[ClimateServiceArgument.TEMPERATURE])
 
     @override
     async def async_turn_on(self) -> None:

@@ -5,11 +5,9 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
-from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
+from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
 from homeassistant.const import (
     ATTR_ENTITY_ID,
-    SERVICE_TURN_OFF,
-    SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
     STATE_UNAVAILABLE,
@@ -44,12 +42,18 @@ async def test_entities(
 async def test_zone_switch(hass: HomeAssistant, gateway: FakeGateway) -> None:
     """Test enabling and disabling a zone with its index and the access code."""
     await hass.services.async_call(
-        SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: INDOOR_ZONE}, blocking=True
+        SWITCH_DOMAIN,
+        SwitchService.TURN_ON,
+        {ATTR_ENTITY_ID: INDOOR_ZONE},
+        blocking=True,
     )
     assert hass.states.get(INDOOR_ZONE).state == STATE_ON
 
     await hass.services.async_call(
-        SWITCH_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: INDOOR_ZONE}, blocking=True
+        SWITCH_DOMAIN,
+        SwitchService.TURN_OFF,
+        {ATTR_ENTITY_ID: INDOOR_ZONE},
+        blocking=True,
     )
 
     assert hass.states.get(INDOOR_ZONE).state == STATE_OFF
@@ -84,7 +88,10 @@ async def test_zone_switch_without_code(
     await hass.async_block_till_done()
 
     await hass.services.async_call(
-        SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: INDOOR_ZONE}, blocking=True
+        SWITCH_DOMAIN,
+        SwitchService.TURN_ON,
+        {ATTR_ENTITY_ID: INDOOR_ZONE},
+        blocking=True,
     )
 
     assert hass.states.get(INDOOR_ZONE).state == STATE_UNAVAILABLE
