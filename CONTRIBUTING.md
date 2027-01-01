@@ -98,7 +98,8 @@ updates; those of this guide belong in its last section.
 - Commit subject in the imperative mood, capitalized, without prefix nor final
   period; the body explains what changed and why.
 - The `version` of `manifest.json` is raised only by a commit changing the
-  behavior of the integration; its release then takes the matching `vX.Y.Z` tag.
+  behavior of the integration, or its requirements to fix a vulnerability or an
+  incompatibility; its release then takes the matching `vX.Y.Z` tag.
 - The checks of a pull request must pass before its merge, by squash.
 
 ## Releases
