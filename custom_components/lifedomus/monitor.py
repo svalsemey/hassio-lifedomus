@@ -10,7 +10,7 @@ Initial states and regular polling remain handled by the existing platform
 coordinators, which expose async_fetch_device_snapshot() helpers.
 
 The SSH host key of the gateway is recorded on the first connection and
-required afterwards; another key stops the monitor and raises a repair issue.
+required afterwards; another key is refused and raises a repair issue.
 
 Every notification, handled or ignored, and every byte the framer discards are
 counted, and the last raw frames of each kind kept, so that diagnostics reveal
@@ -68,7 +68,11 @@ from .const import (
 )
 from .data import LifedomusConfigEntry
 from .helpers import system_variable_signal
-from .repairs import async_create_identity_issue
+from .repairs import (
+    LifedomusIdentityIssue,
+    async_create_identity_issue,
+    async_delete_identity_issue,
+)
 
 # Accepted state CLSIDs for push filtering
 ACCEPTED_STATE_CLSIDS: Final[frozenset[str]] = frozenset(
@@ -305,6 +309,9 @@ class LifedomusMonitor:
             keepalive_interval=30,
             keepalive_count_max=3,
         )
+        async_delete_identity_issue(
+            self._hass, self._entry, LifedomusIdentityIssue.SSH_HOST_KEY
+        )
         if host_key is None and (server_key := self._conn.get_server_host_key()):
             self._hass.config_entries.async_update_entry(
                 self._entry,
@@ -375,7 +382,8 @@ class LifedomusMonitor:
 
         Failed and lost connections are retried with an exponential backoff,
         reset once data is received. A host key other than the recorded one
-        stops the monitor until the user accepts it through the repair issue.
+        is refused before anything is sent, until the user accepts it through
+        the repair issue or the gateway presents the recorded one again.
         """
         while True:
             try:
@@ -383,11 +391,10 @@ class LifedomusMonitor:
                 rdr = await self._open_direct_channel(await self._open_ssh_connection())
                 await self._read_loop(rdr)
             except asyncssh.HostKeyNotVerifiable as err:
-                _LOGGER.warning(
-                    "Lifedomus SSH monitor stopped, unexpected host key: %s", err
+                self._log_loss(f"unexpected host key, {err}")
+                async_create_identity_issue(
+                    self._hass, self._entry, LifedomusIdentityIssue.SSH_HOST_KEY
                 )
-                async_create_identity_issue(self._hass, self._entry)
-                return
             except (asyncssh.Error, OSError, LifedomusApiError) as err:
                 self._log_loss(repr(err))
             else:

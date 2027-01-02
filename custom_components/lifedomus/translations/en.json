@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Reconfigure the gateway",
-        "description": "Enter the current host (IP address or hostname) of the gateway. The alarm code can be reviewed in the next step.",
+        "description": "Enter the current host (IP address or hostname) of the gateway. The alarm code can be reviewed afterwards.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "New IP address or hostname; it must lead to the same gateway and site."
+          "host": "If the gateway was replaced, first restore your backup on the new one."
         }
+      },
+      "identity": {
+        "title": "The gateway has changed",
+        "description": "The gateway at {host} does not present the identity recorded for this entry. Your password is only sent to it if you continue.\n\nContinue only if the gateway was reset, updated or replaced. Otherwise, close this dialog and check the host.\n\n- Certificate: `{certificate}`\n- SSH key: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Invalid authentication.",
       "no_site_configured": "No site configured on this gateway.",
       "invalid_response": "The gateway answered the {request} request with a response the integration cannot read.",
-      "request_timeout": "The gateway accepted the connection but did not answer the {request} request within {timeout} seconds."
+      "request_timeout": "The gateway accepted the connection but did not answer the {request} request within {timeout} seconds.",
+      "identity_changed": "The gateway at {host} presents another identity than the one recorded. If it was reset, updated or replaced, accept the new one in Settings > System > Repairs."
     },
     "abort": {
-      "already_configured": "This site is already configured.",
+      "already_configured": "This site is already configured. If its gateway was replaced, reconfigure the existing entry instead.",
       "already_in_progress": "A configuration of this gateway is already in progress.",
       "cannot_connect": "Failed to connect to the gateway.",
       "no_user_configured": "No user configured on this site.",
       "reauth_successful": "Reauthentication completed.",
       "reconfigure_successful": "Reconfiguration completed. The entry was updated.",
-      "unique_id_mismatch": "The host does not lead to the gateway and site of this entry."
+      "site_in_use": "Another entry already uses this site on the new gateway.\n\nDelete that other entry, then reconfigure this one again.",
+      "unique_id_mismatch": "The gateway at this host does not hold the site and user of this entry.\n\nCheck the host. If the gateway was replaced, first restore your backup on the new one.\n\nWithout a backup, or if the user was deleted, delete this entry and add the gateway again."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Failed to execute {action} on {entity}: {error}"
     },
     "identity_changed": {
-      "message": "The gateway at {host} presents another identity than the one recorded. Accept it from the repair shown in Settings → System → Repairs."
+      "message": "The gateway at {host} presents another identity than the one recorded. If it was reset, updated or replaced, accept the new one in Settings > System > Repairs."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Accept the new identity of the gateway",
-            "description": "The gateway at {host} no longer presents the certificate or SSH host key recorded for this entry. Home Assistant stopped communicating with it so that your password and alarm code cannot reach another device.\n\nThis is expected after a reset, a firmware update or a replacement of the gateway. Otherwise, another device on your network may be impersonating it.\n\nIdentity now presented by the gateway:\n- Certificate SHA-256 fingerprint: `{certificate}`\n- SSH host key fingerprint: `{ssh_host_key}`\n\n1. Make sure the gateway was recently reset, updated or replaced.\n2. Confirm to record this identity.\n\nThe entry is then reloaded and communication resumes. If the gateway was not changed, close this dialog and look for unknown devices on your network instead."
+            "description": "The gateway at {host} does not present the identity recorded for it. Home Assistant stopped communicating with it, so that your password and alarm code cannot reach another device.\n\nAccept the new identity only if the gateway was reset, updated or replaced. Otherwise, close this dialog and look for unknown devices on your network.\n\n- Certificate: `{certificate}`\n- SSH key: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Failed to connect to the gateway. Make sure it is powered on and reachable, then try again.",
+          "other_installation": "This gateway does not hold the site and user of this entry.\n\nIf it replaces your gateway, restore your backup on it, then try again. Without a backup, delete this entry and add the gateway again.\n\nOtherwise, leave it unchanged and reconfigure this entry with the address of your gateway."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Real-time updates of the Lifedomus gateway {name} stopped",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Accept the new SSH key of the gateway",
+            "description": "The gateway at {host} does not present the SSH key recorded for it. Home Assistant stopped the real-time updates: your devices still work, but their states are only read every minute.\n\nAccept the new key only if the gateway was reset, updated or replaced. Otherwise, close this dialog and look for unknown devices on your network.\n\n- SSH key: `{ssh_host_key}`"
           }
         },
         "abort": {

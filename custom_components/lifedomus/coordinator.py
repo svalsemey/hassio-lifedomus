@@ -24,7 +24,11 @@ from .api import (
     LifedomusIdentityError,
 )
 from .const import LD_POLL_INTERVAL_S
-from .repairs import async_create_identity_issue
+from .repairs import (
+    LifedomusIdentityIssue,
+    async_create_identity_issue,
+    async_delete_identity_issue,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,7 +121,9 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
         except LifedomusAuthError as err:
             raise ConfigEntryAuthFailed(err) from err
         except LifedomusIdentityError as err:
-            async_create_identity_issue(self.hass, self.config_entry)
+            async_create_identity_issue(
+                self.hass, self.config_entry, LifedomusIdentityIssue.CERTIFICATE
+            )
             raise UpdateFailed(
                 f"Identity of the gateway changed while fetching {self._cfg.category_clsid}"
             ) from err
@@ -125,6 +131,9 @@ class LdCoordinator[TDev: LdDeviceSnapshot](DataUpdateCoordinator[dict[str, TDev
             raise UpdateFailed(
                 f"Failed to fetch Lifedomus category {self._cfg.category_clsid}: {err}"
             ) from err
+        async_delete_identity_issue(
+            self.hass, self.config_entry, LifedomusIdentityIssue.CERTIFICATE
+        )
         return {
             parsed.device_key: await self._async_enrich(parsed)
             for parsed in self._parse_devices(returns)

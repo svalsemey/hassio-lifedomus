@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Az átjáró újrakonfigurálása",
-        "description": "Adja meg az átjáró jelenlegi hostját (IP-cím vagy hostnév). A riasztókód a következő lépésben tekinthető át.",
+        "description": "Adja meg az átjáró jelenlegi hostját (IP-cím vagy hostnév). A riasztókód ezután tekinthető át.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "Új IP-cím vagy hostnév; ugyanahhoz az átjáróhoz és helyszínhez kell vezetnie."
+          "host": "Ha az átjárót kicserélték, először állítsa vissza a biztonsági mentését az új átjáróra."
         }
+      },
+      "identity": {
+        "title": "Az átjáró megváltozott",
+        "description": "A(z) {host} címen lévő átjáró nem az ehhez a bejegyzéshez rögzített identitást mutatja be. A jelszavát csak akkor küldjük el az átjárónak, ha folytatja.\n\nCsak akkor folytassa, ha az átjárót alaphelyzetbe állították, frissítették vagy kicserélték. Ellenkező esetben zárja be ezt az ablakot, és ellenőrizze a hostot.\n\n- Tanúsítvány: `{certificate}`\n- SSH-kulcs: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Érvénytelen hitelesítés.",
       "no_site_configured": "Ezen az átjárón nincs konfigurált helyszín.",
       "invalid_response": "Az átjáró olyan választ adott a(z) {request} kérésre, amelyet az integráció nem tud értelmezni.",
-      "request_timeout": "Az átjáró elfogadta a kapcsolatot, de {timeout} másodpercen belül nem válaszolt a(z) {request} kérésre."
+      "request_timeout": "Az átjáró elfogadta a kapcsolatot, de {timeout} másodpercen belül nem válaszolt a(z) {request} kérésre.",
+      "identity_changed": "A(z) {host} címen lévő átjáró a rögzítettől eltérő identitást mutat be. Ha az átjárót alaphelyzetbe állították, frissítették vagy kicserélték, fogadja el az új identitást a Beállítások > Rendszer > Javítások alatt."
     },
     "abort": {
-      "already_configured": "Ez a helyszín már konfigurálva van.",
+      "already_configured": "Ez a helyszín már konfigurálva van. Ha a helyszín átjáróját kicserélték, ehelyett konfigurálja újra a meglévő bejegyzést.",
       "already_in_progress": "Ennek az átjárónak a konfigurálása már folyamatban van.",
       "cannot_connect": "Nem sikerült csatlakozni az átjáróhoz.",
       "no_user_configured": "Ehhez a helyszínhez nincs konfigurált felhasználó.",
       "reauth_successful": "Az újrahitelesítés befejeződött.",
       "reconfigure_successful": "Újrakonfigurálás befejeződött. A bejegyzés frissítve lett.",
-      "unique_id_mismatch": "A host nem ehhez a bejegyzéshez tartozó átjáróhoz és helyszínhez vezet."
+      "site_in_use": "Egy másik bejegyzés már használja ezt a helyszínt az új átjárón.\n\nTörölje azt a másik bejegyzést, majd konfigurálja újra ezt a bejegyzést.",
+      "unique_id_mismatch": "Az ezen a hoston található átjáró nem tartalmazza ennek a bejegyzésnek a helyszínét és felhasználóját.\n\nEllenőrizze a hostot. Ha az átjárót kicserélték, először állítsa vissza a biztonsági mentését az új átjáróra.\n\nHa nincs biztonsági mentése, vagy ha a felhasználót törölték, törölje ezt a bejegyzést, és adja hozzá újra az átjárót."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Nem sikerült végrehajtani a(z) {action} műveletet a(z) {entity} entitáson: {error}"
     },
     "identity_changed": {
-      "message": "A(z) {host} címen lévő átjáró a rögzítettől eltérő identitást mutat be. Fogadja el a Beállítások → Rendszer → Javítások alatt megjelenő javításban."
+      "message": "A(z) {host} címen lévő átjáró a rögzítettől eltérő identitást mutat be. Ha az átjárót alaphelyzetbe állították, frissítették vagy kicserélték, fogadja el az új identitást a Beállítások > Rendszer > Javítások alatt."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Az átjáró új identitásának elfogadása",
-            "description": "A(z) {host} címen lévő átjáró már nem a bejegyzéshez rögzített tanúsítványt vagy SSH-gazdakulcsot mutatja be. A Home Assistant leállította a kommunikációt vele, hogy jelszava és riasztókódja ne juthasson el egy másik eszközhöz.\n\nEz várható az átjáró visszaállítása, firmware-frissítése vagy cseréje után. Ellenkező esetben a hálózat egy másik eszköze adhatja ki magát az átjárónak.\n\nAz átjáró által most bemutatott identitás:\n- A tanúsítvány SHA-256 ujjlenyomata: `{certificate}`\n- Az SSH-gazdakulcs ujjlenyomata: `{ssh_host_key}`\n\n1. Győződjön meg arról, hogy az átjárót nemrég visszaállították, frissítették vagy kicserélték.\n2. Erősítse meg az identitás rögzítéséhez.\n\nEzután a bejegyzés újratöltődik, és a kommunikáció folytatódik. Ha az átjáró nem változott, zárja be ezt az ablakot, és inkább keressen ismeretlen eszközöket a hálózatán."
+            "description": "A(z) {host} címen lévő átjáró nem a hozzá rögzített identitást mutatja be. A Home Assistant leállította a kommunikációt vele, hogy jelszava és riasztókódja ne juthasson el egy másik eszközhöz.\n\nCsak akkor fogadja el az új identitást, ha az átjárót alaphelyzetbe állították, frissítették vagy kicserélték. Ellenkező esetben zárja be ezt az ablakot, és keressen ismeretlen eszközöket a hálózatán.\n\n- Tanúsítvány: `{certificate}`\n- SSH-kulcs: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nem sikerült csatlakozni az átjáróhoz. Győződjön meg arról, hogy be van kapcsolva és elérhető, majd próbálja újra.",
+          "other_installation": "Ez az átjáró nem tartalmazza ennek a bejegyzésnek a helyszínét és felhasználóját.\n\nHa az átjáróját erre cserélték le, állítsa vissza a biztonsági mentését erre az átjáróra, majd próbálja újra. Ha nincs biztonsági mentése, törölje ezt a bejegyzést, és adja hozzá újra az átjárót.\n\nEllenkező esetben ne módosítsa ezt az átjárót, hanem konfigurálja újra ezt a bejegyzést a saját átjárója címével."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Leálltak a(z) {name} Lifedomus átjáró valós idejű frissítései",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Az átjáró új SSH-kulcsának elfogadása",
+            "description": "A(z) {host} címen lévő átjáró nem a hozzá rögzített SSH-kulcsot mutatja be. A Home Assistant leállította a valós idejű frissítéseket: az eszközei továbbra is működnek, de a Home Assistant csak percenként olvassa be az állapotukat.\n\nCsak akkor fogadja el az új kulcsot, ha az átjárót alaphelyzetbe állították, frissítették vagy kicserélték. Ellenkező esetben zárja be ezt az ablakot, és keressen ismeretlen eszközöket a hálózatán.\n\n- SSH-kulcs: `{ssh_host_key}`"
           }
         },
         "abort": {

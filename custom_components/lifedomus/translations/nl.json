@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Gateway opnieuw configureren",
-        "description": "Voer de huidige host (IP-adres of hostnaam) van de gateway in. De alarmcode kan in de volgende stap worden bekeken.",
+        "description": "Voer de huidige host (IP-adres of hostnaam) van de gateway in. De alarmcode kan daarna worden bekeken.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "Nieuw IP-adres of nieuwe hostnaam; moet naar dezelfde gateway en site leiden."
+          "host": "Als de gateway is vervangen, zet dan eerst uw back-up terug op de nieuwe."
         }
+      },
+      "identity": {
+        "title": "De gateway is gewijzigd",
+        "description": "De gateway op {host} presenteert niet de identiteit die voor deze invoer is vastgelegd. Uw wachtwoord wordt pas naar deze gateway verzonden als u verdergaat.\n\nGa alleen verder als de gateway is gereset, bijgewerkt of vervangen. Sluit anders dit venster en controleer de host.\n\n- Certificaat: `{certificate}`\n- SSH-sleutel: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Ongeldige authenticatie.",
       "no_site_configured": "Geen site geconfigureerd op deze gateway.",
       "invalid_response": "De gateway heeft het verzoek {request} beantwoord met een antwoord dat de integratie niet kan lezen.",
-      "request_timeout": "De gateway heeft de verbinding geaccepteerd, maar heeft het verzoek {request} niet binnen {timeout} seconden beantwoord."
+      "request_timeout": "De gateway heeft de verbinding geaccepteerd, maar heeft het verzoek {request} niet binnen {timeout} seconden beantwoord.",
+      "identity_changed": "De gateway op {host} presenteert een andere identiteit dan de vastgelegde. Als de gateway is gereset, bijgewerkt of vervangen, accepteer dan de nieuwe identiteit in Instellingen > Systeem > Reparaties."
     },
     "abort": {
-      "already_configured": "Deze site is al geconfigureerd.",
+      "already_configured": "Deze site is al geconfigureerd. Als de gateway van deze site is vervangen, configureer dan in plaats daarvan de bestaande invoer opnieuw.",
       "already_in_progress": "Er is al een configuratie van deze gateway bezig.",
       "cannot_connect": "Kan geen verbinding maken met de gateway.",
       "no_user_configured": "Geen gebruiker geconfigureerd voor deze site.",
       "reauth_successful": "Herauthenticatie voltooid.",
       "reconfigure_successful": "Herconfiguratie voltooid. De invoer is bijgewerkt.",
-      "unique_id_mismatch": "De host leidt niet naar de gateway en site van deze invoer."
+      "site_in_use": "Een andere invoer gebruikt deze site al op de nieuwe gateway.\n\nVerwijder die andere invoer en start daarna de herconfiguratie van deze invoer opnieuw.",
+      "unique_id_mismatch": "De gateway op deze host bevat niet de site en de gebruiker van deze invoer.\n\nControleer de host. Als de gateway is vervangen, zet dan eerst uw back-up terug op de nieuwe.\n\nAls u geen back-up hebt of als de gebruiker is verwijderd, verwijder dan deze invoer en voeg de gateway opnieuw toe."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Mislukt om {action} uit te voeren op {entity}: {error}"
     },
     "identity_changed": {
-      "message": "De gateway op {host} presenteert een andere identiteit dan de vastgelegde. Accepteer deze via de reparatie in Instellingen → Systeem → Reparaties."
+      "message": "De gateway op {host} presenteert een andere identiteit dan de vastgelegde. Als de gateway is gereset, bijgewerkt of vervangen, accepteer dan de nieuwe identiteit in Instellingen > Systeem > Reparaties."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Nieuwe identiteit van de gateway accepteren",
-            "description": "De gateway op {host} presenteert niet langer het certificaat of de SSH-hostsleutel die voor deze vermelding zijn vastgelegd. Home Assistant is gestopt met de communicatie, zodat je wachtwoord en alarmcode geen ander apparaat kunnen bereiken.\n\nDit is normaal na een reset, een firmware-update of een vervanging van de gateway. Anders doet een ander apparaat in je netwerk zich mogelijk voor als de gateway.\n\nIdentiteit die de gateway nu presenteert:\n- SHA-256-vingerafdruk van het certificaat: `{certificate}`\n- Vingerafdruk van de SSH-hostsleutel: `{ssh_host_key}`\n\n1. Controleer of de gateway onlangs is gereset, bijgewerkt of vervangen.\n2. Bevestig om deze identiteit vast te leggen.\n\nDe vermelding wordt daarna opnieuw geladen en de communicatie wordt hervat. Is de gateway niet gewijzigd, sluit dan dit venster en zoek in plaats daarvan naar onbekende apparaten in je netwerk."
+            "description": "De gateway op {host} presenteert niet de identiteit die voor deze gateway is vastgelegd. Home Assistant communiceert er niet meer mee, zodat uw wachtwoord en alarmcode geen ander apparaat kunnen bereiken.\n\nAccepteer de nieuwe identiteit alleen als de gateway is gereset, bijgewerkt of vervangen. Sluit anders dit venster en zoek naar onbekende apparaten in uw netwerk.\n\n- Certificaat: `{certificate}`\n- SSH-sleutel: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Kan geen verbinding maken met de gateway. Controleer of deze is ingeschakeld en bereikbaar is en probeer het opnieuw.",
+          "other_installation": "Deze gateway bevat niet de site en de gebruiker van deze invoer.\n\nAls deze gateway uw gateway vervangt, zet dan uw back-up erop terug en probeer het opnieuw. Als u geen back-up hebt, verwijder dan deze invoer en voeg de gateway opnieuw toe.\n\nAnders laat u deze gateway ongewijzigd en configureert u deze invoer opnieuw met het adres van uw gateway."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Realtime updates van de Lifedomus-gateway {name} zijn gestopt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Nieuwe SSH-sleutel van de gateway accepteren",
+            "description": "De gateway op {host} presenteert niet de SSH-sleutel die voor deze gateway is vastgelegd. Home Assistant heeft de realtime updates gestopt: uw apparaten werken nog steeds, maar hun status wordt slechts één keer per minuut uitgelezen.\n\nAccepteer de nieuwe sleutel alleen als de gateway is gereset, bijgewerkt of vervangen. Sluit anders dit venster en zoek naar onbekende apparaten in uw netwerk.\n\n- SSH-sleutel: `{ssh_host_key}`"
           }
         },
         "abort": {

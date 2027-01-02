@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Překonfigurovat bránu",
-        "description": "Zadejte aktuálního hostitele (IP adresu nebo název) brány. Kód alarmu můžete zkontrolovat v dalším kroku.",
+        "description": "Zadejte aktuálního hostitele (IP adresu nebo název) brány. Poté můžete zkontrolovat kód alarmu.",
         "data": {
           "host": "Hostitel"
         },
         "data_description": {
-          "host": "Nová IP adresa nebo název hostitele; musí vést ke stejné bráně a lokalitě."
+          "host": "Pokud byla brána vyměněna, nejprve obnovte svou zálohu na nové bráně."
         }
+      },
+      "identity": {
+        "title": "Brána se změnila",
+        "description": "Brána na adrese {host} nepředkládá identitu uloženou pro tuto položku. Vaše heslo se této bráně odešle pouze v případě, že budete pokračovat.\n\nPokračujte pouze v případě, že brána byla resetována, aktualizována nebo vyměněna. V opačném případě zavřete toto okno a zkontrolujte hostitele.\n\n- Certifikát: `{certificate}`\n- Klíč SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Neplatné ověření.",
       "no_site_configured": "Na této bráně není nakonfigurována žádná lokalita.",
       "invalid_response": "Brána odpověděla na požadavek {request} odpovědí, kterou integrace neumí přečíst.",
-      "request_timeout": "Brána přijala spojení, ale na požadavek {request} neodpověděla do {timeout} s."
+      "request_timeout": "Brána přijala spojení, ale na požadavek {request} neodpověděla do {timeout} s.",
+      "identity_changed": "Brána na adrese {host} předkládá jinou identitu, než jaká je uložena. Pokud byla brána resetována, aktualizována nebo vyměněna, přijměte novou identitu v Nastavení > Systém > Opravy."
     },
     "abort": {
-      "already_configured": "Tato lokalita je již nakonfigurována.",
+      "already_configured": "Tato lokalita je již nakonfigurována. Pokud byla její brána vyměněna, překonfigurujte místo toho stávající položku.",
       "already_in_progress": "Konfigurace této brány již probíhá.",
       "cannot_connect": "Nepodařilo se připojit k bráně.",
       "no_user_configured": "Na této lokalitě není nakonfigurován žádný uživatel.",
       "reauth_successful": "Opětovné ověření dokončeno.",
       "reconfigure_successful": "Překonfigurování dokončeno. Položka byla aktualizována.",
-      "unique_id_mismatch": "Hostitel nevede k bráně a lokalitě tohoto záznamu."
+      "site_in_use": "Tuto lokalitu na nové bráně již používá jiná položka.\n\nOdstraňte tu druhou položku a poté znovu překonfigurujte tuto položku.",
+      "unique_id_mismatch": "Brána na adrese tohoto hostitele neobsahuje lokalitu a uživatele této položky.\n\nZkontrolujte hostitele. Pokud byla brána vyměněna, nejprve obnovte svou zálohu na nové bráně.\n\nPokud zálohu nemáte nebo pokud byl uživatel odstraněn, odstraňte tuto položku a přidejte bránu znovu."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Nepodařilo se provést {action} na {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Brána na adrese {host} předkládá jinou identitu, než jaká je uložena. Přijměte ji v opravě zobrazené v Nastavení → Systém → Opravy."
+      "message": "Brána na adrese {host} předkládá jinou identitu, než jaká je uložena. Pokud byla brána resetována, aktualizována nebo vyměněna, přijměte novou identitu v Nastavení > Systém > Opravy."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Přijmout novou identitu brány",
-            "description": "Brána na adrese {host} již nepředkládá certifikát ani klíč hostitele SSH uložené pro tento záznam. Home Assistant s ní přestal komunikovat, aby se vaše heslo a kód alarmu nedostaly k jinému zařízení.\n\nTo je očekávané po resetu, aktualizaci firmwaru nebo výměně brány. V opačném případě se za ni může vydávat jiné zařízení ve vaší síti.\n\nIdentita, kterou brána nyní předkládá:\n- Otisk SHA-256 certifikátu: `{certificate}`\n- Otisk klíče hostitele SSH: `{ssh_host_key}`\n\n1. Ujistěte se, že brána byla nedávno resetována, aktualizována nebo vyměněna.\n2. Potvrďte uložení této identity.\n\nZáznam se poté znovu načte a komunikace se obnoví. Pokud se brána nezměnila, zavřete toto okno a místo toho vyhledejte ve své síti neznámá zařízení."
+            "description": "Brána na adrese {host} nepředkládá identitu, která je pro ni uložena. Home Assistant s ní přestal komunikovat, aby se vaše heslo a kód alarmu nedostaly k jinému zařízení.\n\nNovou identitu přijměte pouze v případě, že brána byla resetována, aktualizována nebo vyměněna. V opačném případě zavřete toto okno a vyhledejte ve své síti neznámá zařízení.\n\n- Certifikát: `{certificate}`\n- Klíč SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nepodařilo se připojit k bráně. Ujistěte se, že je zapnutá a dostupná, a zkuste to znovu.",
+          "other_installation": "Tato brána neobsahuje lokalitu a uživatele této položky.\n\nPokud tato brána nahrazuje vaši, obnovte na ní svou zálohu a zkuste to znovu. Pokud zálohu nemáte, odstraňte tuto položku a přidejte bránu znovu.\n\nV opačném případě ponechte tuto bránu beze změny a překonfigurujte tuto položku s použitím adresy své brány."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Aktualizace v reálném čase z brány Lifedomus {name} se zastavily",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Přijmout nový klíč SSH brány",
+            "description": "Brána na adrese {host} nepředkládá klíč SSH, který je pro ni uložen. Home Assistant zastavil aktualizace v reálném čase: vaše zařízení stále fungují, ale jejich stavy se načítají jen jednou za minutu.\n\nNový klíč přijměte pouze v případě, že brána byla resetována, aktualizována nebo vyměněna. V opačném případě zavřete toto okno a vyhledejte ve své síti neznámá zařízení.\n\n- Klíč SSH: `{ssh_host_key}`"
           }
         },
         "abort": {

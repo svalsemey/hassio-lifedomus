@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Ponovno konfiguriraj prehod",
-        "description": "Vnesite trenutnega gostitelja (IP naslov ali ime gostitelja) prehoda. Alarmno kodo lahko pregledate v naslednjem koraku.",
+        "description": "Vnesite trenutnega gostitelja (IP naslov ali ime gostitelja) prehoda. Nato lahko pregledate alarmno kodo.",
         "data": {
           "host": "Gostitelj"
         },
         "data_description": {
-          "host": "Nov IP naslov ali ime gostitelja; mora voditi do istega prehoda in mesta."
+          "host": "Če je bil prehod zamenjan, najprej obnovite svojo varnostno kopijo na novem prehodu."
         }
+      },
+      "identity": {
+        "title": "Prehod se je spremenil",
+        "description": "Prehod na naslovu {host} se ne predstavlja z identiteto, shranjeno za ta vnos. Vaše geslo bo temu prehodu poslano le, če nadaljujete.\n\nNadaljujte le, če je bil prehod ponastavljen, posodobljen ali zamenjan. V nasprotnem primeru zaprite to okno in preverite gostitelja.\n\n- Potrdilo: `{certificate}`\n- Ključ SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Neveljavna avtentikacija.",
       "no_site_configured": "Na tem prehodu ni konfiguriranega mesta.",
       "invalid_response": "Prehod je na zahtevo {request} odgovoril z odgovorom, ki ga integracija ne zna prebrati.",
-      "request_timeout": "Prehod je sprejel povezavo, vendar na zahtevo {request} ni odgovoril v {timeout} s."
+      "request_timeout": "Prehod je sprejel povezavo, vendar na zahtevo {request} ni odgovoril v {timeout} s.",
+      "identity_changed": "Prehod na naslovu {host} predstavlja drugačno identiteto od shranjene. Če je bil prehod ponastavljen, posodobljen ali zamenjan, sprejmite novo identiteto v meniju Nastavitve > Sistem > Popravila."
     },
     "abort": {
-      "already_configured": "To mesto je že konfigurirano.",
+      "already_configured": "To mesto je že konfigurirano. Če je bil njegov prehod zamenjan, raje ponovno konfigurirajte obstoječi vnos.",
       "already_in_progress": "Konfiguracija tega prehoda že poteka.",
       "cannot_connect": "Povezava s prehodom ni uspela.",
       "no_user_configured": "Za to mesto ni konfiguriran uporabnik.",
       "reauth_successful": "Ponovna avtentikacija končana.",
       "reconfigure_successful": "Ponovna konfiguracija končana. Vnos je bil posodobljen.",
-      "unique_id_mismatch": "Gostitelj ne vodi do prehoda in mesta tega vnosa."
+      "site_in_use": "Drug vnos že uporablja to mesto na novem prehodu.\n\nIzbrišite tisti drugi vnos, nato znova zaženite ponovno konfiguracijo tega vnosa.",
+      "unique_id_mismatch": "Prehod na naslovu tega gostitelja ne vsebuje mesta in uporabnika tega vnosa.\n\nPreverite gostitelja. Če je bil prehod zamenjan, najprej obnovite svojo varnostno kopijo na novem prehodu.\n\nČe varnostne kopije nimate ali če je bil uporabnik izbrisan, izbrišite ta vnos in znova dodajte prehod."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Ni bilo mogoče izvesti {action} na {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Prehod na naslovu {host} predstavlja drugačno identiteto od shranjene. Sprejmite jo v popravilu, prikazanem v Nastavitve → Sistem → Popravila."
+      "message": "Prehod na naslovu {host} predstavlja drugačno identiteto od shranjene. Če je bil prehod ponastavljen, posodobljen ali zamenjan, sprejmite novo identiteto v meniju Nastavitve > Sistem > Popravila."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Sprejmi novo identiteto prehoda",
-            "description": "Prehod na naslovu {host} ne predstavlja več potrdila ali gostiteljskega ključa SSH, shranjenega za ta vnos. Home Assistant je prenehal komunicirati z njim, da vaše geslo in koda alarma ne bi prišla do druge naprave.\n\nTo je pričakovano po ponastavitvi, posodobitvi vdelane programske opreme ali zamenjavi prehoda. V nasprotnem primeru se morda druga naprava v vašem omrežju izdaja zanj.\n\nIdentiteta, ki jo prehod zdaj predstavlja:\n- Prstni odtis SHA-256 potrdila: `{certificate}`\n- Prstni odtis gostiteljskega ključa SSH: `{ssh_host_key}`\n\n1. Prepričajte se, da je bil prehod nedavno ponastavljen, posodobljen ali zamenjan.\n2. Potrdite, da shranite to identiteto.\n\nVnos se nato znova naloži in komunikacija se nadaljuje. Če prehod ni bil spremenjen, zaprite to okno in raje poiščite neznane naprave v svojem omrežju."
+            "description": "Prehod na naslovu {host} se ne predstavlja z identiteto, shranjeno zanj. Home Assistant je prenehal komunicirati z njim, da vaše geslo in alarmna koda ne bi prišla do druge naprave.\n\nNovo identiteto sprejmite le, če je bil prehod ponastavljen, posodobljen ali zamenjan. V nasprotnem primeru zaprite to okno in v svojem omrežju poiščite neznane naprave.\n\n- Potrdilo: `{certificate}`\n- Ključ SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Povezava s prehodom ni uspela. Prepričajte se, da je vklopljen in dosegljiv, nato poskusite znova.",
+          "other_installation": "Ta prehod ne vsebuje mesta in uporabnika tega vnosa.\n\nČe ta prehod nadomešča vašega, na njem obnovite svojo varnostno kopijo, nato poskusite znova. Če varnostne kopije nimate, izbrišite ta vnos in znova dodajte prehod.\n\nV nasprotnem primeru pustite ta prehod nespremenjen in ponovno konfigurirajte ta vnos z naslovom svojega prehoda."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Posodobitve v realnem času s prehoda Lifedomus {name} so se ustavile",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Sprejmi novi ključ SSH prehoda",
+            "description": "Prehod na naslovu {host} se ne predstavlja s ključem SSH, shranjenim zanj. Home Assistant je ustavil posodobitve v realnem času: vaše naprave še vedno delujejo, vendar se njihova stanja berejo le enkrat na minuto.\n\nNovi ključ sprejmite le, če je bil prehod ponastavljen, posodobljen ali zamenjan. V nasprotnem primeru zaprite to okno in v svojem omrežju poiščite neznane naprave.\n\n- Ključ SSH: `{ssh_host_key}`"
           }
         },
         "abort": {

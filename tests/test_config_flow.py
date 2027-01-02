@@ -1,6 +1,5 @@
 """Tests for the Lifedomus config flow."""
 
-import hashlib
 from http import HTTPStatus
 from unittest.mock import AsyncMock
 
@@ -8,17 +7,13 @@ from aiohttp import ClientError
 from custom_components.lifedomus.config_flow import CLEAR_ALARM_CODE
 from custom_components.lifedomus.const import (
     CONF_ALARM_CODE,
-    CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
     CONF_NAME,
     CONF_PASSWORD,
     CONF_SITE_KEY,
-    CONF_SSH_HOST_KEY,
     CONF_USER_KEY,
-    CONF_VERSION,
     DOMAIN,
     MANUAL_SELECT_VALUE,
-    LdDeviceCategory,
 )
 from custom_components.lifedomus.discovery import LifedomusDiscoveredDevice
 import pytest
@@ -33,13 +28,21 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult, FlowResultType
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .conftest import (
+    ACCESS_LEVEL,
     ALARM_CODE,
-    CERTIFICATE,
+    ALARM_DEVICES,
     ENTRY_DATA,
     HOST,
+    LEGACY_ENTRY_DATA,
+    NEW_CERTIFICATE,
+    NEW_UUID,
+    OTHER_HOST,
+    OTHER_SITE_KEY,
     PASSWORD,
     SITE_KEY,
     SITE_LABEL,
@@ -49,9 +52,6 @@ from .conftest import (
     FakeTLS,
 )
 
-OTHER_HOST = "192.168.1.20"
-ALARM_DEVICES = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_PROTECTION}"
-ACCESS_LEVEL = "Mobile/GetAlarmeAccessLevel"
 DHCP_INFO = DhcpServiceInfo(ip=HOST, hostname="lifedomus", macaddress="94c6910a0b0c")
 
 pytestmark = pytest.mark.usefixtures("mock_setup_entry")
@@ -248,11 +248,22 @@ async def test_manual_host_errors(
     _assert_entry_created(result)
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(OSError("Connection refused"), id="refused"),
+        pytest.param(UnicodeError("label empty"), id="invalid host"),
+    ],
+)
 async def test_certificate_unreadable(
-    hass: HomeAssistant, gateway: FakeGateway, tls: FakeTLS, mock_discovery: AsyncMock
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    mock_discovery: AsyncMock,
+    error: Exception,
 ) -> None:
     """Test that a gateway whose certificate cannot be read cannot be reached."""
-    tls.error = OSError("Connection refused")
+    tls.error = error
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -265,14 +276,23 @@ async def test_certificate_unreadable(
     assert not gateway.requests("Account/GetUUID")
 
 
+@pytest.mark.parametrize(
+    "uuid",
+    [
+        pytest.param(UUID, id="same gateway"),
+        pytest.param(NEW_UUID, id="replacing gateway"),
+    ],
+)
 async def test_site_already_configured(
     hass: HomeAssistant,
     gateway: FakeGateway,
     mock_discovery: AsyncMock,
     mock_config_entry: MockConfigEntry,
+    uuid: str,
 ) -> None:
     """Test the abort when the selected site is already configured."""
     mock_config_entry.add_to_hass(hass)
+    gateway.set("Account/GetUUID", f"<return>{uuid}</return>")
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -499,150 +519,29 @@ async def test_reauth_flow(
     assert len(mock_setup_entry.mock_calls) == 1
 
 
-@pytest.mark.parametrize(
-    ("alarm_input", "expected_code"),
-    [
-        ({CONF_ALARM_CODE: "", CLEAR_ALARM_CODE: False}, ALARM_CODE),
-        ({CONF_ALARM_CODE: "", CLEAR_ALARM_CODE: True}, ""),
-        ({CONF_ALARM_CODE: "654321"}, "654321"),
-    ],
-)
-async def test_reconfigure_flow(
-    hass: HomeAssistant,
-    gateway: FakeGateway,
-    alarm_input: dict[str, str | bool],
-    expected_code: str,
-) -> None:
-    """Test the host change with the alarm code kept, cleared or replaced."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=f"{UUID}:{SITE_KEY}",
-        data=ENTRY_DATA | {CONF_ALARM_CODE: ALARM_CODE, CONF_VERSION: "4.0"},
-    )
-    entry.add_to_hass(hass)
-    gateway.set(ALARM_DEVICES, await async_load_fixture(hass, "devices_alarm.xml"))
-    gateway.set(ACCESS_LEVEL, "<return>USER</return>")
-
-    result = await entry.start_reconfigure_flow(hass)
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "reconfigure"
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: OTHER_HOST}
-    )
-    assert result["step_id"] == "alarm_code"
-    assert CLEAR_ALARM_CODE in result["data_schema"].schema
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], alarm_input
-    )
-
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "reconfigure_successful"
-    assert entry.data == ENTRY_DATA | {
-        CONF_HOST: OTHER_HOST,
-        CONF_ALARM_CODE: expected_code,
-    }
-
-
-@pytest.mark.parametrize(
-    ("certificate", "keeps_host_key"),
-    [(CERTIFICATE, True), (b"reset gateway certificate", False)],
-)
-async def test_reconfigure_certificate(
+async def test_reauth_identity_changed(
     hass: HomeAssistant,
     gateway: FakeGateway,
     tls: FakeTLS,
-    certificate: bytes,
-    keeps_host_key: bool,
-) -> None:
-    """Test that the certificate is recorded again, with the SSH host key of a reset gateway dropped."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=f"{UUID}:{SITE_KEY}",
-        data=ENTRY_DATA | {CONF_SSH_HOST_KEY: "ssh-ed25519 AAAA"},
-    )
-    entry.add_to_hass(hass)
-    tls.certificate = certificate
-
-    result = await entry.start_reconfigure_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: OTHER_HOST}
-    )
-
-    assert result["reason"] == "reconfigure_successful"
-    assert (
-        entry.data[CONF_CERTIFICATE_FINGERPRINT]
-        == hashlib.sha256(certificate).hexdigest()
-    )
-    assert (CONF_SSH_HOST_KEY in entry.data) is keeps_host_key
-
-
-async def test_reconfigure_without_alarm_panel(
-    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
-) -> None:
-    """Test the host change on a site without alarm panel."""
-    mock_config_entry.add_to_hass(hass)
-
-    result = await mock_config_entry.start_reconfigure_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: OTHER_HOST}
-    )
-
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "reconfigure_successful"
-    assert mock_config_entry.data == ENTRY_DATA | {CONF_HOST: OTHER_HOST}
-
-
-@pytest.mark.parametrize(
-    ("key", "response", "error"),
-    [
-        ("Account/GetUUID", ClientError(), "cannot_connect"),
-        ("User/Login", "", "invalid_auth"),
-    ],
-)
-async def test_reconfigure_errors(
-    hass: HomeAssistant,
-    gateway: FakeGateway,
     mock_config_entry: MockConfigEntry,
-    key: str,
-    response: str | Exception,
-    error: str,
+    issue_registry: ir.IssueRegistry,
 ) -> None:
-    """Test the errors of the new host and the recovery."""
+    """Test that the new password is not sent to another gateway, left to the repair."""
     mock_config_entry.add_to_hass(hass)
-    gateway.set(f"{OTHER_HOST}/{key}", response)
+    tls.certificate = NEW_CERTIFICATE
 
-    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: OTHER_HOST}
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": error}
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: HOST}
+        result["flow_id"], {CONF_PASSWORD: "new password"}
     )
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "reconfigure_successful"
-
-
-async def test_reconfigure_other_gateway(
-    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
-) -> None:
-    """Test the abort when the new host leads to another gateway."""
-    mock_config_entry.add_to_hass(hass)
-    gateway.set(f"{OTHER_HOST}/Account/GetUUID", "<return>other-gateway</return>")
-
-    result = await mock_config_entry.start_reconfigure_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: OTHER_HOST}
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {"base": "identity_changed"}
+    assert result["description_placeholders"]["host"] == HOST
+    assert not gateway.requests("User/Login")
+    assert issue_registry.async_get_issue(
+        DOMAIN, f"identity_changed_{mock_config_entry.entry_id}"
     )
-
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "unique_id_mismatch"
-    assert mock_config_entry.data == ENTRY_DATA
 
 
 async def test_dhcp_discovery(hass: HomeAssistant, gateway: FakeGateway) -> None:
@@ -694,19 +593,37 @@ async def test_discovery_host_already_configured(
     assert not gateway.requests("Account/GetUUID")
 
 
+@pytest.mark.parametrize(
+    ("setup_error", "state"),
+    [
+        pytest.param(None, ConfigEntryState.LOADED, id="loaded"),
+        pytest.param(ConfigEntryNotReady, ConfigEntryState.SETUP_RETRY, id="retrying"),
+        pytest.param(ConfigEntryError, ConfigEntryState.SETUP_ERROR, id="failed"),
+    ],
+)
 async def test_discovery_gateway_moved(
     hass: HomeAssistant,
     gateway: FakeGateway,
     mock_config_entry: MockConfigEntry,
     mock_setup_entry: AsyncMock,
+    setup_error: type[Exception] | None,
+    state: ConfigEntryState,
 ) -> None:
     """Test that the entries of a gateway follow its new address."""
+    other_entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"{UUID}:{OTHER_SITE_KEY}",
+        data=ENTRY_DATA | {CONF_HOST: OTHER_HOST, CONF_SITE_KEY: OTHER_SITE_KEY},
+    )
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
         mock_config_entry, data=ENTRY_DATA | {CONF_HOST: OTHER_HOST}
     )
+    mock_setup_entry.side_effect = setup_error
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
-    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert mock_config_entry.state is state
+    mock_setup_entry.side_effect = None
+    other_entry.add_to_hass(hass)
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP_INFO
@@ -715,8 +632,67 @@ async def test_discovery_gateway_moved(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-    assert mock_config_entry.data[CONF_HOST] == HOST
+    assert mock_config_entry.data == ENTRY_DATA
+    assert other_entry.data[CONF_HOST] == HOST
+    assert mock_config_entry.state is ConfigEntryState.LOADED
     assert len(mock_setup_entry.mock_calls) == 2
+
+
+async def test_discovery_gateway_moved_while_unloaded(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    mock_config_entry: MockConfigEntry,
+    mock_setup_entry: AsyncMock,
+) -> None:
+    """Test that an entry that is not set up follows its gateway without being loaded."""
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry, data=ENTRY_DATA | {CONF_HOST: OTHER_HOST}
+    )
+
+    await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP_INFO
+    )
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.data == ENTRY_DATA
+    assert mock_config_entry.state is ConfigEntryState.NOT_LOADED
+    mock_setup_entry.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "recorded",
+    [
+        pytest.param(ENTRY_DATA, id="other certificate"),
+        pytest.param(LEGACY_ENTRY_DATA, id="no certificate"),
+    ],
+)
+async def test_discovery_uuid_usurped(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    mock_setup_entry: AsyncMock,
+    recorded: dict[str, str],
+) -> None:
+    """Test that an entry does not follow a device only announcing its UUID."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"{UUID}:{SITE_KEY}",
+        data=recorded | {CONF_HOST: OTHER_HOST},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    tls.certificate = NEW_CERTIFICATE
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP_INFO
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data == recorded | {CONF_HOST: OTHER_HOST}
+    assert len(mock_setup_entry.mock_calls) == 1
 
 
 async def test_discovery_hostname_entry_unchanged(

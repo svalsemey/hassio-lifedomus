@@ -6,7 +6,10 @@ from unittest.mock import AsyncMock
 from aiohttp import ClientError, ClientPayloadError
 from custom_components.lifedomus.const import (
     CONF_CERTIFICATE_FINGERPRINT,
+    CONF_HOST,
     CONF_NAME,
+    CONF_SITE_KEY,
+    CONF_UUID,
     DISCOVERY_INTERVAL,
     DOMAIN,
     LD_PORT,
@@ -25,7 +28,11 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.setup import async_setup_component
 
 from .conftest import (
@@ -33,6 +40,13 @@ from .conftest import (
     CERTIFICATE_FINGERPRINT,
     ENTRY_DATA,
     HOST,
+    LEGACY_ENTRY_DATA,
+    NEW_CERTIFICATE,
+    NEW_CERTIFICATE_FINGERPRINT,
+    NEW_UUID,
+    OTHER_HOST,
+    OTHER_SITE_KEY,
+    SITE_KEY,
     UUID,
     VERSION,
     BrokenBody,
@@ -40,12 +54,6 @@ from .conftest import (
     FakeTLS,
     GatewayResponse,
 )
-
-LEGACY_ENTRY_DATA = {
-    key: value
-    for key, value in ENTRY_DATA.items()
-    if key != CONF_CERTIFICATE_FINGERPRINT
-}
 
 
 async def test_setup_and_unload(
@@ -154,25 +162,36 @@ async def test_certificate_unreadable(
     assert CONF_CERTIFICATE_FINGERPRINT not in entry.data
 
 
+@pytest.mark.parametrize(
+    ("data", "certificate", "uuid"),
+    [
+        pytest.param(ENTRY_DATA, NEW_CERTIFICATE, UUID, id="other certificate"),
+        pytest.param(
+            LEGACY_ENTRY_DATA, CERTIFICATE, NEW_UUID, id="other uuid on first contact"
+        ),
+    ],
+)
 async def test_identity_changed(
     hass: HomeAssistant,
     gateway: FakeGateway,
     tls: FakeTLS,
-    mock_config_entry: MockConfigEntry,
     issue_registry: ir.IssueRegistry,
+    data: dict[str, str],
+    certificate: bytes,
+    uuid: str,
 ) -> None:
-    """Test that another certificate stops the setup before any credential is sent.
+    """Test that another gateway gets no credential, and that the recorded one is awaited."""
+    entry = MockConfigEntry(domain=DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    issue_id = f"identity_changed_{entry.entry_id}"
+    tls.certificate = certificate
+    gateway.set("Account/GetUUID", f"<return>{uuid}</return>")
 
-    The repair issue is removed by a successful setup and with the entry.
-    """
-    issue_id = f"identity_changed_{mock_config_entry.entry_id}"
-    tls.certificate = b"other certificate"
-    mock_config_entry.add_to_hass(hass)
-
-    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.data == data
     assert not gateway.requests("User/Login")
     issue = issue_registry.async_get_issue(DOMAIN, issue_id)
     assert issue is not None
@@ -180,15 +199,240 @@ async def test_identity_changed(
     assert issue.translation_key == "identity_changed"
 
     tls.certificate = CERTIFICATE
-    assert await hass.config_entries.async_reload(mock_config_entry.entry_id)
-    assert mock_config_entry.state is ConfigEntryState.LOADED
+    gateway.set("Account/GetUUID", f"<return>{UUID}</return>")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+
+    assert entry.state is ConfigEntryState.LOADED
     assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
-    tls.certificate = b"other certificate"
+
+async def test_recorded_gateway_back_refusing_password(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    mock_config_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that only the reauthentication is left when the gateway is back."""
+    issue_id = f"identity_changed_{mock_config_entry.entry_id}"
+    tls.certificate = NEW_CERTIFICATE
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    assert issue_registry.async_get_issue(DOMAIN, issue_id)
+
+    tls.certificate = CERTIFICATE
+    gateway.set("User/Login", "")
     await hass.config_entries.async_reload(mock_config_entry.entry_id)
-    assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
-    assert await hass.config_entries.async_remove(mock_config_entry.entry_id)
-    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert not issue_registry.async_get_issue(DOMAIN, issue_id)
+
+
+async def test_identity_issue_removed_with_entry(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    mock_config_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that removing the entry of a changed gateway removes its repair issue."""
+    tls.certificate = NEW_CERTIFICATE
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(issue_registry.issues) == 1
+
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+
+    assert not issue_registry.issues
+
+
+async def _async_replace_gateway(
+    hass: HomeAssistant, gateway: FakeGateway, tls: FakeTLS, entry: MockConfigEntry
+) -> None:
+    """Reload an entry whose gateway was replaced, its certificate being accepted."""
+    tls.certificate = NEW_CERTIFICATE
+    gateway.set("Account/GetUUID", f"<return>{NEW_UUID}</return>")
+    hass.config_entries.async_update_entry(
+        entry,
+        data={**entry.data, CONF_CERTIFICATE_FINGERPRINT: NEW_CERTIFICATE_FINGERPRINT},
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_gateway_replaced(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    init_integration: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Test that the devices and entities of a replaced gateway are kept."""
+    entry_id = init_integration.entry_id
+    devices = {
+        device.id: {
+            (domain, key.replace(UUID, NEW_UUID)) for domain, key in device.identifiers
+        }
+        for device in dr.async_entries_for_config_entry(device_registry, entry_id)
+    }
+    entities = {
+        entity.entity_id: entity.unique_id.replace(UUID, NEW_UUID)
+        for entity in er.async_entries_for_config_entry(entity_registry, entry_id)
+    }
+    assert any(NEW_UUID in unique_id for unique_id in entities.values())
+
+    await _async_replace_gateway(hass, gateway, tls, init_integration)
+
+    assert init_integration.state is ConfigEntryState.LOADED
+    assert init_integration.unique_id == f"{NEW_UUID}:{SITE_KEY}"
+    assert init_integration.data == ENTRY_DATA | {
+        CONF_UUID: NEW_UUID,
+        CONF_CERTIFICATE_FINGERPRINT: NEW_CERTIFICATE_FINGERPRINT,
+    }
+    assert {
+        device.id: device.identifiers
+        for device in dr.async_entries_for_config_entry(device_registry, entry_id)
+    } == devices
+    assert {
+        entity.entity_id: entity.unique_id
+        for entity in er.async_entries_for_config_entry(entity_registry, entry_id)
+    } == entities
+
+
+async def test_gateway_replaced_with_two_sites(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    init_integration: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Test that the entries of two sites keep the system variables they share."""
+    other_entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"{UUID}:{OTHER_SITE_KEY}",
+        data=ENTRY_DATA | {CONF_SITE_KEY: OTHER_SITE_KEY},
+    )
+    other_entry.add_to_hass(hass)
+    shared = entity_registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{UUID}::system::CLSID-SYSTEM-DATE"
+    )
+    assert shared is not None
+    entity_registry.async_update_entity(shared, config_entry_id=other_entry.entry_id)
+    entity_ids = {
+        entity.entity_id: entity.unique_id.replace(UUID, NEW_UUID)
+        for entity in entity_registry.entities.values()
+    }
+
+    await _async_replace_gateway(hass, gateway, tls, init_integration)
+    await _async_replace_gateway(hass, gateway, tls, other_entry)
+
+    assert init_integration.state is ConfigEntryState.LOADED
+    assert other_entry.state is ConfigEntryState.LOADED
+    assert other_entry.unique_id == f"{NEW_UUID}:{OTHER_SITE_KEY}"
+    assert {
+        entity.entity_id: entity.unique_id
+        for entity in entity_registry.entities.values()
+    } == entity_ids
+
+
+async def test_gateway_replaced_variable_in_use(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    init_integration: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Test that a system variable already known on the new gateway is not renamed."""
+    created = entity_registry.async_get_or_create(
+        "sensor", DOMAIN, f"{NEW_UUID}::system::CLSID-SYSTEM-DATE"
+    )
+
+    await _async_replace_gateway(hass, gateway, tls, init_integration)
+
+    assert init_integration.state is ConfigEntryState.LOADED
+    unique_ids = [entity.unique_id for entity in entity_registry.entities.values()]
+    assert unique_ids.count(created.unique_id) == 1
+    assert [unique_id for unique_id in unique_ids if UUID in unique_id] == [
+        f"{UUID}::system::CLSID-SYSTEM-DATE"
+    ]
+
+
+async def test_gateway_replaced_before_first_setup(
+    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that an entry without hub device yet follows the new gateway."""
+    gateway.set("Account/GetUUID", f"<return>{NEW_UUID}</return>")
+    mock_config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.data[CONF_UUID] == NEW_UUID
+
+
+async def test_gateway_replaced_discovered(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that the new gateway is no longer offered for setup once followed."""
+    gateway.set("Account/GetUUID", f"<return>{NEW_UUID}</return>")
+    await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_INTEGRATION_DISCOVERY},
+        data={CONF_HOST: OTHER_HOST, CONF_NAME: "Maison"},
+    )
+    assert len(hass.config_entries.flow.async_progress_by_handler(DOMAIN)) == 1
+
+    await _async_replace_gateway(hass, gateway, tls, init_integration)
+
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+
+async def test_gateway_replaced_before(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    init_integration: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """Test that the hub devices are kept when the new gateway already has one."""
+    hubs = [
+        device_registry.async_get_or_create(
+            config_entry_id=init_integration.entry_id, identifiers={(DOMAIN, uuid)}
+        )
+        for uuid in (UUID, NEW_UUID)
+    ]
+
+    await _async_replace_gateway(hass, gateway, tls, init_integration)
+
+    assert init_integration.state is ConfigEntryState.LOADED
+    assert init_integration.data[CONF_UUID] == NEW_UUID
+    assert [
+        device_registry.async_get_device_by_identifier(
+            (DOMAIN, uuid), init_integration.entry_id
+        ).id
+        for uuid in (UUID, NEW_UUID)
+    ] == [hub.id for hub in hubs]
+
+
+async def test_gateway_replaced_site_in_use(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that an entry does not take over a site held by another entry."""
+    MockConfigEntry(domain=DOMAIN, unique_id=f"{NEW_UUID}:{SITE_KEY}").add_to_hass(hass)
+
+    await _async_replace_gateway(hass, gateway, tls, init_integration)
+
+    assert init_integration.state is ConfigEntryState.LOADED
+    assert init_integration.unique_id == f"{UUID}:{SITE_KEY}"
+    assert init_integration.data[CONF_UUID] == UUID
 
 
 async def test_setup_authentication_failed(

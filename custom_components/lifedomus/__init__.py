@@ -10,16 +10,13 @@ from typing import Any
 
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import (
-    ConfigEntryAuthFailed,
-    ConfigEntryError,
-    ConfigEntryNotReady,
-)
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     discovery_flow,
+    entity_registry as er,
 )
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
@@ -42,6 +39,7 @@ from .const import (
     CONF_PASSWORD,
     CONF_SITE_KEY,
     CONF_USER_KEY,
+    CONF_UUID,
     DISCOVERY_INTERVAL,
     DOMAIN,
     LD_PORT,
@@ -55,7 +53,11 @@ from .discovery import async_discover_lifedomus
 from .energy import ENERGY_COORDINATOR_CONFIG, LifedomusEnergyCoordinator
 from .light import LIGHT_COORDINATOR_CONFIG
 from .monitor import LifedomusMonitor
-from .repairs import async_create_identity_issue, async_delete_identity_issue
+from .repairs import (
+    LifedomusIdentityIssue,
+    async_create_identity_issue,
+    async_delete_identity_issue,
+)
 from .sensor import SENSOR_COORDINATOR_CONFIG
 
 # This integration is configured exclusively via config entries (no YAML).
@@ -97,6 +99,82 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
+async def _async_identify_gateway(
+    hass: HomeAssistant, entry: LifedomusConfigEntry, api: LifedomusApi
+) -> str:
+    """Check the identity of the gateway of an entry and return its UUID.
+
+    An entry without a recorded certificate records the one of its gateway on
+    first contact. An entry with one follows the gateway presenting it, even
+    with another UUID: the user accepted this certificate for a replacement.
+    """
+    fingerprint = None
+    if CONF_CERTIFICATE_FINGERPRINT not in entry.data:
+        fingerprint = await api.async_pin_certificate()
+    uuid = await api.async_get_uuid()
+    if fingerprint is not None:
+        if uuid != entry.data[CONF_UUID]:
+            raise LifedomusIdentityError(
+                f"The gateway at {entry.data[CONF_HOST]} is not the one of the entry"
+            )
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_CERTIFICATE_FINGERPRINT: fingerprint}
+        )
+    elif uuid != entry.data[CONF_UUID]:
+        _async_follow_replacement(hass, entry, uuid)
+    return uuid
+
+
+@callback
+def _async_follow_replacement(
+    hass: HomeAssistant, entry: LifedomusConfigEntry, uuid: str
+) -> None:
+    """Move an entry to the gateway replacing its own.
+
+    The UUID of the gateway identifies the entry, the hub device and the system
+    variables; the keys restored with the backup of the gateway identify every
+    other device. Renaming the former keeps their entity ids, settings and
+    history, unless the new name is taken. The entries of the sites of a gateway
+    share its system variables, hence renamed with the first entry that moves.
+    """
+    replaced: str = entry.data[CONF_UUID]
+    unique_id = f"{uuid}:{entry.data[CONF_SITE_KEY]}"
+    if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id):
+        return
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_UUID: uuid}, unique_id=unique_id
+    )
+    # The new gateway is no longer to be set up.
+    for flow in hass.config_entries.flow.async_progress_by_handler(
+        DOMAIN, match_context={"unique_id": uuid}
+    ):
+        hass.config_entries.flow.async_abort(flow["flow_id"])
+
+    device_registry = dr.async_get(hass)
+    hub_device, new_hub_device = (
+        device_registry.async_get_device_by_identifier((DOMAIN, key), entry.entry_id)
+        for key in (replaced, uuid)
+    )
+    if hub_device is not None and new_hub_device is None:
+        device_registry.async_update_device(
+            hub_device.id, new_identifiers={(DOMAIN, uuid)}
+        )
+
+    entity_registry = er.async_get(hass)
+    for entity in list(entity_registry.entities.values()):
+        if entity.platform != DOMAIN or not entity.unique_id.startswith(
+            f"{replaced}::"
+        ):
+            continue
+        new_unique_id = entity.unique_id.replace(replaced, uuid, 1)
+        if not entity_registry.async_get_entity_id(
+            entity.domain, DOMAIN, new_unique_id
+        ):
+            entity_registry.async_update_entity(
+                entity.entity_id, new_unique_id=new_unique_id
+            )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> bool:
     """Set up Lifedomus from a config entry."""
     host: str = entry.data[CONF_HOST]
@@ -106,29 +184,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
         certificate_fingerprint=entry.data.get(CONF_CERTIFICATE_FINGERPRINT),
     )
 
-    # Validate connectivity and the identity of the gateway, and retrieve the
-    # UUID for stable device identification. Entries without a recorded
-    # certificate record the one presented now.
+    # Another device may hold the address of the gateway for a while: setup is
+    # retried until the recorded gateway is back or the user accepts the new one.
     try:
-        if CONF_CERTIFICATE_FINGERPRINT not in entry.data:
-            hass.config_entries.async_update_entry(
-                entry,
-                data={
-                    **entry.data,
-                    CONF_CERTIFICATE_FINGERPRINT: await api.async_pin_certificate(),
-                },
-            )
-        uuid = await api.async_get_uuid()
+        uuid = await _async_identify_gateway(hass, entry, api)
     except LifedomusIdentityError as err:
-        async_create_identity_issue(hass, entry)
-        raise ConfigEntryError(
+        async_create_identity_issue(hass, entry, LifedomusIdentityIssue.CERTIFICATE)
+        raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="identity_changed",
             translation_placeholders={"host": host},
         ) from err
     except LifedomusApiError as err:
         raise ConfigEntryNotReady(err) from err
-    async_delete_identity_issue(hass, entry)
+    async_delete_identity_issue(hass, entry, LifedomusIdentityIssue.CERTIFICATE)
 
     try:
         version = await api.async_get_version()
@@ -197,11 +266,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
 async def async_unload_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> bool:
     """Unload the platforms; the monitor is stopped by its unload callback."""
     return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
-
-
-async def async_remove_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> None:
-    """Remove the repair issue left by a removed entry."""
-    async_delete_identity_issue(hass, entry)
 
 
 async def async_remove_config_entry_device(

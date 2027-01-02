@@ -239,29 +239,34 @@ async def test_host_key_changed(
     ssh: FakeSSH,
     freezer: FrozenDateTimeFactory,
     issue_registry: ir.IssueRegistry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Test that another host key stops the monitor and raises a repair issue."""
+    """Test that another host key is refused until the recorded one is back."""
     gateway.load_devices()
     entry = MockConfigEntry(
-        domain=DOMAIN,
-        data=ENTRY_DATA
-        | {
-            CONF_SSH_HOST_KEY: asyncssh.generate_private_key("ssh-ed25519")
-            .export_public_key()
-            .decode()
-        },
+        domain=DOMAIN, data=ENTRY_DATA | {CONF_SSH_HOST_KEY: ssh.host_key_text}
     )
     entry.add_to_hass(hass)
+    issue_id = f"ssh_host_key_changed_{entry.entry_id}"
+    recorded_host_key = ssh.host_key
+    ssh.host_key = asyncssh.generate_private_key("ssh-ed25519").convert_to_public()
 
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
+    assert entry.state is ConfigEntryState.LOADED
     assert not ssh.connections
-    assert issue_registry.async_get_issue(DOMAIN, f"identity_changed_{entry.entry_id}")
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.is_fixable
+    assert issue.translation_key == "ssh_host_key_changed"
+    assert caplog.text.count("No push updates from") == 1
 
-    ssh.connect_args = None
+    ssh.host_key = recorded_host_key
     await _async_backoff(hass, freezer)
-    assert ssh.connect_args is None
+
+    assert len(ssh.connections) == 1
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
 async def test_device_notification(

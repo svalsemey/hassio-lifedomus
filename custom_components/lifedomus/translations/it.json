@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Riconfigura il gateway",
-        "description": "Inserisci l'host attuale (indirizzo IP o nome host) del gateway. Il codice allarme potrà essere rivisto nel passaggio successivo.",
+        "description": "Inserisci l'host attuale (indirizzo IP o nome host) del gateway. Il codice allarme potrà essere rivisto in seguito.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "Nuovo indirizzo IP o nome host; deve portare allo stesso gateway e allo stesso sito."
+          "host": "Se il gateway è stato sostituito, ripristina prima il tuo backup su quello nuovo."
         }
+      },
+      "identity": {
+        "title": "Il gateway è cambiato",
+        "description": "Il gateway all'indirizzo {host} non presenta l'identità registrata per questa voce. La tua password viene inviata al gateway solo se continui.\n\nContinua solo se il gateway è stato reimpostato, aggiornato o sostituito. Altrimenti, chiudi questa finestra e controlla l'host.\n\n- Certificato: `{certificate}`\n- Chiave SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Autenticazione non valida.",
       "no_site_configured": "Nessun sito configurato su questo gateway.",
       "invalid_response": "Il gateway ha risposto alla richiesta {request} con una risposta che l'integrazione non è in grado di leggere.",
-      "request_timeout": "Il gateway ha accettato la connessione ma non ha risposto alla richiesta {request} entro {timeout} secondi."
+      "request_timeout": "Il gateway ha accettato la connessione ma non ha risposto alla richiesta {request} entro {timeout} secondi.",
+      "identity_changed": "Il gateway all'indirizzo {host} presenta un'identità diversa da quella registrata. Se il gateway è stato reimpostato, aggiornato o sostituito, accetta la nuova identità in Impostazioni > Sistema > Riparazioni."
     },
     "abort": {
-      "already_configured": "Questo sito è già configurato.",
+      "already_configured": "Questo sito è già configurato. Se il suo gateway è stato sostituito, riconfigura invece la voce esistente.",
       "already_in_progress": "Una configurazione di questo gateway è già in corso.",
       "cannot_connect": "Connessione al gateway non riuscita.",
       "no_user_configured": "Nessun utente configurato per questo sito.",
       "reauth_successful": "Riautenticazione completata.",
       "reconfigure_successful": "Riconfigurazione completata. La voce è stata aggiornata.",
-      "unique_id_mismatch": "L'host non porta al gateway e al sito di questa voce."
+      "site_in_use": "Un'altra voce utilizza già questo sito sul nuovo gateway.\n\nElimina l'altra voce, quindi riconfigura di nuovo questa.",
+      "unique_id_mismatch": "Il gateway a cui porta questo host non contiene il sito e l'utente di questa voce.\n\nControlla l'host. Se il gateway è stato sostituito, ripristina prima il tuo backup su quello nuovo.\n\nSe non hai un backup, o se l'utente è stato eliminato, elimina questa voce e aggiungi di nuovo il gateway."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Impossibile eseguire {action} su {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Il gateway all'indirizzo {host} presenta un'identità diversa da quella registrata. Accettala dalla riparazione mostrata in Impostazioni → Sistema → Riparazioni."
+      "message": "Il gateway all'indirizzo {host} presenta un'identità diversa da quella registrata. Se il gateway è stato reimpostato, aggiornato o sostituito, accetta la nuova identità in Impostazioni > Sistema > Riparazioni."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Accetta la nuova identità del gateway",
-            "description": "Il gateway all'indirizzo {host} non presenta più il certificato o la chiave host SSH registrati per questa voce. Home Assistant ha smesso di comunicare con esso affinché la tua password e il tuo codice di allarme non possano raggiungere un altro dispositivo.\n\nÈ normale dopo un ripristino, un aggiornamento del firmware o una sostituzione del gateway. Altrimenti, un altro dispositivo della tua rete potrebbe spacciarsi per esso.\n\nIdentità presentata ora dal gateway:\n- Impronta SHA-256 del certificato: `{certificate}`\n- Impronta della chiave host SSH: `{ssh_host_key}`\n\n1. Assicurati che il gateway sia stato ripristinato, aggiornato o sostituito di recente.\n2. Conferma per registrare questa identità.\n\nLa voce viene quindi ricaricata e la comunicazione riprende. Se il gateway non è cambiato, chiudi questa finestra e cerca invece dispositivi sconosciuti nella tua rete."
+            "description": "Il gateway all'indirizzo {host} non presenta l'identità registrata in precedenza. Home Assistant ha smesso di comunicare con esso affinché la tua password e il tuo codice allarme non possano raggiungere un altro dispositivo.\n\nAccetta la nuova identità solo se il gateway è stato reimpostato, aggiornato o sostituito. Altrimenti, chiudi questa finestra e cerca dispositivi sconosciuti nella tua rete.\n\n- Certificato: `{certificate}`\n- Chiave SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Connessione al gateway non riuscita. Assicurati che sia acceso e raggiungibile, quindi riprova.",
+          "other_installation": "Questo gateway non contiene il sito e l'utente di questa voce.\n\nSe sostituisce il tuo gateway, ripristina il tuo backup su questo gateway, quindi riprova. Se non hai un backup, elimina questa voce e aggiungi di nuovo il gateway.\n\nAltrimenti, non modificare questo gateway e riconfigura questa voce con l'indirizzo del tuo gateway."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Gli aggiornamenti in tempo reale del gateway Lifedomus {name} sono stati interrotti",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Accetta la nuova chiave SSH del gateway",
+            "description": "Il gateway all'indirizzo {host} non presenta la chiave SSH registrata in precedenza. Home Assistant ha interrotto gli aggiornamenti in tempo reale: i tuoi dispositivi funzionano ancora, ma i loro stati vengono letti solo una volta al minuto.\n\nAccetta la nuova chiave solo se il gateway è stato reimpostato, aggiornato o sostituito. Altrimenti, chiudi questa finestra e cerca dispositivi sconosciuti nella tua rete.\n\n- Chiave SSH: `{ssh_host_key}`"
           }
         },
         "abort": {

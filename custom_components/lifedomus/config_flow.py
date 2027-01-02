@@ -8,11 +8,11 @@ Flows provided by this module:
    host it was discovered at, or offer an unknown gateway for setup and
    continue as the user flow from the site selection.
  - reauth: ask for a new password once the gateway rejects the stored one.
- - reconfigure: change the gateway host and keep, replace or clear the stored
-   alarm code.
+ - reconfigure: change the gateway host, accept the identity of a reset or
+   replaced gateway, and keep, replace or clear the stored alarm code.
 
-The certificate of the gateway is recorded when the user selects the gateway,
-on setup and reconfiguration, and required by every later request.
+The certificate of the gateway is recorded when the user selects the gateway
+and required by every later request.
 """
 
 from collections.abc import Mapping
@@ -23,12 +23,14 @@ from typing import Any, Final, Self, override
 import probatio
 
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
+from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
@@ -42,6 +44,7 @@ from .api import (
     LifedomusApi,
     LifedomusApiError,
     LifedomusAuthError,
+    LifedomusIdentityError,
     LifedomusResponseError,
     LifedomusTimeoutError,
 )
@@ -51,7 +54,6 @@ from .const import (
     CONF_NAME,
     CONF_SITE_KEY,
     CONF_SITE_LABEL,
-    CONF_SSH_HOST_KEY,
     CONF_USER_KEY,
     CONF_UUID,
     CONF_VERSION,
@@ -63,6 +65,13 @@ from .const import (
     LdDeviceCategory,
 )
 from .discovery import async_discover_lifedomus
+from .repairs import (
+    LifedomusIdentityIssue,
+    async_create_identity_issue,
+    async_get_ssh_host_key,
+    identity_placeholders,
+    with_identity,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,8 +106,12 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         self._site_label = ""
         self._user_key = ""
         self._password = ""
-        # Pinned certificate fingerprint, None until the gateway is selected.
-        self._fingerprint: str | None = None
+        # Pinned certificate fingerprint, empty until the gateway is selected.
+        self._fingerprint = ""
+        # Whether the gateway of a reconfiguration is not the recorded one, and
+        # the SSH host key then shown, to record with its certificate.
+        self._identity_changed = False
+        self._ssh_host_key: str | None = None
         self._gateway_choices: list[SelectOptionDict] = []
         # Placeholders of the last request error shown on a form.
         self._error_placeholders: dict[str, str] = {}
@@ -110,16 +123,26 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     def _new_api(self) -> LifedomusApi:
         """Return an unauthenticated client for the selected host."""
         return LifedomusApi(
-            self.hass, self._host, certificate_fingerprint=self._fingerprint
+            self.hass, self._host, certificate_fingerprint=self._fingerprint or None
         )
 
     def _error_key(self, err: LifedomusApiError) -> str:
         """Return the error key of a failed request and set its placeholders.
 
         A request left unanswered and an unusable response name the request
-        concerned; any other failure means the gateway cannot be reached.
+        concerned; any other failure means the gateway cannot be reached. An
+        entry waiting for a new password is no longer set up nor polled: the
+        repair accepting another certificate is offered from here.
         """
         match err:
+            case LifedomusIdentityError() if self.source == SOURCE_REAUTH:
+                async_create_identity_issue(
+                    self.hass,
+                    self._get_reauth_entry(),
+                    LifedomusIdentityIssue.CERTIFICATE,
+                )
+                self._error_placeholders = {"host": self._host}
+                return "identity_changed"
             case LifedomusTimeoutError():
                 self._error_placeholders = {
                     "request": err.request,
@@ -257,11 +280,16 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
         rejects other devices sharing the MAC prefix of the gateway hardware.
         Entries of a known gateway configured with an IP address are moved to
         the host and reloaded; an unknown gateway is offered for setup.
+
+        Any device can announce the UUID of a gateway: an entry, whose password
+        is then sent to the host, only follows its recorded certificate.
         """
         self._async_abort_entries_match({CONF_HOST: host})
         self._host = host
+        api = self._new_api()
         try:
-            self._uuid = await self._new_api().async_get_uuid()
+            fingerprint = await api.async_pin_certificate()
+            self._uuid = await api.async_get_uuid()
         except LifedomusApiError:
             return self.async_abort(reason="cannot_connect")
 
@@ -271,13 +299,20 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             if entry.data[CONF_UUID] == self._uuid
         ]:
             for entry in entries:
+                if entry.data.get(CONF_CERTIFICATE_FINGERPRINT) != fingerprint:
+                    _LOGGER.debug(
+                        "Gateway at %s does not present the certificate of %s",
+                        host,
+                        entry.title,
+                    )
                 # Entries configured with a hostname rely on name resolution.
-                if is_ip_address(entry.data[CONF_HOST]):
+                elif is_ip_address(entry.data[CONF_HOST]):
                     self.hass.config_entries.async_update_entry(
                         entry, data={**entry.data, CONF_HOST: host}
                     )
                     if entry.state in (
                         ConfigEntryState.LOADED,
+                        ConfigEntryState.SETUP_ERROR,
                         ConfigEntryState.SETUP_RETRY,
                     ):
                         self.hass.config_entries.async_schedule_reload(entry.entry_id)
@@ -311,7 +346,11 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_site_select(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Select a site of the gateway; the site identifies the config entry."""
+        """Select a site of the gateway; the site identifies the config entry.
+
+        A site restored on another gateway belongs to its existing entry, which
+        follows the new gateway once reconfigured.
+        """
         if user_input is None:
             return self.async_show_form(
                 step_id="site_select",
@@ -321,6 +360,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         self._site_key = user_input[CONF_SITE_KEY]
         self._site_label = self._sites[self._site_key]
+        self._async_abort_entries_match({CONF_SITE_KEY: self._site_key})
         await self.async_set_unique_id(f"{self._uuid}:{self._site_key}")
         self._abort_if_unique_id_configured()
         return await self.async_step_user_select()
@@ -367,7 +407,7 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Start a reauthentication flow once the gateway rejects the stored password."""
         self._host = entry_data[CONF_HOST]
-        self._fingerprint = entry_data.get(CONF_CERTIFICATE_FINGERPRINT)
+        self._fingerprint = entry_data.get(CONF_CERTIFICATE_FINGERPRINT, "")
         self._site_key = entry_data[CONF_SITE_KEY]
         self._user_key = entry_data[CONF_USER_KEY]
         return await self.async_step_reauth_confirm()
@@ -375,11 +415,13 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the new password and reload the entry once it is accepted."""
+        """Ask for the password replacing the stored one, once the gateway rejects it."""
         errors: dict[str, str] = {}
         if user_input is not None:
             self._password = user_input[CONF_PASSWORD]
             if (error := await self._async_authenticate()) is None:
+                if self.source == SOURCE_RECONFIGURE:
+                    return await self.async_step_alarm_code()
                 return self.async_update_reload_and_abort(
                     self._get_reauth_entry(),
                     data_updates={CONF_PASSWORD: self._password},
@@ -397,31 +439,95 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Change the gateway host, then review the alarm code of the entry.
 
-        The entered host must lead to the gateway and site of the entry, whose
-        certificate is recorded again.
+        The entered host must lead to a gateway holding the site and the user
+        of the entry. A gateway other than the recorded one is confirmed before
+        it receives the password.
         """
         entry = self._get_reconfigure_entry()
         self._site_key = entry.data[CONF_SITE_KEY]
         self._user_key = entry.data[CONF_USER_KEY]
         self._password = entry.data[CONF_PASSWORD]
 
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            self._host = user_input[CONF_HOST]
-            if (error := await self._async_load_gateway()) is None:
-                await self.async_set_unique_id(f"{self._uuid}:{self._site_key}")
-                self._abort_if_unique_id_mismatch()
-                if (error := await self._async_authenticate()) is None:
-                    return await self.async_step_alarm_code()
-            errors["base"] = error
+        if user_input is None:
+            return self._show_reconfigure_form()
+        self._host = user_input[CONF_HOST]
+        if (error := await self._async_load_installation()) is not None:
+            return self._show_reconfigure_form({"base": error})
+        replaced = self._uuid != entry.data[CONF_UUID]
+        if replaced:
+            await self.async_set_unique_id(f"{self._uuid}:{self._site_key}")
+            self._abort_if_unique_id_configured(error="site_in_use")
+        self._identity_changed = replaced or self._fingerprint != entry.data.get(
+            CONF_CERTIFICATE_FINGERPRINT, self._fingerprint
+        )
+        if not self._identity_changed:
+            return await self._async_check_stored_password()
+        self._ssh_host_key = await async_get_ssh_host_key(self._host)
+        return await self.async_step_identity()
+
+    def _show_reconfigure_form(
+        self, errors: dict[str, str] | None = None
+    ) -> ConfigFlowResult:
+        """Show the host form, filled with the host entered last or the current one."""
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                STEP_HOST_SCHEMA, {CONF_HOST: entry.data[CONF_HOST]}
+                STEP_HOST_SCHEMA,
+                {
+                    CONF_HOST: self._host
+                    or self._get_reconfigure_entry().data[CONF_HOST]
+                },
             ),
             description_placeholders=self._error_placeholders,
             errors=errors,
         )
+
+    async def _async_load_installation(self) -> str | None:
+        """Load the gateway and check that it holds the site and user of the entry.
+
+        Return an error key on failure.
+        """
+        if (error := await self._async_load_gateway()) is not None:
+            return error
+        try:
+            has_user = await self._new_api().async_has_user(
+                self._site_key, self._user_key
+            )
+        except LifedomusApiError as err:
+            return self._error_key(err)
+        if not has_user:
+            raise AbortFlow("unique_id_mismatch")
+        return None
+
+    async def async_step_identity(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm the identity of a reset or replaced gateway.
+
+        The identity shown is recorded once the gateway accepts the password.
+        """
+        if user_input is not None:
+            return await self._async_check_stored_password()
+        return self.async_show_form(
+            step_id="identity",
+            description_placeholders={
+                "host": self._host,
+                **identity_placeholders(self._fingerprint, self._ssh_host_key),
+            },
+        )
+
+    async def _async_check_stored_password(self) -> ConfigFlowResult:
+        """Log in with the password of the entry, then review its alarm code.
+
+        A backup may have restored another password, which is then asked for.
+        """
+        match await self._async_authenticate():
+            case None:
+                return await self.async_step_alarm_code()
+            case "invalid_auth":
+                return await self.async_step_reauth_confirm()
+            case error:
+                return self._show_reconfigure_form({"base": error})
 
     async def _async_detect_alarm_device(self) -> str | None:
         """Return the key of the first alarm panel of the site, if any."""
@@ -510,14 +616,14 @@ class LifedomusConfigFlow(ConfigFlow, domain=DOMAIN):
                 **entry.data,
                 CONF_HOST: self._host,
                 CONF_VERSION: self._version,
+                CONF_PASSWORD: self._password,
                 CONF_CERTIFICATE_FINGERPRINT: self._fingerprint,
             }
+            if self._identity_changed:
+                data = with_identity(data, self._fingerprint, self._ssh_host_key)
             if self._alarm_code is not None:
                 data[CONF_ALARM_CODE] = self._alarm_code
-            # Another certificate means a reset or replaced gateway, whose SSH
-            # host key is recorded again by the push monitor.
-            if self._fingerprint != entry.data.get(CONF_CERTIFICATE_FINGERPRINT):
-                data.pop(CONF_SSH_HOST_KEY, None)
+            # Setup moves the entry to the UUID of a replaced gateway.
             return self.async_update_reload_and_abort(entry, data=data)
 
         return self.async_create_entry(

@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "重新配置网关",
-        "description": "输入网关当前的主机（IP 地址或主机名）。报警代码可在下一步中查看。",
+        "description": "输入网关当前的主机（IP 地址或主机名）。报警代码可在之后查看。",
         "data": {
           "host": "主机"
         },
         "data_description": {
-          "host": "新的 IP 地址或主机名；必须指向同一网关和站点。"
+          "host": "如果网关已更换，请先在新网关上恢复您的备份。"
         }
+      },
+      "identity": {
+        "title": "网关已发生变化",
+        "description": "位于 {host} 的网关提供的身份与为此条目记录的不同。只有在您选择继续后，您的密码才会发送给该网关。\n\n请仅在网关已被重置、更新或更换时继续。否则，请关闭此对话框并检查主机。\n\n- 证书：`{certificate}`\n- SSH 密钥：`{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "无效的身份验证。",
       "no_site_configured": "此网关上未配置任何站点。",
       "invalid_response": "网关对 {request} 请求返回了集成无法读取的响应。",
-      "request_timeout": "网关已接受连接，但未在 {timeout} 秒内响应 {request} 请求。"
+      "request_timeout": "网关已接受连接，但未在 {timeout} 秒内响应 {request} 请求。",
+      "identity_changed": "位于 {host} 的网关提供的身份与记录的不同。如果网关已被重置、更新或更换，请在 设置 > 系统 > 修复 中接受新身份。"
     },
     "abort": {
-      "already_configured": "此站点已配置。",
+      "already_configured": "此站点已配置。如果其网关已更换，请改为重新配置现有条目。",
       "already_in_progress": "此网关的配置已在进行中。",
       "cannot_connect": "无法连接到网关。",
       "no_user_configured": "此站点未配置任何用户。",
       "reauth_successful": "重新验证身份已完成。",
       "reconfigure_successful": "重新配置完成。条目已更新。",
-      "unique_id_mismatch": "该主机无法连接到此条目的网关和站点。"
+      "site_in_use": "另一个条目已在使用新网关上的此站点。\n\n请删除那个条目，然后再次重新配置此条目。",
+      "unique_id_mismatch": "此主机上的网关不包含此条目的站点和用户。\n\n请检查主机。如果网关已更换，请先在新网关上恢复您的备份。\n\n如果没有备份，或者用户已被删除，请删除此条目并重新添加网关。"
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "无法在 {entity} 上执行 {action}：{error}"
     },
     "identity_changed": {
-      "message": "位于 {host} 的网关提供的身份与记录的不同。请在 设置 → 系统 → 修复 中显示的修复项里接受它。"
+      "message": "位于 {host} 的网关提供的身份与记录的不同。如果网关已被重置、更新或更换，请在 设置 > 系统 > 修复 中接受新身份。"
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "接受网关的新身份",
-            "description": "位于 {host} 的网关不再提供为此条目记录的证书或 SSH 主机密钥。Home Assistant 已停止与其通信，以免您的密码和报警码被发送到其他设备。\n\n在网关重置、固件更新或更换之后，这属于正常情况。否则，您网络中的其他设备可能正在冒充该网关。\n\n网关当前提供的身份：\n- 证书的 SHA-256 指纹：`{certificate}`\n- SSH 主机密钥的指纹：`{ssh_host_key}`\n\n1. 确认网关最近已被重置、更新或更换。\n2. 确认以记录此身份。\n\n随后条目将重新加载，通信将恢复。如果网关没有变化，请关闭此对话框，并改为检查网络中的未知设备。"
+            "description": "位于 {host} 的网关提供的身份与为其记录的不同。Home Assistant 已停止与其通信，以免您的密码和报警代码被发送到其他设备。\n\n请仅在网关已被重置、更新或更换时接受新身份。否则，请关闭此对话框，并检查您的网络中是否有未知设备。\n\n- 证书：`{certificate}`\n- SSH 密钥：`{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "无法连接到网关。请确保其已开机且可访问，然后重试。",
+          "other_installation": "此网关不包含此条目的站点和用户。\n\n如果您的网关已更换为此网关，请在此网关上恢复您的备份，然后重试。如果没有备份，请删除此条目并重新添加网关。\n\n否则，请保持此网关不变，并使用您自己网关的地址重新配置此条目。"
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Lifedomus 网关 {name} 的实时更新已停止",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "接受网关的新 SSH 密钥",
+            "description": "位于 {host} 的网关提供的 SSH 密钥与为其记录的不同。Home Assistant 已停止实时更新：您的设备仍可正常使用，但其状态每分钟只读取一次。\n\n请仅在网关已被重置、更新或更换时接受新密钥。否则，请关闭此对话框，并检查您的网络中是否有未知设备。\n\n- SSH 密钥：`{ssh_host_key}`"
           }
         },
         "abort": {

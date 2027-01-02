@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Rekonfiguracja bramki",
-        "description": "Wprowadź aktualnego hosta (adres IP lub nazwę hosta) bramki. Kod alarmu można sprawdzić w następnym kroku.",
+        "description": "Wprowadź aktualnego hosta (adres IP lub nazwę hosta) bramki. Następnie będzie można sprawdzić kod alarmu.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "Nowy adres IP lub nazwa hosta; musi prowadzić do tej samej bramki i witryny."
+          "host": "Jeśli bramka została wymieniona, najpierw przywróć swoją kopię zapasową na nowej bramce."
         }
+      },
+      "identity": {
+        "title": "Bramka się zmieniła",
+        "description": "Bramka pod adresem {host} nie przedstawia tożsamości zapisanej dla tego wpisu. Twoje hasło zostanie wysłane do tej bramki tylko wtedy, gdy będziesz kontynuować.\n\nKontynuuj tylko wtedy, gdy bramka została zresetowana, zaktualizowana lub wymieniona. W przeciwnym razie zamknij to okno i sprawdź hosta.\n\n- Certyfikat: `{certificate}`\n- Klucz SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Nieprawidłowe uwierzytelnienie.",
       "no_site_configured": "Na tej bramce nie skonfigurowano żadnej witryny.",
       "invalid_response": "Bramka odpowiedziała na żądanie {request} odpowiedzią, której integracja nie potrafi odczytać.",
-      "request_timeout": "Bramka przyjęła połączenie, ale nie odpowiedziała na żądanie {request} w ciągu {timeout} s."
+      "request_timeout": "Bramka przyjęła połączenie, ale nie odpowiedziała na żądanie {request} w ciągu {timeout} s.",
+      "identity_changed": "Bramka pod adresem {host} przedstawia inną tożsamość niż zapisana. Jeśli bramka została zresetowana, zaktualizowana lub wymieniona, zaakceptuj nową tożsamość w menu Ustawienia > System > Naprawy."
     },
     "abort": {
-      "already_configured": "Ta witryna jest już skonfigurowana.",
+      "already_configured": "Ta witryna jest już skonfigurowana. Jeśli jej bramka została wymieniona, zamiast tego skonfiguruj ponownie istniejący wpis.",
       "already_in_progress": "Konfiguracja tej bramki jest już w toku.",
       "cannot_connect": "Nie udało się połączyć z bramką.",
       "no_user_configured": "Dla tej witryny nie skonfigurowano użytkownika.",
       "reauth_successful": "Ponowne uwierzytelnienie zakończone.",
       "reconfigure_successful": "Rekonfiguracja zakończona. Wpis został zaktualizowany.",
-      "unique_id_mismatch": "Host nie prowadzi do bramki i witryny tego wpisu."
+      "site_in_use": "Inny wpis używa już tej witryny na nowej bramce.\n\nUsuń tamten wpis, a następnie ponownie przeprowadź rekonfigurację tego wpisu.",
+      "unique_id_mismatch": "Bramka pod adresem tego hosta nie zawiera witryny i użytkownika tego wpisu.\n\nSprawdź hosta. Jeśli bramka została wymieniona, najpierw przywróć swoją kopię zapasową na nowej bramce.\n\nJeśli nie masz kopii zapasowej lub jeśli użytkownik został usunięty, usuń ten wpis i dodaj bramkę ponownie."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Nie udało się wykonać {action} na {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Bramka pod adresem {host} przedstawia inną tożsamość niż zapisana. Zaakceptuj ją w naprawie wyświetlanej w Ustawienia → System → Naprawy."
+      "message": "Bramka pod adresem {host} przedstawia inną tożsamość niż zapisana. Jeśli bramka została zresetowana, zaktualizowana lub wymieniona, zaakceptuj nową tożsamość w menu Ustawienia > System > Naprawy."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Zaakceptuj nową tożsamość bramki",
-            "description": "Bramka pod adresem {host} nie przedstawia już certyfikatu ani klucza hosta SSH zapisanych dla tego wpisu. Home Assistant przestał się z nią komunikować, aby Twoje hasło i kod alarmu nie mogły trafić do innego urządzenia.\n\nJest to oczekiwane po resecie, aktualizacji oprogramowania lub wymianie bramki. W przeciwnym razie inne urządzenie w Twojej sieci może się pod nią podszywać.\n\nTożsamość przedstawiana obecnie przez bramkę:\n- Odcisk SHA-256 certyfikatu: `{certificate}`\n- Odcisk klucza hosta SSH: `{ssh_host_key}`\n\n1. Upewnij się, że bramka została niedawno zresetowana, zaktualizowana lub wymieniona.\n2. Potwierdź, aby zapisać tę tożsamość.\n\nWpis zostanie wtedy ponownie załadowany, a komunikacja zostanie wznowiona. Jeśli bramka nie została zmieniona, zamknij to okno i zamiast tego poszukaj nieznanych urządzeń w swojej sieci."
+            "description": "Bramka pod adresem {host} nie przedstawia zapisanej dla niej tożsamości. Home Assistant przestał się z nią komunikować, aby Twoje hasło i kod alarmu nie mogły trafić do innego urządzenia.\n\nZaakceptuj nową tożsamość tylko wtedy, gdy bramka została zresetowana, zaktualizowana lub wymieniona. W przeciwnym razie zamknij to okno i poszukaj nieznanych urządzeń w swojej sieci.\n\n- Certyfikat: `{certificate}`\n- Klucz SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nie udało się połączyć z bramką. Upewnij się, że jest włączona i osiągalna, a następnie spróbuj ponownie.",
+          "other_installation": "Ta bramka nie zawiera witryny i użytkownika tego wpisu.\n\nJeśli ta bramka zastępuje Twoją, przywróć na niej swoją kopię zapasową, a następnie spróbuj ponownie. Jeśli nie masz kopii zapasowej, usuń ten wpis i dodaj bramkę ponownie.\n\nW przeciwnym razie pozostaw tę bramkę bez zmian i skonfiguruj ponownie ten wpis, podając adres swojej bramki."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Aktualizacje w czasie rzeczywistym z bramki Lifedomus {name} zostały zatrzymane",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Zaakceptuj nowy klucz SSH bramki",
+            "description": "Bramka pod adresem {host} nie przedstawia zapisanego dla niej klucza SSH. Home Assistant zatrzymał aktualizacje w czasie rzeczywistym: Twoje urządzenia nadal działają, ale ich stany są odczytywane tylko raz na minutę.\n\nZaakceptuj nowy klucz tylko wtedy, gdy bramka została zresetowana, zaktualizowana lub wymieniona. W przeciwnym razie zamknij to okno i poszukaj nieznanych urządzeń w swojej sieci.\n\n- Klucz SSH: `{ssh_host_key}`"
           }
         },
         "abort": {
