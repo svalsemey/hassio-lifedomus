@@ -71,8 +71,3 @@ def build_device_info(device: LdDeviceSnapshot, *, via_device_id: str) -> Device
         suggested_area=device.room_label or None,
         via_device_id=via_device_id,
     )
-
-
-def system_variable_signal(entry_id: str) -> str:
-    """Return the dispatcher signal carrying system variable notifications of an entry."""
-    return f"{DOMAIN}_{entry_id}_system_variable"

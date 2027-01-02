@@ -11,12 +11,15 @@ from unittest.mock import patch
 
 from aiohttp import ClientError, ClientPayloadError
 import asyncssh
+from custom_components.lifedomus.alarm import ALARM_BOOL_STATES
 from custom_components.lifedomus.const import (
     CONF_SSH_HOST_KEY,
     DOMAIN,
     LD_MONITOR_SSH_PORT,
     LD_MONITOR_SSH_USER,
     LD_MONITOR_TUNNEL_PORT,
+    LD_POLL_INTERVAL_S,
+    LdDeviceCategory,
 )
 from custom_components.lifedomus.monitor import (
     NOTIFICATION_FRAME_MAX_CHARS,
@@ -60,6 +63,8 @@ CLIMATE = "DEVC_00000000000000000000000000000000201"
 COVER = "DEVC_00000000000000000000000000000000301"
 DETECTOR = "DEVC_00000000000000000000000000000000801"
 ENERGY = "DEVC_00000000000000000000000000000000601"
+VARIABLE_VALUE = "State/GetNewValue"
+UPTIME_KEY = "CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP"
 
 
 class FakeSSHChannel:
@@ -68,6 +73,7 @@ class FakeSSHChannel:
     def __init__(self) -> None:
         """Initialize an empty channel."""
         self._chunks: asyncio.Queue[bytes] = asyncio.Queue()
+        self._reading = False
 
     def feed(self, *chunks: bytes) -> None:
         """Queue chunks for the reader; an empty chunk closes the channel."""
@@ -75,8 +81,15 @@ class FakeSSHChannel:
             self._chunks.put_nowait(chunk)
 
     async def read(self, _size: int) -> bytes:
-        """Return the next queued chunk."""
+        """Return the next queued chunk, the previous one being then processed."""
+        if self._reading:
+            self._chunks.task_done()
+        self._reading = True
         return await self._chunks.get()
+
+    async def processed(self) -> None:
+        """Wait until every queued chunk is processed."""
+        await self._chunks.join()
 
 
 class FakeSSHConnection:
@@ -175,12 +188,27 @@ def _state(device_key: str, clsid: str = "CLSID-STATE-LIGHT", extra: str = "") -
     return f'<State clsid="{clsid}" device_key="{device_key}"{extra}/>'.encode()
 
 
+def _variable_notification(variable_key: str) -> bytes:
+    """Return a system variable change notification."""
+    return (
+        f'<State clsid="CLSID-STATE-VALUE" system_variable_key="{variable_key}"/>'
+    ).encode()
+
+
 def _refreshed(gateway: FakeGateway) -> list[str]:
     """Return the keys of the devices refreshed through GetDeviceState."""
     return [
         re.search(r"<device_key>([^<]+)</device_key>", payload).group(1)
         for payload in gateway.requests(DEVICE_STATE)
     ]
+
+
+def _light_polls(gateway: FakeGateway) -> int:
+    """Return the number of polls of the light category."""
+    return sum(
+        LdDeviceCategory.ACTUATOR_LIGHT in request
+        for request in gateway.requests("Mobile/GetDevicesFromCatg")
+    )
 
 
 async def _async_cooldown(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
@@ -329,6 +357,70 @@ async def test_burst_reads_final_state(
     assert hass.states.get("light.laundry_laundry").state == STATE_ON
 
 
+@pytest.mark.parametrize(
+    ("endpoint", "notification", "key"),
+    [
+        pytest.param(DEVICE_STATE, _state(LAUNDRY), LAUNDRY, id="device"),
+        pytest.param(
+            VARIABLE_VALUE,
+            _variable_notification(UPTIME_KEY),
+            UPTIME_KEY,
+            id="variable",
+        ),
+    ],
+)
+async def test_notification_during_slow_refresh(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    endpoint: str,
+    notification: bytes,
+    key: str,
+) -> None:
+    """Test that a notification received during a refresh longer than the cooldown is not lost."""
+    reads = len(gateway.requests(endpoint))
+    gate = gateway.hold(endpoint)
+    ssh.channel.feed(notification)
+    await gate.reached.wait()
+    ssh.channel.feed(notification)
+    await ssh.channel.processed()
+    freezer.tick(timedelta(seconds=REFRESH_COOLDOWN_S))
+    async_fire_time_changed(hass)
+
+    gate.set()
+    await hass.async_block_till_done()
+    assert len(gateway.requests(endpoint)) == reads + 1
+    await _async_cooldown(hass, freezer)
+    assert [key in read for read in gateway.requests(endpoint)][reads:] == [True, True]
+
+    await _async_cooldown(hass, freezer)
+    assert len(gateway.requests(endpoint)) == reads + 2
+
+
+async def test_notifications_keep_polling(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that the notifications of a device do not postpone the poll of its category."""
+    gateway.set(DEVICE_STATE, await async_load_fixture(hass, "devices_light.xml"))
+    polls = _light_polls(gateway)
+
+    for _ in range(4):
+        freezer.tick(timedelta(seconds=LD_POLL_INTERVAL_S / 2))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        ssh.channel.feed(_state(LAUNDRY))
+        await hass.async_block_till_done()
+
+    assert len(_refreshed(gateway)) == 4
+    assert _light_polls(gateway) == polls + 2
+
+
 async def test_energy_notification(
     hass: HomeAssistant,
     gateway: FakeGateway,
@@ -366,13 +458,18 @@ async def test_refresh_failure(
     assert hass.states.get("sensor.energy_manager").state == "65062979.0"
 
 
+@pytest.mark.parametrize(
+    "state_clsid",
+    [*ALARM_BOOL_STATES, "CLSID-STATE-OPERATING-MODE", "CLSID-STATE-UNKNOWN"],
+)
 async def test_alarm_notification(
     hass: HomeAssistant,
     gateway: FakeGateway,
     ssh: FakeSSH,
     init_integration: MockConfigEntry,
+    state_clsid: str,
 ) -> None:
-    """Test that an alarm state notification refreshes the alarm panel."""
+    """Test that a notification of any state refreshes the alarm panel."""
     gateway.set(
         DEVICE_STATE,
         (await async_load_fixture(hass, "devices_alarm.xml")).replace(
@@ -380,7 +477,7 @@ async def test_alarm_notification(
         ),
     )
 
-    ssh.channel.feed(_state(ALARM_DEVICE_KEY, "CLSID-STATE-OPERATING-MODE"))
+    ssh.channel.feed(_state(ALARM_DEVICE_KEY, state_clsid))
     await hass.async_block_till_done()
 
     assert hass.states.get("sensor.alarm_panel_operating_mode").state == "full_arming"
@@ -392,19 +489,22 @@ async def test_system_variable_notification(
     ssh: FakeSSH,
     init_integration: MockConfigEntry,
 ) -> None:
-    """Test that a system variable notification refreshes the variable."""
-    variable = "CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP"
+    """Test that a notification refreshes the system variable it names, if shown."""
+    reads = len(gateway.requests(VARIABLE_VALUE))
     gateway.set(
-        f"State/GetNewValue/{variable}",
+        f"{VARIABLE_VALUE}/{UPTIME_KEY}",
         "<return><type>NUMERIC</type><value>12400</value></return>",
     )
 
-    ssh.channel.feed(
-        f'<State clsid="CLSID-STATE-VALUE" system_variable_key="{variable}"/>'.encode()
-    )
+    # The entity of the year is disabled by default.
+    ssh.channel.feed(_variable_notification("CLSID-SYSTEM-YEAR"))
     await hass.async_block_till_done()
+    assert len(gateway.requests(VARIABLE_VALUE)) == reads
 
+    ssh.channel.feed(_variable_notification(UPTIME_KEY))
+    await hass.async_block_till_done()
     assert hass.states.get("sensor.lifedomus_uptime").state == "12400"
+    assert len(gateway.requests(VARIABLE_VALUE)) == reads + 1
 
 
 async def test_stream_framing(
@@ -428,11 +528,9 @@ async def test_stream_framing(
         # the closing tag, with a split inside the comment.
         f'<State clsid="CLSID-STATE-LIGHT" device_key="{KITCHEN}"><?pi x?><!-- '.encode(),
         b'</State> --><![CDATA[</State>]]><State x="1"/><State y="2"></State></State>',
-        # Ignored frames: malformed, other root, unknown state, invalid or
-        # unknown device key.
+        # Ignored frames: malformed, other root, invalid or unknown device key.
         f'<State clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"><a></State>'.encode()
         + f'<Event clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"/>'.encode()
-        + _state(STUDIO, "CLSID-STATE-UNKNOWN")
         + _state("DEVC_1")
         + _state("DEVC_00000000000000000000000000000000999"),
         # An XML declaration followed by a frame in the same chunk.
@@ -550,15 +648,13 @@ async def test_ignored_notifications(
     """Test that ignored notifications are grouped per reason and kind, with their redacted raw frames."""
     unknown_device = "DEVC_00000000000000000000000000000000999"
     malformed = f'<State clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"><a></State>'
-    other_root = f'<Event clsid="CLSID-STATE-LIGHT" device_key="{STUDIO}"/>'
-    unaccepted = _state(STUDIO, "CLSID-STATE-UNKNOWN", f' url="https://{HOST}/"')
+    other_root = f'<Event device_key="{STUDIO}" url="https://{HOST}/"/>'
     variable = (
         '<State clsid="CLSID-STATE-VALUE" system_variable_key="CLSID-SYSTEM-OTHER"/>'
     )
     ssh.channel.feed(
         malformed.encode(),
         other_root.encode(),
-        unaccepted,
         variable.encode(),
         _state("DEVC_1"),
         _state(unknown_device),
@@ -569,12 +665,8 @@ async def test_ignored_notifications(
     diagnostics = await _async_diagnostics(hass, hass_client, init_integration)
     assert diagnostics["monitor_notifications"] == {
         "malformed": {"-": {"count": 1, "frames": [malformed]}},
-        "not_state": {"Event": {"count": 1, "frames": [other_root]}},
-        "unaccepted_state": {
-            "CLSID-STATE-UNKNOWN": {
-                "count": 1,
-                "frames": [unaccepted.decode().replace(HOST, "**REDACTED**")],
-            }
+        "not_state": {
+            "Event": {"count": 1, "frames": [other_root.replace(HOST, "**REDACTED**")]}
         },
         "unknown_system_variable": {
             "CLSID-SYSTEM-OTHER": {"count": 1, "frames": [variable]}
@@ -603,11 +695,11 @@ async def test_ignored_notifications_bounded(
     """Test that the notification log keeps a bounded size."""
     ssh.channel.feed(
         *(
-            _state(LAUNDRY, f"CLSID-STATE-UNKNOWN-{index}")
+            _state("DEVC_1", f"CLSID-STATE-UNKNOWN-{index}")
             for index in range(NOTIFICATION_MAX_KINDS + 5)
         ),
         *(
-            _state(LAUNDRY, "CLSID-STATE-UNKNOWN-0", f' pad="{"x" * 2000}"')
+            _state("DEVC_1", "CLSID-STATE-UNKNOWN-0", f' pad="{"x" * 2000}"')
             for _ in range(NOTIFICATION_FRAMES_PER_KIND)
         ),
     )
@@ -615,7 +707,7 @@ async def test_ignored_notifications_bounded(
 
     diagnostics = await _async_diagnostics(hass, hass_client, init_integration)
 
-    kinds = diagnostics["monitor_notifications"]["unaccepted_state"]
+    kinds = diagnostics["monitor_notifications"]["invalid_device_key"]
     assert len(kinds) == NOTIFICATION_MAX_KINDS + 1
     assert kinds["other"]["count"] == 5
     assert len(kinds["other"]["frames"]) == NOTIFICATION_FRAMES_PER_KIND
@@ -633,13 +725,10 @@ async def test_handled_and_discarded(
     init_integration: MockConfigEntry,
 ) -> None:
     """Test that handled notifications and discarded bytes are logged with their raw content."""
-    variable = "CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP"
-    variable_frame = (
-        f'<State clsid="CLSID-STATE-VALUE" system_variable_key="{variable}"/>'
-    )
+    variable_frame = _variable_notification(UPTIME_KEY)
     ssh.channel.feed(
         b"Event: scene 3 pressed\n" + _state(LAUNDRY),
-        b"\n<> " + variable_frame.encode(),
+        b"\n<> " + variable_frame,
         b"<State " + b"x" * RX_MAX_BUFFER_BYTES,
     )
     await hass.async_block_till_done()
@@ -650,7 +739,7 @@ async def test_handled_and_discarded(
 
     assert notifications["handled"] == {
         LAUNDRY: {"count": 1, "frames": [_state(LAUNDRY).decode()]},
-        variable: {"count": 1, "frames": [variable_frame]},
+        UPTIME_KEY: {"count": 1, "frames": [variable_frame.decode()]},
     }
     discarded = notifications["discarded"]
     assert discarded["noise"] == {
@@ -875,15 +964,26 @@ async def test_unload(
     ssh: FakeSSH,
     freezer: FrozenDateTimeFactory,
     init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Test that unloading the entry closes the tunnel and drops pending refreshes."""
+    """Test that unloading the entry closes the tunnel and drops pending refreshes.
+
+    Another refresh is running, with a notification received meanwhile.
+    """
     ssh.channel.feed(_state(LAUNDRY), _state(LAUNDRY))
     await hass.async_block_till_done()
+    gate = gateway.hold(DEVICE_STATE)
+    ssh.channel.feed(_state(STUDIO))
+    await gate.reached.wait()
+    ssh.channel.feed(_state(STUDIO))
+    await ssh.channel.processed()
 
     assert await hass.config_entries.async_unload(init_integration.entry_id)
+    gate.set()
     await hass.async_block_till_done()
     await _async_cooldown(hass, freezer)
 
     assert init_integration.state is ConfigEntryState.NOT_LOADED
     assert ssh.connections[0].closed
-    assert _refreshed(gateway) == [LAUNDRY]
+    assert _refreshed(gateway) == [LAUNDRY, STUDIO]
+    assert "Unexpected exception" not in caplog.text

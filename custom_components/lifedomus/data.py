@@ -18,21 +18,21 @@ if TYPE_CHECKING:
     from .light import LdLightDevice
     from .monitor import LifedomusMonitor
     from .sensor import LdRawSensor
+    from .system_variable import LifedomusSystemVariableCoordinator
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LifedomusRuntimeData:
     """Objects shared by the platforms of one config entry.
 
-    Coordinators are created and refreshed once during entry setup, so every
-    platform and the push monitor work on the same instances.
+    Coordinators are created once during entry setup, so every platform and the
+    push monitor work on the same instances.
     """
 
     api: LifedomusApi
     uuid: str
     version: str
     hub_device_id: str
-    site_key: str
     alarm_code: str
     monitor: LifedomusMonitor
     alarm: LifedomusAlarmCoordinator
@@ -43,6 +43,7 @@ class LifedomusRuntimeData:
     light: LdCoordinator[LdLightDevice]
     push_button: LdCoordinator[LdPushButtonDevice]
     sensor: LdCoordinator[LdRawSensor]
+    system_variables: LifedomusSystemVariableCoordinator
 
     @property
     def coordinators(self) -> tuple[LdCoordinator[Any], ...]:

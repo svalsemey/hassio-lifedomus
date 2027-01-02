@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import timedelta
+from functools import partial
 from http import HTTPStatus
 
 from aiohttp import ClientPayloadError
@@ -18,9 +19,18 @@ from pytest_homeassistant.common import (
     async_load_fixture,
 )
 
-from homeassistant.config_entries import SOURCE_REAUTH
-from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, Platform
+from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    SERVICE_TURN_ON,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    Platform,
+)
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 
 from .conftest import (
@@ -37,6 +47,9 @@ LIGHTS = f"{LISTING}/{LdDeviceCategory.ACTUATOR_LIGHT}"
 COVERS = f"{LISTING}/{LdDeviceCategory.ACTUATOR_MOTOR}"
 LIGHT = "light.laundry_laundry"
 LIGHT_KEY = "DEVC_00000000000000000000000000000000401"
+OTHER_LIGHT_KEY = "DEVC_00000000000000000000000000000000402"
+STATE = "Mobile/GetDeviceState"
+ACTION = "CoreServices/ExecuteOneAction"
 OTHER_SESSION_KEY = "0th3rs3ss10nk3y00000000000000000000000ab"
 
 
@@ -90,6 +103,246 @@ async def test_update_failed(
     gateway.set(LIGHTS, await async_load_fixture(hass, "devices_light.xml"))
     await _async_poll(hass, freezer)
     assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_category_unavailable_at_start(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test that a failed category does not keep the others from loading, and comes later."""
+    gateway.load_devices()
+    gateway.set(LIGHTS, HTTPStatus.SERVICE_UNAVAILABLE)
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("cover.bedroom_bedroom") is not None
+    assert hass.states.get(LIGHT) is None
+    assert caplog.text.count("starts without its devices") == 1
+    assert "Lifedomus light coordinator starts without its devices" in caplog.text
+
+    gateway.set(LIGHTS, await async_load_fixture(hass, "devices_light.xml"))
+    await _async_poll(hass, freezer)
+
+    assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_category_unavailable_without_polling(
+    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that the setup is retried for a category that nothing would poll again."""
+    gateway.load_devices()
+    gateway.set(LIGHTS, HTTPStatus.SERVICE_UNAVAILABLE)
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, pref_disable_polling=True)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_no_category_at_start(
+    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that the setup is retried when the gateway gives no category."""
+    gateway.set(LISTING, HTTPStatus.SERVICE_UNAVAILABLE)
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def _async_light_on(hass: HomeAssistant) -> str:
+    """Return the state response of the laundry light switched on."""
+    light = (
+        (await async_load_fixture(hass, "devices_light.xml"))
+        .split("<device>")[1]
+        .split("</device>")[0]
+        .replace("<value>false</value>", "<value>true</value>")
+    )
+    return f"<return><device>{light}</device></return>"
+
+
+async def test_poll_older_than_refresh(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a poll does not undo a change read while it was running."""
+    lights = init_integration.runtime_data.light
+    gateway.set(STATE, await _async_light_on(hass))
+    gate = gateway.hold(LISTING)
+    poll = hass.async_create_task(lights.async_refresh())
+    await gate.reached.wait()
+
+    await lights.async_refresh_device(LIGHT_KEY)
+    assert hass.states.get(LIGHT).state == STATE_ON
+    gate.set()
+    await poll
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+    await lights.async_refresh()
+    assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_poll_newer_than_refresh(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a refresh begun before a poll does not replace its result."""
+    lights = init_integration.runtime_data.light
+    gateway.set(STATE, await async_load_fixture(hass, "devices_light.xml"))
+    gateway.set(LIGHTS, await _async_light_on(hass))
+    state_gate, listing_gate = gateway.hold(STATE), gateway.hold(LISTING)
+    refresh = hass.async_create_task(lights.async_refresh_device(LIGHT_KEY))
+    await state_gate.reached.wait()
+    poll = hass.async_create_task(lights.async_refresh())
+    await listing_gate.reached.wait()
+
+    state_gate.set()
+    await refresh
+    listing_gate.set()
+    await poll
+
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+
+async def test_poll_after_failed_command(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a failed command does not keep the device from being polled."""
+    gateway.set(ACTION, HTTPStatus.SERVICE_UNAVAILABLE)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: LIGHT}, blocking=True
+        )
+
+    gateway.set(LIGHTS, await _async_light_on(hass))
+    await init_integration.runtime_data.light.async_refresh()
+
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        pytest.param([LISTING, ACTION], id="poll first"),
+        pytest.param([ACTION, LISTING], id="command first"),
+    ],
+)
+async def test_poll_overlapping_command(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    init_integration: MockConfigEntry,
+    held: list[str],
+) -> None:
+    """Test that a poll does not undo the command it overlaps."""
+    lights = init_integration.runtime_data.light
+    operations = {
+        LISTING: lights.async_refresh,
+        ACTION: partial(
+            hass.services.async_call,
+            LIGHT_DOMAIN,
+            SERVICE_TURN_ON,
+            {ATTR_ENTITY_ID: LIGHT},
+            blocking=True,
+        ),
+    }
+    gates = {key: gateway.hold(key) for key in held}
+    tasks = {}
+    for key in held:
+        tasks[key] = hass.async_create_task(operations[key]())
+        await gates[key].reached.wait()
+
+    gates[LISTING].set()
+    await tasks[LISTING]
+    assert hass.states.get(LIGHT).state == STATE_ON
+    gates[ACTION].set()
+    await tasks[ACTION]
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+    await lights.async_refresh()
+    assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_command_kept_over_other_device(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that the refresh of a device does not undo a command on another one."""
+    lights = init_integration.runtime_data.light
+    await lights.async_refresh()
+    gateway.set(STATE, await async_load_fixture(hass, "devices_light.xml"))
+    await hass.services.async_call(
+        LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: LIGHT}, blocking=True
+    )
+
+    await lights.async_refresh_device(OTHER_LIGHT_KEY)
+
+    assert gateway.requests(STATE)
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+
+async def test_refresh_after_failed_poll(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that the refresh of a device polls a failed category again."""
+    lights = init_integration.runtime_data.light
+    gateway.set(LIGHTS, HTTPStatus.SERVICE_UNAVAILABLE)
+    gateway.set(STATE, await _async_light_on(hass))
+    await lights.async_refresh()
+
+    await lights.async_refresh_device(LIGHT_KEY)
+
+    assert {state.state for state in hass.states.async_all(LIGHT_DOMAIN)} == {
+        STATE_UNAVAILABLE
+    }
+
+    gateway.set(LIGHTS, await async_load_fixture(hass, "devices_light.xml"))
+    await lights.async_refresh_device(OTHER_LIGHT_KEY)
+
+    assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_device_removed_by_running_poll(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a poll removes a device, even refreshed while it was running."""
+    lights = init_integration.runtime_data.light
+    gateway.set(STATE, await _async_light_on(hass))
+    gateway.set(LIGHTS, "<return/>")
+    gate = gateway.hold(LISTING)
+    poll = hass.async_create_task(lights.async_refresh())
+    await gate.reached.wait()
+    await lights.async_refresh_device(LIGHT_KEY)
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+    gate.set()
+    await poll
+
+    assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
+
+
+async def test_device_removed_while_refreshed(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that the refresh of a device does not bring it back."""
+    lights = init_integration.runtime_data.light
+    gateway.set(STATE, await _async_light_on(hass))
+    gate = gateway.hold(STATE)
+    refresh = hass.async_create_task(lights.async_refresh_device(LIGHT_KEY))
+    await gate.reached.wait()
+    gateway.set(LIGHTS, "<return/>")
+    await lights.async_refresh()
+
+    gate.set()
+    await refresh
+
+    assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
 
 
 async def test_identity_changed(

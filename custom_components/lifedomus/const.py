@@ -48,7 +48,7 @@ CONF_SSH_HOST_KEY: Final = "ssh_host_key"
 
 # Gateway request timeout, independent of the polling interval.
 LD_REQUEST_TIMEOUT_S: Final[float] = 10.0
-# Polling interval of the device coordinators. Polling backs up the push
+# Polling interval of the coordinators. Polling backs up the push
 # monitor and is not user-configurable: polling can be disabled per entry from
 # the system options and driven through homeassistant.update_entity instead.
 LD_POLL_INTERVAL_S: Final[int] = 60

@@ -3,11 +3,8 @@
 This module maintains a stable SSH tunnel to the Lifedomus gateway using the
 'ld-remote' account on port 51023. It opens a direct-tcpip channel equivalent
 to a local forward (-L) targeting 'ld-remote:8090' on the gateway and reads
-incoming XML notifications. On each notification, it triggers targeted coordinator
-refreshes for the impacted device, debounced per device.
-
-Initial states and regular polling remain handled by the existing platform
-coordinators, which expose async_fetch_device_snapshot() helpers.
+incoming XML notifications. Each notification reads the device or system variable
+it names again through the coordinators, which also poll them regularly.
 
 The SSH host key of the gateway is recorded on the first connection and
 required afterwards; another key is refused and raises a repair issue.
@@ -26,13 +23,13 @@ from enum import StrEnum
 from functools import partial
 import logging
 from typing import Any, Final, cast
+from xml.etree.ElementTree import Element
 
 import asyncssh
 from defusedxml import ElementTree as ET
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.debounce import Debouncer
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .api import XML_PARSE_ERRORS, LifedomusApi, LifedomusApiError
 from .const import (
@@ -41,66 +38,13 @@ from .const import (
     LD_MONITOR_SSH_PORT,
     LD_MONITOR_SSH_USER,
     LD_MONITOR_TUNNEL_PORT,
-    LD_STATE_ALARM_OPERATINGMODE,
-    LD_STATE_ALARM_ZONESTATUS,
-    LD_STATE_FLOOR_HEATING,
-    LD_STATE_HEATMODE,
-    LD_STATE_LED,
-    LD_STATE_LIGHT,
-    LD_STATE_POSITION_PERCENTAGE,
-    LD_STATE_REGULATION_ON,
-    LD_STATE_SETPOINT_6POS,
-    LD_STATE_SOCKET,
-    LD_STATE_TEMPERATURE,
-    LD_STATE_TEMPERATURE_AMBIANT,
-    LD_STATE_TEMPERATURE_COMFORT,
-    LD_STATE_TEMPERATURE_SETPOINT,
-    LD_STATE_THERMOSTAT,
-    LD_STATE_THERMOSTAT_THERM_MODE,
-    LD_STATE_TRIGGERED,
-    LD_STATE_VALUE,
-    LD_STATE_VALUE_LED_BLUE,
-    LD_STATE_VALUE_LED_COLD_WHITE,
-    LD_STATE_VALUE_LED_GREEN,
-    LD_STATE_VALUE_LED_RED,
-    LD_STATE_VALUE_LED_WARM_WHITE,
     PATTERN_DEVICE_KEY,
 )
 from .data import LifedomusConfigEntry
-from .helpers import system_variable_signal
 from .repairs import (
     LifedomusIdentityIssue,
     async_create_identity_issue,
     async_delete_identity_issue,
-)
-
-# Accepted state CLSIDs for push filtering
-ACCEPTED_STATE_CLSIDS: Final[frozenset[str]] = frozenset(
-    {
-        LD_STATE_ALARM_OPERATINGMODE,
-        LD_STATE_ALARM_ZONESTATUS,
-        LD_STATE_FLOOR_HEATING,
-        LD_STATE_HEATMODE,
-        LD_STATE_LED,
-        LD_STATE_LIGHT,
-        LD_STATE_POSITION_PERCENTAGE,  # Used both for dimmers and covers
-        LD_STATE_REGULATION_ON,
-        LD_STATE_SETPOINT_6POS,
-        LD_STATE_SOCKET,
-        LD_STATE_TEMPERATURE,
-        LD_STATE_TEMPERATURE_AMBIANT,
-        LD_STATE_TEMPERATURE_COMFORT,
-        LD_STATE_TEMPERATURE_SETPOINT,
-        LD_STATE_THERMOSTAT,
-        LD_STATE_THERMOSTAT_THERM_MODE,
-        LD_STATE_TRIGGERED,
-        LD_STATE_VALUE,
-        LD_STATE_VALUE_LED_BLUE,
-        LD_STATE_VALUE_LED_COLD_WHITE,
-        LD_STATE_VALUE_LED_GREEN,
-        LD_STATE_VALUE_LED_RED,
-        LD_STATE_VALUE_LED_WARM_WHITE,
-    }
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -110,8 +54,8 @@ LOG_PREVIEW_MAX_CHARS: Final[int] = 4096
 TAG_NAME_TERMINATORS: Final[frozenset[int]] = frozenset(b" \t\r\n/>")
 READ_CHUNK_SIZE: Final[int] = 65536
 RX_MAX_BUFFER_BYTES: Final[int] = 2_000_000
-# Minimum delay between two refreshes of a device; the notifications received
-# meanwhile are merged into a single refresh at the end of the delay.
+# Minimum delay between two refreshes of a device or system variable; the
+# notifications received meanwhile are merged into a single refresh at its end.
 REFRESH_COOLDOWN_S: Final[float] = 0.4
 # Bounds of the delay before reconnecting, doubled after each failed attempt.
 _RECONNECT_DELAY_MIN_S: Final = 2.0
@@ -129,7 +73,6 @@ class NotificationOutcome(StrEnum):
     DISCARDED = "discarded"
     MALFORMED = "malformed"
     NOT_STATE = "not_state"
-    UNACCEPTED_STATE = "unaccepted_state"
     UNKNOWN_SYSTEM_VARIABLE = "unknown_system_variable"
     INVALID_DEVICE_KEY = "invalid_device_key"
     UNKNOWN_DEVICE = "unknown_device"
@@ -217,8 +160,10 @@ class LifedomusMonitor:
         self._reconnect_delay = _RECONNECT_DELAY_MIN_S
         self._loss_logged = False
 
-        # Per-device refresh debouncers, created on the first notification
+        # Refresh debouncers per device or system variable, created on the first
+        # notification, and keys notified since the start of their last refresh.
         self._refreshers: dict[str, Debouncer[Coroutine[Any, Any, None]]] = {}
+        self._stale_keys: set[str] = set()
         self.notifications = NotificationLog()
 
         # Incremental receive buffer used to frame complete XML documents
@@ -262,6 +207,7 @@ class LifedomusMonitor:
         for refresher in self._refreshers.values():
             refresher.async_shutdown()
         self._refreshers.clear()
+        self._stale_keys.clear()
         await self._close_resources()
 
     async def _close_resources(self) -> None:
@@ -593,20 +539,15 @@ class LifedomusMonitor:
 
     @callback
     def _process_xml_notification(self, xml_text: str) -> None:
-        """Process one <State .../> message with strict attribute validation.
+        """Process one <State .../> message and log it with its outcome.
 
         Expected shape:
             <State clsid="CLSID-STATE-..." device_key="DEVC_..."/>
             or
             <State clsid="CLSID-STATE-VALUE" system_variable_key="CLSID-SYSTEM-..."/>
 
-        Rules:
-        - Only the root element <State .../> is accepted.
-        - 'clsid' must be in ACCEPTED_STATE_CLSIDS.
-        - 'device_key' must match PATTERN_DEVICE_KEY, or 'system_variable_key' must be valid.
-        - On success, schedule the refresh of this device if a coordinator knows it.
-
-        Every notification is logged in self.notifications with its outcome.
+        Notifications carry no value: the device or the system variable they
+        name is read again, whatever its state that changed.
         """
         try:
             root = ET.fromstring(xml_text)
@@ -615,82 +556,59 @@ class LifedomusMonitor:
             self.notifications.record(NotificationOutcome.MALFORMED, "", xml_text)
             return
 
+        outcome, kind = self._classify_notification(root)
+        _LOGGER.debug("Notification %s: %s", outcome, kind)
+        self.notifications.record(outcome, kind, xml_text)
+        if outcome is NotificationOutcome.HANDLED:
+            self._schedule_refresh(kind)
+
+    def _classify_notification(self, root: Element) -> tuple[NotificationOutcome, str]:
+        """Return the outcome of a notification and its kind.
+
+        The kind of a handled notification is the key to read again.
+        """
         if root.tag != "State":
-            _LOGGER.debug("XML frame ignored (root element is not <State/>)")
-            self.notifications.record(NotificationOutcome.NOT_STATE, root.tag, xml_text)
-            return
-
-        clsid = root.attrib.get("clsid", "")
-        device_key = root.attrib.get("device_key", "")
-        system_variable_key = root.attrib.get("system_variable_key", "")
-
-        if clsid not in ACCEPTED_STATE_CLSIDS:
-            _LOGGER.debug("State ignored (clsid %s not accepted)", clsid)
-            self.notifications.record(
-                NotificationOutcome.UNACCEPTED_STATE, clsid, xml_text
-            )
-            return
-
-        if system_variable_key:
-            if system_variable_key not in LD_CLSID_SYSTEM_VARIABLES:
-                _LOGGER.debug("System variable %s unknown", system_variable_key)
-                self.notifications.record(
-                    NotificationOutcome.UNKNOWN_SYSTEM_VARIABLE,
-                    system_variable_key,
-                    xml_text,
-                )
-                return
-            _LOGGER.debug("System variable notification: %s", system_variable_key)
-            self.notifications.record(
-                NotificationOutcome.HANDLED, system_variable_key, xml_text
-            )
-            async_dispatcher_send(
-                self._hass,
-                system_variable_signal(self._entry.entry_id),
-                system_variable_key,
-            )
-            return
-
-        if not device_key or not PATTERN_DEVICE_KEY.fullmatch(device_key):
-            _LOGGER.debug("State ignored (invalid or missing device_key)")
-            self.notifications.record(
-                NotificationOutcome.INVALID_DEVICE_KEY, clsid, xml_text
-            )
-            return
-
-        _LOGGER.debug("Notification: %s -> %s", clsid, device_key)
-
+            return NotificationOutcome.NOT_STATE, root.tag
+        if variable_key := root.get("system_variable_key"):
+            if variable_key in LD_CLSID_SYSTEM_VARIABLES:
+                return NotificationOutcome.HANDLED, variable_key
+            return NotificationOutcome.UNKNOWN_SYSTEM_VARIABLE, variable_key
+        device_key = root.get("device_key", "")
+        if not PATTERN_DEVICE_KEY.fullmatch(device_key):
+            return NotificationOutcome.INVALID_DEVICE_KEY, root.get("clsid", "")
         if not any(
             device_key in coordinator.data
             for coordinator in self._entry.runtime_data.coordinators
         ):
-            _LOGGER.debug("State ignored (device %s unknown)", device_key)
-            self.notifications.record(
-                NotificationOutcome.UNKNOWN_DEVICE, device_key, xml_text
-            )
-            return
+            return NotificationOutcome.UNKNOWN_DEVICE, device_key
+        return NotificationOutcome.HANDLED, device_key
 
-        self.notifications.record(NotificationOutcome.HANDLED, device_key, xml_text)
-        if (refresher := self._refreshers.get(device_key)) is None:
-            refresher = self._refreshers[device_key] = Debouncer(
+    @callback
+    def _schedule_refresh(self, key: str) -> None:
+        """Read a device or a system variable again, now or after the cooldown."""
+        self._stale_keys.add(key)
+        if (refresher := self._refreshers.get(key)) is None:
+            refresher = self._refreshers[key] = Debouncer(
                 self._hass,
                 _LOGGER,
                 cooldown=REFRESH_COOLDOWN_S,
                 immediate=True,
-                function=partial(self._async_refresh_device, device_key),
+                function=partial(self._async_refresh, key),
             )
         refresher.async_schedule_call()
 
-    async def _async_refresh_device(self, device_key: str) -> None:
-        """Refresh the device snapshot on every coordinator that knows it."""
-        for coordinator in self._entry.runtime_data.coordinators:
-            if (
-                device_key in coordinator.data
-                and (
-                    updated := await coordinator.async_fetch_device_snapshot(device_key)
-                )
-                is not None
-            ):
-                coordinator.async_set_updated_data(
-                    {**coordinator.data, device_key: updated}
-                )
+    async def _async_refresh(self, key: str) -> None:
+        """Read a device or a system variable again wherever it is known.
+
+        A debouncer drops the calls received while its function runs for longer
+        than the cooldown: the state read may precede them, so ask again.
+        """
+        self._stale_keys.discard(key)
+        runtime = self._entry.runtime_data
+        if key in LD_CLSID_SYSTEM_VARIABLES:
+            await runtime.system_variables.async_refresh_variable(key)
+        for coordinator in runtime.coordinators:
+            if key in coordinator.data:
+                await coordinator.async_refresh_device(key)
+        if key in self._stale_keys:
+            self._refreshers[key].async_schedule_call()

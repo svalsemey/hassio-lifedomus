@@ -488,6 +488,14 @@
     }),
     'raw_unknown_device_states': dict({
     }),
+    'system_variables': dict({
+      'last_exception': None,
+      'last_update_success': True,
+      'values': dict({
+        'CLSID-SYSTEM-NB-OF-MIN-SINCE-START-UP': 12345,
+        'CLSID-SYSTEM-WEB': True,
+      }),
+    }),
     'unsupported_device_types': dict({
       'CLSID-DEVC-A-VE04': dict({
         'actions': list([
