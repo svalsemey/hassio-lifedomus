@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Bramka pod adresem {host} przedstawia inną tożsamość niż zapisana. Jeśli bramka została zresetowana, zaktualizowana lub wymieniona, zaakceptuj nową tożsamość w menu Ustawienia > System > Naprawy."
+    },
+    "setpoint_unknown": {
+      "message": "Nie można włączyć {entity}, ponieważ ostatnio ustawiona temperatura jest nieznana. Aby włączyć, ustaw temperaturę, na przykład w aplikacji Lifedomus."
     }
   },
   "entity": {

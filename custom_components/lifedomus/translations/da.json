@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Gatewayen på {host} præsenterer en anden identitet end den registrerede. Hvis gatewayen er blevet nulstillet, opdateret eller udskiftet, skal du acceptere den nye identitet under Indstillinger > System > Reparationer."
+    },
+    "setpoint_unknown": {
+      "message": "{entity} kan ikke tændes, fordi den senest indstillede temperatur er ukendt. Indstil en temperatur, f.eks. i Lifedomus-appen, for at tænde."
     }
   },
   "entity": {

@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Prehod na naslovu {host} predstavlja drugačno identiteto od shranjene. Če je bil prehod ponastavljen, posodobljen ali zamenjan, sprejmite novo identiteto v meniju Nastavitve > Sistem > Popravila."
+    },
+    "setpoint_unknown": {
+      "message": "Ni mogoče vklopiti {entity}, ker zadnja nastavljena temperatura ni znana. Za vklop nastavite temperaturo, na primer v aplikaciji Lifedomus."
     }
   },
   "entity": {

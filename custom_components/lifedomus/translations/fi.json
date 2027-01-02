@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Osoitteessa {host} oleva yhdyskäytävä esittää eri identiteetin kuin tallennettu. Jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu, hyväksy uusi identiteetti kohdassa Asetukset > Järjestelmä > Korjaukset."
+    },
+    "setpoint_unknown": {
+      "message": "Kohdetta {entity} ei voi kytkeä päälle, koska viimeksi asetettu lämpötila ei ole tiedossa. Kytke se päälle asettamalla lämpötila esimerkiksi Lifedomus-sovelluksessa."
     }
   },
   "entity": {

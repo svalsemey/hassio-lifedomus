@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Das Gateway unter {host} präsentiert eine andere Identität als die gespeicherte. Wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde, akzeptieren Sie die neue Identität unter Einstellungen > System > Reparaturen."
+    },
+    "setpoint_unknown": {
+      "message": "{entity} kann nicht eingeschaltet werden, weil die zuletzt eingestellte Temperatur unbekannt ist. Stellen Sie zum Einschalten eine Temperatur ein, zum Beispiel in der Lifedomus-App."
     }
   },
   "entity": {

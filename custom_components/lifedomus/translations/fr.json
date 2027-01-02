@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "La passerelle à l’adresse {host} présente une identité différente de celle enregistrée. Si elle a été réinitialisée, mise à jour ou remplacée, acceptez la nouvelle dans Paramètres > Système > Réparations."
+    },
+    "setpoint_unknown": {
+      "message": "Impossible d’allumer {entity}, car la dernière température réglée est inconnue. Réglez une température, par exemple dans l’application Lifedomus, pour l’allumer."
     }
   },
   "entity": {

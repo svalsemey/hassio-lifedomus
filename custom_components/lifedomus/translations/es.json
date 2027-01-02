@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "La pasarela en {host} presenta una identidad distinta de la registrada. Si la pasarela se ha restablecido, actualizado o sustituido, acepte la nueva identidad en Ajustes > Sistema > Reparaciones."
+    },
+    "setpoint_unknown": {
+      "message": "No se puede encender {entity} porque se desconoce la última temperatura ajustada. Ajuste una temperatura, por ejemplo en la aplicación Lifedomus, para encenderlo."
     }
   },
   "entity": {

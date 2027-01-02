@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Gatewayen på {host} presenterar en annan identitet än den registrerade. Om gatewayen har återställts, uppdaterats eller bytts ut godkänner du den nya identiteten under Inställningar > System > Reparationer."
+    },
+    "setpoint_unknown": {
+      "message": "{entity} kan inte slås på eftersom den senast inställda temperaturen är okänd. Ställ in en temperatur, till exempel i Lifedomus-appen, för att slå på."
     }
   },
   "entity": {

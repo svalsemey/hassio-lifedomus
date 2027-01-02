@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Il gateway all'indirizzo {host} presenta un'identità diversa da quella registrata. Se il gateway è stato reimpostato, aggiornato o sostituito, accetta la nuova identità in Impostazioni > Sistema > Riparazioni."
+    },
+    "setpoint_unknown": {
+      "message": "Impossibile accendere {entity} perché l'ultima temperatura impostata è sconosciuta. Imposta una temperatura, ad esempio nell'app Lifedomus, per accenderlo."
     }
   },
   "entity": {

@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "De gateway op {host} presenteert een andere identiteit dan de vastgelegde. Als de gateway is gereset, bijgewerkt of vervangen, accepteer dan de nieuwe identiteit in Instellingen > Systeem > Reparaties."
+    },
+    "setpoint_unknown": {
+      "message": "{entity} kan niet worden ingeschakeld omdat de laatst ingestelde temperatuur onbekend is. Stel een temperatuur in, bijvoorbeeld in de Lifedomus-app, om in te schakelen."
     }
   },
   "entity": {

@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "位于 {host} 的网关提供的身份与记录的不同。如果网关已被重置、更新或更换，请在 设置 > 系统 > 修复 中接受新身份。"
+    },
+    "setpoint_unknown": {
+      "message": "无法开启 {entity}，因为上次设置的温度未知。请设置温度（例如在 Lifedomus 应用中）以将其开启。"
     }
   },
   "entity": {

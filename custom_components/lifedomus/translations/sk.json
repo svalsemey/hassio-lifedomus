@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Brána na adrese {host} predkladá inú identitu, než aká je uložená. Ak bola brána resetovaná, aktualizovaná alebo vymenená, prijmite novú identitu v časti Nastavenia > Systém > Opravy."
+    },
+    "setpoint_unknown": {
+      "message": "Nemožno zapnúť {entity}, pretože posledná nastavená teplota nie je známa. Kúrenie zapnete nastavením teploty, napríklad v aplikácii Lifedomus."
     }
   },
   "entity": {

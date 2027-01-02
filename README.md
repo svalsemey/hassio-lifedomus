@@ -140,8 +140,11 @@ Do not add the new gateway as another entry: its site is already configured. If 
     - Direct setpoint: `CLSID-ACTION-VALUE` on `…-VA-GENERALCONST`, limits read from the action descriptor (step: 0.5°C)
     - 6-position presets (`…-VA-SETPOINT-6POS`): Away / Comfort / Eco; STOP translates to HVAC OFF
     - Heat mode presets (`…-VA-HEATMODE`, KNX room thermostats): Away (frost) / Home (reduced) / Eco / Comfort; no off position
-    - On/off switch (`CLSID-DEVC-PROP-THERMOSTAT-REGULATION-SW` on virtual thermostats, `…-ENVIRONMENTTHERMOSTAT-STOP` on direct setpoint devices)
-  - HVAC OFF and `turn_on`/`turn_off` are only offered when the device can actually be switched off; otherwise the entity is heat-only
+    - On/off switch (`CLSID-DEVC-PROP-THERMOSTAT-REGULATION-SW`) on virtual thermostats, or off action only (`…-ENVIRONMENTTHERMOSTAT-STOP`) on direct setpoint devices
+  - HVAC OFF, `turn_on`/`turn_off` and the presets are only offered when the device gives the matching actions; a device that cannot be switched off is heat-only
+  - The state is unknown when a thermostat that can be switched off does not report whether it is on
+  - `climate.set_temperature` also applies its `hvac_mode`, if any
+  - A thermostat with neither an on action nor presets is turned on by sending its last temperature again. If this temperature is unknown, an error asks you to set one
   - On preset-based devices the reported setpoint is the one of the active preset and changes when the preset changes
   - Heat demand indicators (CLSID-DEVC-A-CC15) are not climate entities; see Binary Sensor
 

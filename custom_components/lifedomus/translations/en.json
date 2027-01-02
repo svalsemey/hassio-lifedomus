@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "The gateway at {host} presents another identity than the one recorded. If it was reset, updated or replaced, accept the new one in Settings > System > Repairs."
+    },
+    "setpoint_unknown": {
+      "message": "{entity} cannot be turned on because the last temperature set is unknown. Set a temperature, for example in the Lifedomus app, to turn it on."
     }
   },
   "entity": {
