@@ -152,8 +152,9 @@ Do not add the new gateway as another entry: its site is already configured. If 
 - Light
   - RGBWW LED strips: switch on `CLSID-DEVC-PROP-LEDRGB-SW`, per-channel levels (R/G/B/CW/WW) via `CLSID-ACTION-VALUE` on `CLSID-DEVC-PROP-LEDRGB-VA-*`
     - The warm-white channel is never written at 0 (floored to 1): the gateway treats a zero warm-white level as a switch-off command, which saturated colours from the Home Assistant colour picker would otherwise trigger
+    - A strip that is off keeps its last known colour, and setting only a brightness lights it with this colour. If Home Assistant restarts while the strip is off, the warm white of this colour is lost
   - Dimmable: value action on `CLSID-DEVC-PROP-DIMMER-VA-POS`
-  - On/off: TOR switch on `CLSID-DEVC-PROP-TOR-SW`
+  - On/off: TOR switch on `CLSID-DEVC-PROP-TOR-SW`, including the generic toggle devices (CLSID-DEVC-A-EC10)
   - When the gateway reports no power state, the light state is unknown and both turn on and turn off controls are offered
 
 - Sensor
@@ -352,7 +353,7 @@ actions:
 - Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023. The host key presented on the first connection is recorded and required afterwards; another key is refused, and the connection is retried until the recorded key is back or the new one is accepted.
 - Opens a direct TCP channel to `ld-remote:8090` and consumes XML notifications.
 - Refreshes the device or system variable named by each notification, whatever the state that changed.
-- A device is refreshed at its first notification; the notifications that follow within 0.4 seconds, or while the gateway answers, are merged into a single later refresh, so the final state of a burst is always read.
+- A device is refreshed at its first notification, or after the command Home Assistant is sending to it; the notifications that follow within 0.4 seconds, or while the gateway answers, are merged into a single later refresh, so the final state of a burst is always read.
 
 ## Known limitations
 

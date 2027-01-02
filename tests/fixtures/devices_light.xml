@@ -84,4 +84,19 @@
       <action><prop_clsid>CLSID-DEVC-PROP-LEDRGB-VA-WW</prop_clsid><action_clsid>CLSID-ACTION-VALUE</action_clsid></action>
     </actions>
   </device>
+  <device>
+    <device_key>DEVC_00000000000000000000000000000000406</device_key>
+    <device_clsid>CLSID-DEVC-A-EC10</device_clsid>
+    <room_label>Terrace</room_label>
+    <category_clsid>CLSID-DEVC-A-EC</category_clsid>
+    <label>Terrace</label>
+    <states>
+      <state><state_clsid>CLSID-STATE-OPENED</state_clsid><type>BOOLEAN</type><values><value><index>0</index><value>true</value><description></description></value></values></state>
+    </states>
+    <actions>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-ON</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-OFF</action_clsid></action>
+      <action><prop_clsid>CLSID-DEVC-PROP-TOR-SW</prop_clsid><action_clsid>CLSID-ACTION-TOGGLE</action_clsid></action>
+    </actions>
+  </device>
 </return>

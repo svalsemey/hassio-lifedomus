@@ -81,6 +81,17 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
         confirmed snapshot is restored and the error is surfaced to the caller.
         """
         try:
+            await self._async_send_action(prop_clsid, action_clsid, descriptor)
+        except HomeAssistantError:
+            self._applied_device = None
+            self._handle_coordinator_update()
+            raise
+
+    async def _async_send_action(
+        self, prop_clsid: str, action_clsid: str, descriptor: str | None = None
+    ) -> None:
+        """Send a device action, leaving the published state to the caller."""
+        try:
             with self.coordinator.async_command(self._device_key):
                 await self.coordinator.api.async_execute_one_action(
                     target_key=self._device_key,
@@ -89,8 +100,6 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
                     descriptor=descriptor,
                 )
         except LifedomusApiError as err:
-            self._applied_device = None
-            self._handle_coordinator_update()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="action_failed",

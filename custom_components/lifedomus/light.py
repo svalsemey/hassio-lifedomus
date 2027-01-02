@@ -9,16 +9,19 @@ three device kinds based on their available actions:
 
 Behavior when state is missing:
  - If no <value> exists in <states>, the entity remains available but its state is
-   unknown (is_on=None, assumed_state=True; brightness and color stay None).
+   unknown (is_on=None, assumed_state=True; brightness and color keep their last
+   known value, if any).
 """
 
-from contextlib import suppress
+from collections.abc import Generator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from typing import Any, Final, override
 from xml.etree.ElementTree import Element
 
 from homeassistant.components.light import ColorMode, LightEntity, LightServiceArgument
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import LifedomusApi, build_action_descriptor
@@ -57,9 +60,12 @@ PARALLEL_UPDATES = 1
 # Raw RGBWW channel levels ordered as the HA rgbww_color tuple (R, G, B, CW, WW).
 RgbwwColor = tuple[int, int, int, int, int]
 
+# On/off state of the generic toggle devices (true = on, false = off).
+_LD_STATE_OPENED: Final = "CLSID-STATE-OPENED"
+
 # CLSIDs with a binary on/off state (true/false); LED strips report CLSID-STATE-LED.
 LIGHTS_ONOFF: Final[frozenset[str]] = frozenset(
-    {LD_STATE_LED, LD_STATE_LIGHT, LD_STATE_SOCKET}
+    {LD_STATE_LED, LD_STATE_LIGHT, LD_STATE_SOCKET, _LD_STATE_OPENED}
 )
 
 # LED channel state CLSIDs, ordered as the HA rgbww_color tuple.
@@ -80,7 +86,8 @@ RGBWW_CHANNEL_PROPS: Final[tuple[str, str, str, str, str]] = (
     LD_PROP_LEDRGB_VA_WW,
 )
 
-# Neutral color used when a channel command must be built without any known color.
+# Neutral color lit by a brightness set alone when the known color is missing or
+# black.
 RGBWW_FALLBACK_COLOR: Final[RgbwwColor] = (255, 255, 255, 255, 255)
 
 # Minimum raw warm-white level written to the strip. The gateway treats a zero
@@ -96,6 +103,16 @@ def _scale_rgbww(color: RgbwwColor, numerator: int, denominator: int) -> RgbwwCo
         min(255, max(0, round(channel * numerator / denominator))) for channel in color
     )
     return (red, green, blue, cold_white, warm_white)
+
+
+def _channel_levels(color: RgbwwColor, brightness: int) -> RgbwwColor:
+    """Return the raw levels written to the strip for a color and a brightness.
+
+    The warm-white level is floored after brightness scaling, which would bring
+    it back to zero.
+    """
+    red, green, blue, cold_white, warm_white = _scale_rgbww(color, brightness, 255)
+    return (red, green, blue, cold_white, max(RGBWW_WARM_WHITE_MIN, warm_white))
 
 
 @dataclass(slots=True)
@@ -133,7 +150,8 @@ def _parse_light_states(
 
     The boolean on/off state accepts several CLSID aliases (light, socket, LED).
     Dimmers additionally report a 0-100 position percentage, while LED strips
-    report one raw 0-255 level per RGBWW channel.
+    report one raw 0-255 level per RGBWW channel. A channel the strip reports
+    without a level makes its color unknown; one it does not report is not lit.
     """
     states_el = dev_el.find("./states")
     if states_el is None or states_el.find(".//value") is None:
@@ -141,15 +159,12 @@ def _parse_light_states(
 
     bool_state: bool | None = None
     pct: int | None = None
-    channels: dict[str, int] = {}
+    channels = dict.fromkeys(RGBWW_CHANNEL_STATES, 0)
+    unknown_channel = False
 
     for st_el in states_el.findall("./state"):
         state_clsid = api.txt("state_clsid", st_el)
-        val_txt_raw = api.txt_path(st_el, "./values/value/value")
-        val_txt = val_txt_raw.lower() if val_txt_raw else None
-        if not val_txt:
-            continue
-
+        val_txt = (api.txt_path(st_el, "./values/value/value") or "").lower()
         if (
             bool_state is None
             and state_clsid in LIGHTS_ONOFF
@@ -159,18 +174,17 @@ def _parse_light_states(
         elif is_dimmer and pct is None and state_clsid == LD_STATE_POSITION_PERCENTAGE:
             with suppress(ValueError):
                 pct = max(0, min(100, int(val_txt)))
-        elif is_rgb and state_clsid in RGBWW_CHANNEL_STATES:
-            with suppress(ValueError):
+        elif is_rgb and state_clsid in channels:
+            try:
                 channels[state_clsid] = max(0, min(255, int(val_txt)))
+            except ValueError:
+                unknown_channel = True
 
     if is_rgb:
-        rgbww: RgbwwColor | None = None
-        if channels:
-            red, green, blue, cold_white, warm_white = (
-                channels.get(clsid, 0) for clsid in RGBWW_CHANNEL_STATES
-            )
-            rgbww = (red, green, blue, cold_white, warm_white)
-        return bool_state, None, rgbww
+        if unknown_channel:
+            return bool_state, None, None
+        red, green, blue, cold_white, warm_white = channels.values()
+        return bool_state, None, (red, green, blue, cold_white, warm_white)
 
     if is_dimmer:
         is_on = bool_state
@@ -228,23 +242,52 @@ class _LdBaseLight(LifedomusEntity[LdLightDevice], LightEntity):
         self._attr_is_on = device.is_on
         self._attr_assumed_state = device.is_on is None
 
-    def _write_optimistic_power(self, is_on: bool) -> None:
-        """Publish an optimistic on/off state."""
-        self._attr_is_on = is_on
-        self._attr_assumed_state = False
+    @contextmanager
+    def _optimistic_state(
+        self,
+        is_on: bool,
+        brightness: int | None = None,
+        color: RgbwwColor | None = None,
+    ) -> Generator[None]:
+        """Publish the state set by a command, and the known one again if it fails.
+
+        The last snapshot may not hold the known state: it is older than the last
+        command until the next refresh, and a light that is off may not report its
+        level.
+        """
+        known_state = (
+            self._attr_is_on,
+            self._attr_assumed_state,
+            self._attr_brightness,
+            self._attr_rgbww_color,
+        )
+        self._attr_is_on, self._attr_assumed_state = is_on, False
+        if brightness is not None:
+            self._attr_brightness, self._attr_rgbww_color = brightness, color
         self.async_write_ha_state()
+        try:
+            yield
+        except HomeAssistantError:
+            (
+                self._attr_is_on,
+                self._attr_assumed_state,
+                self._attr_brightness,
+                self._attr_rgbww_color,
+            ) = known_state
+            self.async_write_ha_state()
+            raise
 
     @override
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn on the light through its switch property."""
-        self._write_optimistic_power(True)
-        await self._async_execute_action(self._switch_prop_clsid, LD_ACTION_ON)
+        with self._optimistic_state(True):
+            await self._async_send_action(self._switch_prop_clsid, LD_ACTION_ON)
 
     @override
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Turn off the light through its switch property."""
-        self._write_optimistic_power(False)
-        await self._async_execute_action(self._switch_prop_clsid, LD_ACTION_OFF)
+        with self._optimistic_state(False):
+            await self._async_send_action(self._switch_prop_clsid, LD_ACTION_OFF)
 
 
 class LifedomusTorLight(_LdBaseLight):
@@ -264,13 +307,14 @@ class LifedomusDimmerLight(_LdBaseLight):
 
     @override
     def _apply_device_snapshot(self, device: LdLightDevice) -> None:
-        """Apply snapshot, including brightness mapping for dimmers."""
+        """Apply snapshot, including brightness mapping for dimmers.
+
+        The last level is kept while the dimmer is off or does not report any:
+        it is the best known one when the dimmer is switched on again.
+        """
         super()._apply_device_snapshot(device)
-        self._attr_brightness = (
-            None
-            if device.brightness_pct is None
-            else round(device.brightness_pct * 255 / 100)
-        )
+        if device.brightness_pct:
+            self._attr_brightness = round(device.brightness_pct * 255 / 100)
 
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -279,22 +323,15 @@ class LifedomusDimmerLight(_LdBaseLight):
             await super().async_turn_on()
             return
 
-        percentage = round(kwargs[LightServiceArgument.BRIGHTNESS] * 100 / 255)
+        # The lowest brightness rounds to zero, which would switch the dimmer off.
+        percentage = max(1, round(kwargs[LightServiceArgument.BRIGHTNESS] * 100 / 255))
 
-        self._attr_brightness = round(percentage * 255 / 100)
-        self._write_optimistic_power(percentage > 0)
-
-        await self._async_execute_action(
-            LD_PROP_DIMMER_VA_POS,
-            LD_ACTION_VALUE,
-            build_action_descriptor({"percentage": percentage}),
-        )
-
-    @override
-    async def async_turn_off(self, **_kwargs: Any) -> None:
-        """Turn off the dimmer."""
-        self._attr_brightness = 0
-        await super().async_turn_off()
+        with self._optimistic_state(True, round(percentage * 255 / 100)):
+            await self._async_send_action(
+                LD_PROP_DIMMER_VA_POS,
+                LD_ACTION_VALUE,
+                build_action_descriptor({"percentage": percentage}),
+            )
 
 
 class LifedomusRgbLight(_LdBaseLight):
@@ -312,33 +349,31 @@ class LifedomusRgbLight(_LdBaseLight):
         brightness. Brightness is therefore derived from the brightest channel
         and rgbww_color holds the channel ratios rescaled to full range, so the
         Home Assistant brightness slider and color picker stay independent.
+
+        The known color and brightness are kept when the levels are those written
+        for them, which rounding at low brightness would otherwise alter. This
+        also holds without the warm white: the gateway clears it when the strip is
+        switched off, and sets it again shortly after the strip is switched on.
         """
         super()._apply_device_snapshot(device)
-        if device.rgbww is None:
-            self._attr_brightness = None
-            self._attr_rgbww_color = None
+        raw = device.rgbww
+        if raw is None or not any(raw):
             return
-
-        raw_max = max(device.rgbww)
-        self._attr_brightness = raw_max
-        self._attr_rgbww_color = (
-            _scale_rgbww(device.rgbww, 255, raw_max) if raw_max else device.rgbww
-        )
+        color, brightness = self._attr_rgbww_color, self._attr_brightness
+        if color is not None and brightness is not None:
+            written = _channel_levels(color, brightness)
+            if raw in (written, (*written[:-1], 0)):
+                return
+        if raw[-1] <= RGBWW_WARM_WHITE_MIN and any(raw[:-1]):
+            # Written to keep the strip on, it is not part of the color.
+            raw = (*raw[:-1], 0)
+        self._attr_brightness = max(raw)
+        self._attr_rgbww_color = _scale_rgbww(raw, 255, self._attr_brightness)
 
     async def _async_write_channels(self, raw: RgbwwColor) -> None:
-        """Write one raw 0-255 level per LED channel through VALUE actions.
-
-        The warm-white level is floored to RGBWW_WARM_WHITE_MIN after brightness
-        scaling, because the gateway interprets a zero warm-white level as a
-        switch-off command regardless of the other channels.
-        """
-        red, green, blue, cold_white, warm_white = raw
-        for prop_clsid, level in zip(
-            RGBWW_CHANNEL_PROPS,
-            (red, green, blue, cold_white, max(RGBWW_WARM_WHITE_MIN, warm_white)),
-            strict=True,
-        ):
-            await self._async_execute_action(
+        """Write one raw 0-255 level per LED channel through VALUE actions."""
+        for prop_clsid, level in zip(RGBWW_CHANNEL_PROPS, raw, strict=True):
+            await self._async_send_action(
                 prop_clsid,
                 LD_ACTION_VALUE,
                 build_action_descriptor({"color": level}),
@@ -353,9 +388,9 @@ class LifedomusRgbLight(_LdBaseLight):
         by the requested (or current) brightness, then written channel by
         channel. The switch-on action is sent first when the strip is not known
         to be on; the gateway forces the warm-white channel on switch-on, which
-        the subsequent channel writes deterministically override. The warm-white
-        level is never written at zero since the gateway would switch the strip
-        off (see _async_write_channels).
+        the subsequent channel writes override. The warm-white level is never
+        written at zero since the gateway would switch the strip off (see
+        RGBWW_WARM_WHITE_MIN).
         """
         rgbww: RgbwwColor | None = kwargs.get(LightServiceArgument.RGBWW_COLOR)
         brightness: int | None = kwargs.get(LightServiceArgument.BRIGHTNESS)
@@ -365,18 +400,24 @@ class LifedomusRgbLight(_LdBaseLight):
             return
 
         color: RgbwwColor = rgbww or self._attr_rgbww_color or RGBWW_FALLBACK_COLOR
+        if rgbww is None and not any(color):
+            # No brightness lights a black color.
+            color = RGBWW_FALLBACK_COLOR
         if brightness is None:
             brightness = self._attr_brightness or 255
+        if level := max(color):
+            # As in the snapshots, the brightness is the one of the brightest channel.
+            color = _scale_rgbww(color, 255, level)
+            brightness = max(1, round(brightness * level / 255))
 
         needs_switch_on = self._attr_is_on is not True
 
-        self._attr_brightness = brightness
-        self._attr_rgbww_color = color
-        self._write_optimistic_power(True)
-
-        if needs_switch_on:
-            await self._async_execute_action(self._switch_prop_clsid, LD_ACTION_ON)
-        await self._async_write_channels(_scale_rgbww(color, brightness, 255))
+        # The gateway announces each channel written. The coordinator does not read
+        # the strip halfway as long as the actions follow one another without pause.
+        with self._optimistic_state(True, brightness, color):
+            if needs_switch_on:
+                await self._async_send_action(self._switch_prop_clsid, LD_ACTION_ON)
+            await self._async_write_channels(_channel_levels(color, brightness))
 
 
 def _light_entity_class(device: LdLightDevice) -> type[_LdBaseLight]:

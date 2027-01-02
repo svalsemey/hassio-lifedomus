@@ -39,8 +39,15 @@ from pytest_homeassistant.common import (
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 from pytest_homeassistant.typing import ClientSessionGenerator
 
+from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_OFF, STATE_ON, Platform
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    SERVICE_TURN_ON,
+    STATE_OFF,
+    STATE_ON,
+    Platform,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
@@ -54,6 +61,7 @@ from .conftest import (
 )
 
 DEVICE_STATE = "Mobile/GetDeviceState"
+ACTION = "CoreServices/ExecuteOneAction"
 LAUNDRY = "DEVC_00000000000000000000000000000000401"
 GARDEN = "DEVC_00000000000000000000000000000000402"
 KITCHEN = "DEVC_00000000000000000000000000000000403"
@@ -208,6 +216,16 @@ def _light_polls(gateway: FakeGateway) -> int:
     return sum(
         LdDeviceCategory.ACTUATOR_LIGHT in request
         for request in gateway.requests("Mobile/GetDevicesFromCatg")
+    )
+
+
+async def _async_turn_on_laundry(hass: HomeAssistant) -> None:
+    """Turn on the laundry light."""
+    await hass.services.async_call(
+        LIGHT_DOMAIN,
+        SERVICE_TURN_ON,
+        {ATTR_ENTITY_ID: "light.laundry_laundry"},
+        blocking=True,
     )
 
 
@@ -397,6 +415,97 @@ async def test_notification_during_slow_refresh(
 
     await _async_cooldown(hass, freezer)
     assert len(gateway.requests(endpoint)) == reads + 2
+
+
+@pytest.mark.parametrize("iterations", range(4))
+async def test_cooldown_over_with_refresh(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    iterations: int,
+) -> None:
+    """Test that a notification is not lost when the cooldown ends with the refresh.
+
+    The cooldown started by the notification ends this number of iterations of the
+    event loop after the answer of the gateway.
+    """
+    gateway.set(DEVICE_STATE, await async_load_fixture(hass, "devices_light.xml"))
+    gate = gateway.hold(DEVICE_STATE)
+    ssh.channel.feed(_state(LAUNDRY))
+    await gate.reached.wait()
+    ssh.channel.feed(_state(LAUNDRY))
+    await ssh.channel.processed()
+    # The next cooldown is longer, for the simulated time to end only this one.
+    init_integration.runtime_data.monitor._refreshers[LAUNDRY].cooldown *= 10
+
+    gate.set()
+    for _ in range(iterations):
+        await asyncio.sleep(0)
+    freezer.tick(timedelta(seconds=REFRESH_COOLDOWN_S))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=REFRESH_COOLDOWN_S * 10))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert _refreshed(gateway) == [LAUNDRY, LAUNDRY]
+
+
+async def test_notification_during_command(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a device notified during a command is read once, at its end."""
+    gateway.set(DEVICE_STATE, await async_load_fixture(hass, "devices_light.xml"))
+    gate = gateway.hold(ACTION)
+    command = hass.async_create_task(_async_turn_on_laundry(hass))
+    await gate.reached.wait()
+
+    ssh.channel.feed(_state(LAUNDRY))
+    await ssh.channel.processed()
+    for _ in range(3):
+        freezer.tick(timedelta(seconds=REFRESH_COOLDOWN_S))
+        async_fire_time_changed(hass)
+        await asyncio.sleep(0)
+    assert _refreshed(gateway) == []
+
+    gate.set()
+    await command
+    for _ in range(3):
+        await _async_cooldown(hass, freezer)
+
+    assert _refreshed(gateway) == [LAUNDRY]
+
+
+async def test_commands_during_slow_refresh(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    ssh: FakeSSH,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that a device read before the end of commands is read again, once."""
+    gateway.set(DEVICE_STATE, await async_load_fixture(hass, "devices_light.xml"))
+    gate = gateway.hold(DEVICE_STATE)
+    ssh.channel.feed(_state(LAUNDRY))
+    await gate.reached.wait()
+    for _ in range(3):
+        await _async_turn_on_laundry(hass)
+        freezer.tick(timedelta(seconds=REFRESH_COOLDOWN_S))
+        async_fire_time_changed(hass)
+    assert _refreshed(gateway) == [LAUNDRY]
+
+    gate.set()
+    await hass.async_block_till_done()
+    for _ in range(3):
+        await _async_cooldown(hass, freezer)
+
+    assert _refreshed(gateway) == [LAUNDRY, LAUNDRY]
 
 
 async def test_notifications_keep_polling(
@@ -968,14 +1077,16 @@ async def test_unload(
 ) -> None:
     """Test that unloading the entry closes the tunnel and drops pending refreshes.
 
-    Another refresh is running, with a notification received meanwhile.
+    Another refresh is running, with a command and a notification received
+    meanwhile.
     """
-    ssh.channel.feed(_state(LAUNDRY), _state(LAUNDRY))
+    ssh.channel.feed(_state(STUDIO), _state(STUDIO))
     await hass.async_block_till_done()
     gate = gateway.hold(DEVICE_STATE)
-    ssh.channel.feed(_state(STUDIO))
+    ssh.channel.feed(_state(LAUNDRY))
     await gate.reached.wait()
-    ssh.channel.feed(_state(STUDIO))
+    await _async_turn_on_laundry(hass)
+    ssh.channel.feed(_state(LAUNDRY))
     await ssh.channel.processed()
 
     assert await hass.config_entries.async_unload(init_integration.entry_id)
@@ -985,5 +1096,5 @@ async def test_unload(
 
     assert init_integration.state is ConfigEntryState.NOT_LOADED
     assert ssh.connections[0].closed
-    assert _refreshed(gateway) == [LAUNDRY, STUDIO]
+    assert _refreshed(gateway) == [STUDIO, LAUNDRY]
     assert "Unexpected exception" not in caplog.text
