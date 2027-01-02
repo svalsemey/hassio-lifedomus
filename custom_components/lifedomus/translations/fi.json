@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Määritä yhdyskäytävä uudelleen",
-        "description": "Anna yhdyskäytävän nykyinen isäntä (IP-osoite tai isäntänimi). Hälytyskoodi voidaan tarkistaa seuraavassa vaiheessa.",
+        "description": "Anna yhdyskäytävän nykyinen isäntä (IP-osoite tai isäntänimi). Hälytyskoodi voidaan tarkistaa sen jälkeen.",
         "data": {
           "host": "Isäntä"
         },
         "data_description": {
-          "host": "Uusi IP-osoite tai isäntänimi; sen on johdettava samaan yhdyskäytävään ja sivustoon."
+          "host": "Jos yhdyskäytävä on vaihdettu, palauta ensin varmuuskopiosi uuteen yhdyskäytävään."
         }
+      },
+      "identity": {
+        "title": "Yhdyskäytävä on muuttunut",
+        "description": "Osoitteessa {host} oleva yhdyskäytävä ei esitä tälle tietueelle tallennettua identiteettiä. Salasanasi lähetetään yhdyskäytävälle vain, jos jatkat.\n\nJatka vain, jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu. Muussa tapauksessa sulje tämä ikkuna ja tarkista isäntä.\n\n- Varmenne: `{certificate}`\n- SSH-avain: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Virheellinen todennus.",
       "no_site_configured": "Tässä yhdyskäytävässä ei ole määritetty sivustoa.",
       "invalid_response": "Yhdyskäytävä vastasi pyyntöön {request} vastauksella, jota integraatio ei osaa lukea.",
-      "request_timeout": "Yhdyskäytävä hyväksyi yhteyden, mutta ei vastannut pyyntöön {request} {timeout} sekunnin kuluessa."
+      "request_timeout": "Yhdyskäytävä hyväksyi yhteyden, mutta ei vastannut pyyntöön {request} {timeout} sekunnin kuluessa.",
+      "identity_changed": "Osoitteessa {host} oleva yhdyskäytävä esittää eri identiteetin kuin tallennettu. Jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu, hyväksy uusi identiteetti kohdassa Asetukset > Järjestelmä > Korjaukset."
     },
     "abort": {
-      "already_configured": "Tämä sivusto on jo määritetty.",
+      "already_configured": "Tämä sivusto on jo määritetty. Jos sen yhdyskäytävä on vaihdettu, määritä sen sijaan olemassa oleva tietue uudelleen.",
       "already_in_progress": "Tämän yhdyskäytävän määritys on jo käynnissä.",
       "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui.",
       "no_user_configured": "Tälle sivustolle ei ole määritetty käyttäjää.",
       "reauth_successful": "Uudelleentodennus valmis.",
       "reconfigure_successful": "Uudelleenkonfigurointi valmis. Tietue päivitettiin.",
-      "unique_id_mismatch": "Isäntä ei johda tämän tietueen yhdyskäytävään ja sivustoon."
+      "site_in_use": "Toinen tietue käyttää jo tätä sivustoa uudessa yhdyskäytävässä.\n\nPoista kyseinen toinen tietue ja määritä sitten tämä tietue uudelleen.",
+      "unique_id_mismatch": "Tämän isännän yhdyskäytävä ei sisällä tämän tietueen sivustoa ja käyttäjää.\n\nTarkista isäntä. Jos yhdyskäytävä on vaihdettu, palauta ensin varmuuskopiosi uuteen yhdyskäytävään.\n\nJos sinulla ei ole varmuuskopiota tai jos käyttäjä on poistettu, poista tämä tietue ja lisää yhdyskäytävä uudelleen."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Toiminnon {action} suorittaminen kohteessa {entity} epäonnistui: {error}"
     },
     "identity_changed": {
-      "message": "Osoitteessa {host} oleva yhdyskäytävä esittää eri identiteetin kuin tallennettu. Hyväksy se korjauksesta, joka näkyy kohdassa Asetukset → Järjestelmä → Korjaukset."
+      "message": "Osoitteessa {host} oleva yhdyskäytävä esittää eri identiteetin kuin tallennettu. Jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu, hyväksy uusi identiteetti kohdassa Asetukset > Järjestelmä > Korjaukset."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Hyväksy yhdyskäytävän uusi identiteetti",
-            "description": "Osoitteessa {host} oleva yhdyskäytävä ei enää esitä tälle merkinnälle tallennettua varmennetta tai SSH-isäntäavainta. Home Assistant lopetti viestinnän sen kanssa, jotta salasanasi ja hälytyskoodisi eivät päädy toiselle laitteelle.\n\nTämä on odotettavaa yhdyskäytävän nollauksen, laiteohjelmistopäivityksen tai vaihdon jälkeen. Muussa tapauksessa jokin toinen verkkosi laite saattaa esiintyä yhdyskäytävänä.\n\nYhdyskäytävän nyt esittämä identiteetti:\n- Varmenteen SHA-256-sormenjälki: `{certificate}`\n- SSH-isäntäavaimen sormenjälki: `{ssh_host_key}`\n\n1. Varmista, että yhdyskäytävä on äskettäin nollattu, päivitetty tai vaihdettu.\n2. Vahvista tallentaaksesi tämän identiteetin.\n\nMerkintä ladataan sen jälkeen uudelleen ja viestintä jatkuu. Jos yhdyskäytävää ei ole muutettu, sulje tämä ikkuna ja etsi sen sijaan tuntemattomia laitteita verkostasi."
+            "description": "Osoitteessa {host} oleva yhdyskäytävä ei esitä sille tallennettua identiteettiä. Home Assistant lopetti viestinnän sen kanssa, jotta salasanasi ja hälytyskoodisi eivät päädy toiselle laitteelle.\n\nHyväksy uusi identiteetti vain, jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu. Muussa tapauksessa sulje tämä ikkuna ja etsi tuntemattomia laitteita verkostasi.\n\n- Varmenne: `{certificate}`\n- SSH-avain: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui. Varmista, että se on päällä ja tavoitettavissa, ja yritä uudelleen.",
+          "other_installation": "Tämä yhdyskäytävä ei sisällä tämän tietueen sivustoa ja käyttäjää.\n\nJos se korvaa oman yhdyskäytäväsi, palauta varmuuskopiosi tähän yhdyskäytävään ja yritä sitten uudelleen. Jos sinulla ei ole varmuuskopiota, poista tämä tietue ja lisää yhdyskäytävä uudelleen.\n\nMuussa tapauksessa älä muuta tätä yhdyskäytävää, vaan määritä tämä tietue uudelleen oman yhdyskäytäväsi osoitteella."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Lifedomus-yhdyskäytävän {name} reaaliaikaiset päivitykset ovat pysähtyneet",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Hyväksy yhdyskäytävän uusi SSH-avain",
+            "description": "Osoitteessa {host} oleva yhdyskäytävä ei esitä sille tallennettua SSH-avainta. Home Assistant pysäytti reaaliaikaiset päivitykset: laitteesi toimivat edelleen, mutta niiden tilat luetaan vain kerran minuutissa.\n\nHyväksy uusi avain vain, jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu. Muussa tapauksessa sulje tämä ikkuna ja etsi tuntemattomia laitteita verkostasi.\n\n- SSH-avain: `{ssh_host_key}`"
           }
         },
         "abort": {

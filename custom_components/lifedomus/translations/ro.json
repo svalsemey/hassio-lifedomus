@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Reconfigurați gateway-ul",
-        "description": "Introduceți gazda curentă (adresa IP sau numele) gateway-ului. Codul de alarmă poate fi revizuit în pasul următor.",
+        "description": "Introduceți gazda curentă (adresa IP sau numele) gateway-ului. Codul de alarmă poate fi revizuit după aceea.",
         "data": {
           "host": "Gazdă"
         },
         "data_description": {
-          "host": "Noua adresă IP sau noul nume de gazdă; trebuie să ducă la același gateway și la același site."
+          "host": "Dacă gateway-ul a fost înlocuit, restaurați mai întâi copia dvs. de rezervă pe cel nou."
         }
+      },
+      "identity": {
+        "title": "Gateway-ul s-a schimbat",
+        "description": "Gateway-ul de la {host} nu prezintă identitatea înregistrată pentru această intrare. Parola dvs. este trimisă gateway-ului numai dacă continuați.\n\nContinuați numai dacă gateway-ul a fost resetat, actualizat sau înlocuit. În caz contrar, închideți această fereastră și verificați gazda.\n\n- Certificat: `{certificate}`\n- Cheie SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Autentificare invalidă.",
       "no_site_configured": "Niciun site configurat pe acest gateway.",
       "invalid_response": "Gateway-ul a răspuns la cererea {request} cu un răspuns pe care integrarea nu îl poate citi.",
-      "request_timeout": "Gateway-ul a acceptat conexiunea, dar nu a răspuns la cererea {request} în {timeout} secunde."
+      "request_timeout": "Gateway-ul a acceptat conexiunea, dar nu a răspuns la cererea {request} în {timeout} secunde.",
+      "identity_changed": "Gateway-ul de la {host} prezintă o altă identitate decât cea înregistrată. Dacă gateway-ul a fost resetat, actualizat sau înlocuit, acceptați noua identitate în Setări > Sistem > Reparații."
     },
     "abort": {
-      "already_configured": "Acest site este deja configurat.",
+      "already_configured": "Acest site este deja configurat. Dacă gateway-ul său a fost înlocuit, reconfigurați în schimb intrarea existentă.",
       "already_in_progress": "O configurare a acestui gateway este deja în curs.",
       "cannot_connect": "Conectarea la gateway a eșuat.",
       "no_user_configured": "Niciun utilizator configurat pentru acest site.",
       "reauth_successful": "Reautentificare finalizată.",
       "reconfigure_successful": "Reconfigurare finalizată. Intrarea a fost actualizată.",
-      "unique_id_mismatch": "Gazda nu duce la gateway-ul și site-ul acestei intrări."
+      "site_in_use": "O altă intrare utilizează deja acest site pe noul gateway.\n\nȘtergeți cealaltă intrare, apoi reconfigurați-o din nou pe aceasta.",
+      "unique_id_mismatch": "Gateway-ul de la această gazdă nu conține site-ul și utilizatorul acestei intrări.\n\nVerificați gazda. Dacă gateway-ul a fost înlocuit, restaurați mai întâi copia dvs. de rezervă pe cel nou.\n\nDacă nu aveți o copie de rezervă sau dacă utilizatorul a fost șters, ștergeți această intrare și adăugați din nou gateway-ul."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Eșec la executarea {action} pe {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Gateway-ul de la {host} prezintă o altă identitate decât cea înregistrată. Acceptați-o din reparația afișată în Setări → Sistem → Reparații."
+      "message": "Gateway-ul de la {host} prezintă o altă identitate decât cea înregistrată. Dacă gateway-ul a fost resetat, actualizat sau înlocuit, acceptați noua identitate în Setări > Sistem > Reparații."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Acceptați noua identitate a gateway-ului",
-            "description": "Gateway-ul de la {host} nu mai prezintă certificatul sau cheia de gazdă SSH înregistrate pentru această intrare. Home Assistant a încetat să comunice cu el, astfel încât parola și codul de alarmă să nu poată ajunge la alt dispozitiv.\n\nAcest lucru este normal după o resetare, o actualizare de firmware sau o înlocuire a gateway-ului. În caz contrar, un alt dispozitiv din rețeaua dvs. s-ar putea da drept gateway.\n\nIdentitatea prezentată acum de gateway:\n- Amprenta SHA-256 a certificatului: `{certificate}`\n- Amprenta cheii de gazdă SSH: `{ssh_host_key}`\n\n1. Asigurați-vă că gateway-ul a fost resetat, actualizat sau înlocuit recent.\n2. Confirmați pentru a înregistra această identitate.\n\nIntrarea este apoi reîncărcată, iar comunicarea este reluată. Dacă gateway-ul nu a fost schimbat, închideți această fereastră și căutați în schimb dispozitive necunoscute în rețeaua dvs."
+            "description": "Gateway-ul de la {host} nu prezintă identitatea înregistrată pentru el. Home Assistant a încetat să comunice cu el, astfel încât parola și codul de alarmă să nu poată ajunge la alt dispozitiv.\n\nAcceptați noua identitate numai dacă gateway-ul a fost resetat, actualizat sau înlocuit. În caz contrar, închideți această fereastră și căutați dispozitive necunoscute în rețeaua dvs.\n\n- Certificat: `{certificate}`\n- Cheie SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Conectarea la gateway a eșuat. Asigurați-vă că este pornit și accesibil, apoi încercați din nou.",
+          "other_installation": "Acest gateway nu conține site-ul și utilizatorul acestei intrări.\n\nDacă acesta înlocuiește gateway-ul dvs., restaurați copia dvs. de rezervă pe acest gateway, apoi încercați din nou. Dacă nu aveți o copie de rezervă, ștergeți această intrare și adăugați din nou gateway-ul.\n\nÎn caz contrar, lăsați acest gateway așa cum este și reconfigurați această intrare cu adresa gateway-ului dvs."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Actualizările în timp real de la gateway-ul Lifedomus {name} s-au oprit",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Acceptați noua cheie SSH a gateway-ului",
+            "description": "Gateway-ul de la {host} nu prezintă cheia SSH înregistrată pentru el. Home Assistant a oprit actualizările în timp real: dispozitivele dvs. funcționează în continuare, dar stările lor sunt citite doar o dată pe minut.\n\nAcceptați noua cheie numai dacă gateway-ul a fost resetat, actualizat sau înlocuit. În caz contrar, închideți această fereastră și căutați dispozitive necunoscute în rețeaua dvs.\n\n- Cheie SSH: `{ssh_host_key}`"
           }
         },
         "abort": {

@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Ağ geçidini yeniden yapılandır",
-        "description": "Ağ geçidinin geçerli ana bilgisayarını (IP adresi veya ana bilgisayar adı) girin. Alarm kodu bir sonraki adımda gözden geçirilebilir.",
+        "description": "Ağ geçidinin geçerli ana bilgisayarını (IP adresi veya ana bilgisayar adı) girin. Ardından alarm kodu gözden geçirilebilir.",
         "data": {
           "host": "Ana bilgisayar"
         },
         "data_description": {
-          "host": "Yeni IP adresi veya ana bilgisayar adı; aynı ağ geçidine ve siteye ulaşmalıdır."
+          "host": "Ağ geçidi yenisiyle değiştirildiyse önce yedeğinizi yeni ağ geçidine geri yükleyin."
         }
+      },
+      "identity": {
+        "title": "Ağ geçidi değişti",
+        "description": "{host} adresindeki ağ geçidi bu girdi için kaydedilen kimliği sunmuyor. Parolanız bu ağ geçidine yalnızca devam ederseniz gönderilir.\n\nYalnızca ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse devam edin. Aksi takdirde bu pencereyi kapatın ve ana bilgisayarı kontrol edin.\n\n- Sertifika: `{certificate}`\n- SSH anahtarı: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Geçersiz kimlik doğrulama.",
       "no_site_configured": "Bu ağ geçidinde yapılandırılmış bir site yok.",
       "invalid_response": "Ağ geçidi {request} isteğine entegrasyonun okuyamadığı bir yanıt verdi.",
-      "request_timeout": "Ağ geçidi bağlantıyı kabul etti ancak {request} isteğini {timeout} saniye içinde yanıtlamadı."
+      "request_timeout": "Ağ geçidi bağlantıyı kabul etti ancak {request} isteğini {timeout} saniye içinde yanıtlamadı.",
+      "identity_changed": "{host} adresindeki ağ geçidi kaydedilenden farklı bir kimlik sunuyor. Ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse yeni kimliği Ayarlar > Sistem > Onarımlar bölümünde kabul edin."
     },
     "abort": {
-      "already_configured": "Bu site zaten yapılandırılmış.",
+      "already_configured": "Bu site zaten yapılandırılmış. Ağ geçidi yenisiyle değiştirildiyse bunun yerine mevcut girdiyi yeniden yapılandırın.",
       "already_in_progress": "Bu ağ geçidinin yapılandırması zaten devam ediyor.",
       "cannot_connect": "Ağ geçidine bağlanılamadı.",
       "no_user_configured": "Bu site için yapılandırılmış kullanıcı yok.",
       "reauth_successful": "Yeniden kimlik doğrulama tamamlandı.",
       "reconfigure_successful": "Yeniden yapılandırma tamamlandı. Girdi güncellendi.",
-      "unique_id_mismatch": "Ana bilgisayar bu girdinin ağ geçidine ve sitesine ulaşmıyor."
+      "site_in_use": "Yeni ağ geçidinde bu siteyi zaten başka bir girdi kullanıyor.\n\nDiğer girdiyi silin, ardından bu girdiyi yeniden yapılandırmayı tekrar deneyin.",
+      "unique_id_mismatch": "Bu ana bilgisayardaki ağ geçidi, bu girdinin sitesini ve kullanıcısını içermiyor.\n\nAna bilgisayarı kontrol edin. Ağ geçidi yenisiyle değiştirildiyse önce yedeğinizi yeni ağ geçidine geri yükleyin.\n\nYedeğiniz yoksa veya kullanıcı silindiyse bu girdiyi silin ve ağ geçidini yeniden ekleyin."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "{action} eylemi {entity} üzerinde gerçekleştirilemedi: {error}"
     },
     "identity_changed": {
-      "message": "{host} adresindeki ağ geçidi kaydedilenden farklı bir kimlik sunuyor. Ayarlar → Sistem → Onarımlar bölümünde gösterilen onarımdan kabul edin."
+      "message": "{host} adresindeki ağ geçidi kaydedilenden farklı bir kimlik sunuyor. Ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse yeni kimliği Ayarlar > Sistem > Onarımlar bölümünde kabul edin."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Ağ geçidinin yeni kimliğini kabul edin",
-            "description": "{host} adresindeki ağ geçidi artık bu kayıt için kaydedilen sertifikayı veya SSH ana bilgisayar anahtarını sunmuyor. Home Assistant, parolanızın ve alarm kodunuzun başka bir cihaza ulaşmaması için onunla iletişimi durdurdu.\n\nBu, ağ geçidinin sıfırlanmasından, ürün yazılımı güncellemesinden veya değiştirilmesinden sonra beklenen bir durumdur. Aksi takdirde ağınızdaki başka bir cihaz kendini ağ geçidi olarak tanıtıyor olabilir.\n\nAğ geçidinin şu anda sunduğu kimlik:\n- Sertifikanın SHA-256 parmak izi: `{certificate}`\n- SSH ana bilgisayar anahtarının parmak izi: `{ssh_host_key}`\n\n1. Ağ geçidinin yakın zamanda sıfırlandığından, güncellendiğinden veya değiştirildiğinden emin olun.\n2. Bu kimliği kaydetmek için onaylayın.\n\nArdından kayıt yeniden yüklenir ve iletişim devam eder. Ağ geçidi değiştirilmediyse bu pencereyi kapatın ve bunun yerine ağınızda bilinmeyen cihazlar arayın."
+            "description": "{host} adresindeki ağ geçidi kendisi için kaydedilen kimliği sunmuyor. Home Assistant, parolanızın ve alarm kodunuzun başka bir cihaza ulaşmaması için onunla iletişimi durdurdu.\n\nYeni kimliği yalnızca ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse kabul edin. Aksi takdirde bu pencereyi kapatın ve ağınızda bilinmeyen cihazlar arayın.\n\n- Sertifika: `{certificate}`\n- SSH anahtarı: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Ağ geçidine bağlanılamadı. Açık ve erişilebilir olduğundan emin olun, ardından tekrar deneyin.",
+          "other_installation": "Bu ağ geçidi, bu girdinin sitesini ve kullanıcısını içermiyor.\n\nBu ağ geçidi sizinkinin yerini alıyorsa yedeğinizi bu ağ geçidine geri yükleyin, ardından tekrar deneyin. Yedeğiniz yoksa bu girdiyi silin ve ağ geçidini yeniden ekleyin.\n\nAksi takdirde bu ağ geçidini olduğu gibi bırakın ve bu girdiyi kendi ağ geçidinizin adresiyle yeniden yapılandırın."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Lifedomus ağ geçidinden ({name}) gelen gerçek zamanlı güncellemeler durdu",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ağ geçidinin yeni SSH anahtarını kabul edin",
+            "description": "{host} adresindeki ağ geçidi kendisi için kaydedilen SSH anahtarını sunmuyor. Home Assistant gerçek zamanlı güncellemeleri durdurdu: cihazlarınız çalışmaya devam ediyor ancak durumları yalnızca dakikada bir okunuyor.\n\nYeni anahtarı yalnızca ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse kabul edin. Aksi takdirde bu pencereyi kapatın ve ağınızda bilinmeyen cihazlar arayın.\n\n- SSH anahtarı: `{ssh_host_key}`"
           }
         },
         "abort": {

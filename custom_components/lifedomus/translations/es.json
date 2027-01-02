@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Reconfigurar la pasarela",
-        "description": "Introduzca el host actual (dirección IP o nombre de host) de la pasarela. El código de alarma se podrá revisar en el siguiente paso.",
+        "description": "Introduzca el host actual (dirección IP o nombre de host) de la pasarela. El código de alarma se podrá revisar después.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "Nueva dirección IP o nombre de host; debe llevar a la misma pasarela y al mismo sitio."
+          "host": "Si la pasarela se ha sustituido, restaure primero su copia de seguridad en la nueva."
         }
+      },
+      "identity": {
+        "title": "La pasarela ha cambiado",
+        "description": "La pasarela en {host} no presenta la identidad registrada para esta entrada. Su contraseña solo se enviará a la pasarela si usted continúa.\n\nContinúe solo si la pasarela se ha restablecido, actualizado o sustituido. De lo contrario, cierre este cuadro de diálogo y compruebe el host.\n\n- Certificado: `{certificate}`\n- Clave SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Autenticación inválida.",
       "no_site_configured": "No hay ningún sitio configurado en esta pasarela.",
       "invalid_response": "La pasarela respondió a la solicitud {request} con una respuesta que la integración no puede leer.",
-      "request_timeout": "La pasarela aceptó la conexión, pero no respondió a la solicitud {request} en {timeout} segundos."
+      "request_timeout": "La pasarela aceptó la conexión, pero no respondió a la solicitud {request} en {timeout} segundos.",
+      "identity_changed": "La pasarela en {host} presenta una identidad distinta de la registrada. Si la pasarela se ha restablecido, actualizado o sustituido, acepte la nueva identidad en Ajustes > Sistema > Reparaciones."
     },
     "abort": {
-      "already_configured": "Este sitio ya está configurado.",
+      "already_configured": "Este sitio ya está configurado. Si su pasarela se ha sustituido, reconfigure la entrada existente en lugar de añadir una nueva.",
       "already_in_progress": "Ya hay una configuración de esta pasarela en curso.",
       "cannot_connect": "No se pudo conectar con la pasarela.",
       "no_user_configured": "No hay ningún usuario configurado para este sitio.",
       "reauth_successful": "Reautenticación completada.",
       "reconfigure_successful": "Reconfiguración completada. La entrada se actualizó.",
-      "unique_id_mismatch": "El host no corresponde a la pasarela y al sitio de esta entrada."
+      "site_in_use": "Otra entrada ya utiliza este sitio en la nueva pasarela.\n\nElimine esa otra entrada y, a continuación, vuelva a reconfigurar esta.",
+      "unique_id_mismatch": "La pasarela de este host no contiene el sitio y el usuario de esta entrada.\n\nCompruebe el host. Si la pasarela se ha sustituido, restaure primero su copia de seguridad en la nueva.\n\nSi no tiene una copia de seguridad, o si el usuario se ha eliminado, elimine esta entrada y añada de nuevo la pasarela."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Error al ejecutar {action} en {entity}: {error}"
     },
     "identity_changed": {
-      "message": "La pasarela en {host} presenta una identidad distinta de la registrada. Acéptela desde la reparación que aparece en Ajustes → Sistema → Reparaciones."
+      "message": "La pasarela en {host} presenta una identidad distinta de la registrada. Si la pasarela se ha restablecido, actualizado o sustituido, acepte la nueva identidad en Ajustes > Sistema > Reparaciones."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Aceptar la nueva identidad de la pasarela",
-            "description": "La pasarela en {host} ya no presenta el certificado o la clave de host SSH registrados para esta entrada. Home Assistant dejó de comunicarse con ella para que su contraseña y su código de alarma no puedan llegar a otro dispositivo.\n\nEsto es normal tras un restablecimiento, una actualización del firmware o una sustitución de la pasarela. De lo contrario, es posible que otro dispositivo de su red se esté haciendo pasar por ella.\n\nIdentidad que presenta ahora la pasarela:\n- Huella SHA-256 del certificado: `{certificate}`\n- Huella de la clave de host SSH: `{ssh_host_key}`\n\n1. Asegúrese de que la pasarela se haya restablecido, actualizado o sustituido recientemente.\n2. Confirme para registrar esta identidad.\n\nA continuación, la entrada se recarga y la comunicación se reanuda. Si la pasarela no ha cambiado, cierre este cuadro de diálogo y busque en su lugar dispositivos desconocidos en su red."
+            "description": "La pasarela en {host} no presenta la identidad registrada para ella. Home Assistant dejó de comunicarse con ella para que su contraseña y su código de alarma no puedan llegar a otro dispositivo.\n\nAcepte la nueva identidad solo si la pasarela se ha restablecido, actualizado o sustituido. De lo contrario, cierre este cuadro de diálogo y busque dispositivos desconocidos en su red.\n\n- Certificado: `{certificate}`\n- Clave SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "No se pudo conectar con la pasarela. Asegúrese de que está encendida y accesible y vuelva a intentarlo.",
+          "other_installation": "Esta pasarela no contiene el sitio y el usuario de esta entrada.\n\nSi esta pasarela sustituye a la suya, restaure su copia de seguridad en esta pasarela y vuelva a intentarlo. Si no tiene una copia de seguridad, elimine esta entrada y añada de nuevo la pasarela.\n\nDe lo contrario, deje esta pasarela como está y reconfigure esta entrada con la dirección de su pasarela."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Las actualizaciones en tiempo real de la pasarela Lifedomus {name} se han detenido",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Aceptar la nueva clave SSH de la pasarela",
+            "description": "La pasarela en {host} no presenta la clave SSH registrada para ella. Home Assistant detuvo las actualizaciones en tiempo real: sus dispositivos siguen funcionando, pero sus estados solo se leen una vez por minuto.\n\nAcepte la nueva clave solo si la pasarela se ha restablecido, actualizado o sustituido. De lo contrario, cierre este cuadro de diálogo y busque dispositivos desconocidos en su red.\n\n- Clave SSH: `{ssh_host_key}`"
           }
         },
         "abort": {

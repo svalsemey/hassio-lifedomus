@@ -98,7 +98,7 @@ class LifedomusAuthError(LifedomusApiError):
 
 
 class LifedomusIdentityError(LifedomusApiError):
-    """Certificate presented by the gateway differs from the pinned one."""
+    """Gateway other than the recorded one, told by its certificate or its UUID."""
 
 
 class LifedomusRequestError(LifedomusApiError):
@@ -364,6 +364,15 @@ class LifedomusApi:
         users.sort(key=lambda u: u.order_view)
         return users
 
+    async def async_has_user(self, site_key: str, user_key: str) -> bool:
+        """Return whether the gateway holds a user of a site, without logging in."""
+        return any(
+            site.site_key == site_key for site in await self.async_get_site_list()
+        ) and any(
+            user.user_key == user_key
+            for user in await self.async_get_user_list(site_key)
+        )
+
     def set_auth_context(self, *, site_key: str, user_key: str, password: str) -> None:
         """Set the authentication context used for User/Login and session refresh.
 
@@ -452,7 +461,8 @@ class LifedomusApi:
                 _, writer = await asyncio.open_connection(
                     self._host, LD_PORT, ssl=get_default_no_verify_context()
                 )
-        except (OSError, TimeoutError) as err:
+        except (OSError, UnicodeError) as err:
+            # A host that cannot be a name, such as "192.168.1..20", is not encoded.
             raise LifedomusApiError(
                 f"Cannot read the certificate of {self._host}: {err}"
             ) from err

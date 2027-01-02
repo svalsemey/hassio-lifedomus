@@ -27,13 +27,14 @@ Ready-to-use automations are given in [Examples](#examples).
 ## Features
 
 - Native config flow with automatic discovery (UDP multicast) and manual host fallback
-- Automatic discovery (DHCP and periodic multicast probe): gateways are offered for setup, and entries follow the gateway when its IP address changes
+- Automatic discovery (DHCP and periodic multicast probe): gateways are offered for setup, and entries follow their gateway, recognized by its certificate, when its IP address changes
 - New devices added to the gateway are picked up automatically, without reloading the entry
 - Per-site and per-user selection with authentication
 - Optional 6-digit alarm access code management (with verification and reconfigure flow)
 - Reauthentication flow when the gateway rejects the stored password, and reconfiguration flow to change the gateway host
 - Diagnostics download (config entry and per device) including the raw XML returned by the gateway, the push notifications received, and a report of the devices not supported yet
 - Gateway identity pinning: the TLS certificate and SSH host key of the gateway are recorded on first contact and required afterwards, with a repair flow to accept the new identity of a reset or replaced gateway
+- Gateway replacement: once the backup is restored on another gateway, the entry follows it with its devices, entities and history
 - Manual removal of devices no longer reported by the gateway
 - Local push (SSH tunnel + XML dispatcher) to minimize polling where possible
 - Supported platforms:
@@ -95,15 +96,27 @@ Errors are reported on the form so the input can be corrected; the flow only abo
 
 Automatic discovery:
 - Home Assistant's DHCP discovery recognizes the network interface of the gateway hardware, including before any entry exists. Other devices built on the same hardware are checked through the gateway API and silently skipped.
-- While at least one entry is configured, the integration also repeats the multicast probe at startup and every 15 minutes, which covers gateways with a static IP address.
+- While at least one entry is configured, the integration also repeats the multicast probe at startup and every 15 minutes, which covers gateways with a static IP address. The probe leaves through every network adapter enabled in Settings → System → Network.
 - A gateway that is not configured yet is shown under *Discovered* in Settings → Devices & services; confirming it continues with the site selection. It can also be ignored.
-- When a configured gateway is found at a new IP address, its entries are updated and reloaded automatically; no reconfiguration is needed. Entries configured with a hostname are left unchanged, since name resolution already follows the gateway.
+- When a configured gateway is found at a new IP address with its recorded certificate, its entries are updated and reloaded automatically; no reconfiguration is needed. Entries configured with a hostname are left unchanged, since name resolution already follows the gateway.
+- A gateway both moved and reset or replaced must be reconfigured, so that the password is never sent to an unknown device.
 
 Afterwards:
 - **Reauthenticate**: offered automatically when the gateway rejects the stored password.
-- **Reconfigure**: change the gateway host manually (e.g. when multicast is blocked) and keep, replace or clear the alarm code. The certificate of the gateway is recorded again; when it differs, the SSH host key is recorded again on the next connection of the push monitor.
+- **Reconfigure**: change the gateway host manually (e.g. when multicast is blocked) and keep, replace or clear the alarm code.
+  - When the gateway presents another certificate, it is shown with its SSH key, and the password is only sent to it once you confirm them.
+  - When the gateway refuses the stored password, the new one is asked for.
 - **Download diagnostics**: available on the integration entry and on each device; secrets, the gateway IP address, its UUID and its identity (certificate fingerprint and SSH host key) are redacted, including inside the raw XML and error messages.
 - **Delete device**: available for devices the gateway no longer reports.
+
+### Replacing the gateway
+
+1. Restore the backup of the previous gateway on the new one.
+2. If the new gateway keeps the address of the previous one, accept its identity from the repair shown in Settings → System → Repairs. Otherwise, use Settings → Devices & services → Lifedomus → ⋮ → *Reconfigure* with its new address.
+
+The entry then follows the new gateway: the entities keep their identifiers, names, areas and history. This requires a gateway holding the site, the user and the devices of the previous one; a gateway without this site or this user is refused. If the backup holds another password, Home Assistant asks for it.
+
+Do not add the new gateway as another entry: its site is already configured. If you did so with a version before 0.4.7, delete that other entry first.
 
 ## Entities and Capabilities
 
@@ -335,7 +348,7 @@ actions:
 
 ## Local Push Monitor
 
-- Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023. The host key presented on the first connection is recorded and required afterwards.
+- Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023. The host key presented on the first connection is recorded and required afterwards; another key is refused, and the connection is retried until the recorded key is back or the new one is accepted.
 - Opens a direct TCP channel to `ld-remote:8090` and consumes XML notifications.
 - Validates notifications, then refreshes the devices concerned. A device is refreshed at its first notification; the notifications that follow within 0.4 seconds are merged into a single refresh at the end of that delay, so the final state of a burst is always read.
 - This reduces latency and polling overhead for supported states.
@@ -349,6 +362,7 @@ actions:
 - Partial arming is not exposed.
 - The push monitor needs TCP port 51023 of the gateway to be reachable; when it is not, updates rely on polling only.
 - The gateway uses a self-signed TLS certificate, so its identity is trusted on first contact: the certificate and SSH host key presented when the entry is created, or at the first start of version 0.3.7 for existing entries, are recorded without being checked by an authority.
+- A replaced gateway is only followed with the site, the user and the devices of the previous one, as restored from its backup; the devices that come back with another key are created again.
 - Audio/video, ventilation, water treatment, generic actuators and scene devices are not exposed.
 
 ## Security and Privacy
@@ -359,13 +373,15 @@ actions:
   - Optional alarm access code (6 digits) if you choose to store it. A stored code lets anyone with access to Home Assistant arm and disarm the alarm and switch its zones; leave it empty to keep these actions out of Home Assistant.
 - Do not expose your Lifedomus gateway or Home Assistant instance directly to the internet.
 - The identity of the gateway is pinned: the fingerprint of its self-signed TLS certificate and its SSH host key are recorded on first contact, and every later connection requires them. Another device impersonating the gateway on the network, even at its IP address, receives neither the password, nor the alarm code, nor the monitoring key.
-- When the gateway presents another identity, communication stops and a repair issue appears (see [Troubleshooting](#troubleshooting)).
+- When the gateway presents another certificate, communication stops; when it presents another SSH host key, only the push updates stop. A repair issue appears in both cases (see [Troubleshooting](#troubleshooting)), and the connection resumes by itself if the recorded identity comes back.
+- A device announcing the UUID of the gateway at another address is not followed without the recorded certificate.
 - The SSH key for monitoring is fetched from the gateway SecureConnect endpoint and used only for the monitoring tunnel.
 
 ## Troubleshooting
 
 - Discovery not finding gateways:
   - Ensure the DHCP discovery of Home Assistant is enabled (part of the default configuration) and that multicast traffic is not blocked on your network.
+  - Ensure the network adapter leading to the gateway is enabled in Settings → System → Network.
   - When Home Assistant runs in a virtual machine, give it a bridged network adapter: behind a NAT adapter, the discovery cannot reach the gateway.
   - Use manual host entry as a fallback.
 - Setup failing at the gateway step: the error tells which step failed.
@@ -383,9 +399,13 @@ actions:
 - Alarm code denied:
   - The gateway must grant USER-level access for the provided code.
 - Repair "Identity of the Lifedomus gateway changed":
-  - The gateway no longer presents the certificate or SSH host key recorded for the entry, and Home Assistant stopped communicating with it.
+  - The gateway no longer presents the certificate recorded for the entry, and Home Assistant stopped communicating with it.
   - After a reset, a firmware update or a replacement of the gateway, open the repair in Settings → System → Repairs, check the identity shown and confirm it; the entry is reloaded with the new identity.
   - Otherwise, do not confirm: another device may be impersonating the gateway on your network.
+- Repair "Real-time updates of the Lifedomus gateway stopped":
+  - The gateway no longer presents the SSH host key recorded for the entry. The devices still work, with states read every minute.
+  - Confirm the new key from the repair in the same cases as above.
+- *This gateway does not hold the site and user of this entry*: if the gateway was replaced, restore the backup of the previous one on it, then try again (see [Replacing the gateway](#replacing-the-gateway)). Otherwise, another gateway has taken its address: leave it unchanged and reconfigure the entry with the right address.
 - Logs:
   - Enable debug logging for the integration to assist diagnosis.
   - Before the integration is configured, enable it from Developer tools → Actions, with the `logger.set_level` action and the data `custom_components.lifedomus: debug`, then retry the setup and download the log from Settings → System → Logs → ⋮ → *Download full log*. Each request to the gateway is logged with its HTTP status and duration, never with its content.

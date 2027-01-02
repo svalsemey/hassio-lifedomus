@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Rekonfigurovať bránu",
-        "description": "Zadajte aktuálneho hostiteľa (IP adresu alebo názov) brány. Kód alarmu môžete skontrolovať v ďalšom kroku.",
+        "description": "Zadajte aktuálneho hostiteľa (IP adresu alebo názov) brány. Potom môžete skontrolovať kód alarmu.",
         "data": {
           "host": "Hostiteľ"
         },
         "data_description": {
-          "host": "Nová IP adresa alebo nový názov hostiteľa; musí viesť k tej istej bráne a lokalite."
+          "host": "Ak bola brána vymenená, najprv obnovte svoju zálohu na novej bráne."
         }
+      },
+      "identity": {
+        "title": "Brána sa zmenila",
+        "description": "Brána na adrese {host} nepredkladá identitu uloženú pre túto položku. Vaše heslo sa tejto bráne odošle iba v prípade, že budete pokračovať.\n\nPokračujte iba v prípade, že brána bola resetovaná, aktualizovaná alebo vymenená. V opačnom prípade zatvorte toto okno a skontrolujte hostiteľa.\n\n- Certifikát: `{certificate}`\n- Kľúč SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Neplatné overenie.",
       "no_site_configured": "Na tejto bráne nie je nakonfigurovaná žiadna lokalita.",
       "invalid_response": "Brána odpovedala na požiadavku {request} odpoveďou, ktorú integrácia nevie prečítať.",
-      "request_timeout": "Brána prijala spojenie, ale na požiadavku {request} neodpovedala do {timeout} s."
+      "request_timeout": "Brána prijala spojenie, ale na požiadavku {request} neodpovedala do {timeout} s.",
+      "identity_changed": "Brána na adrese {host} predkladá inú identitu, než aká je uložená. Ak bola brána resetovaná, aktualizovaná alebo vymenená, prijmite novú identitu v časti Nastavenia > Systém > Opravy."
     },
     "abort": {
-      "already_configured": "Táto lokalita je už nakonfigurovaná.",
+      "already_configured": "Táto lokalita je už nakonfigurovaná. Ak bola jej brána vymenená, namiesto toho rekonfigurujte existujúcu položku.",
       "already_in_progress": "Konfigurácia tejto brány už prebieha.",
       "cannot_connect": "Nepodarilo sa pripojiť k bráne.",
       "no_user_configured": "Pre túto lokalitu nie je nakonfigurovaný používateľ.",
       "reauth_successful": "Opätovné overenie dokončené.",
       "reconfigure_successful": "Rekonfigurácia dokončená. Položka bola aktualizovaná.",
-      "unique_id_mismatch": "Hostiteľ nevedie k bráne a lokalite tejto položky."
+      "site_in_use": "Túto lokalitu na novej bráne už používa iná položka.\n\nOdstráňte tú druhú položku a potom znova rekonfigurujte túto položku.",
+      "unique_id_mismatch": "Brána na adrese tohto hostiteľa neobsahuje lokalitu a používateľa tejto položky.\n\nSkontrolujte hostiteľa. Ak bola brána vymenená, najprv obnovte svoju zálohu na novej bráne.\n\nAk zálohu nemáte alebo ak bol používateľ odstránený, odstráňte túto položku a pridajte bránu znova."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Nepodarilo sa vykonať {action} na {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Brána na adrese {host} predkladá inú identitu, než aká je uložená. Prijmite ju v oprave zobrazenej v Nastavenia → Systém → Opravy."
+      "message": "Brána na adrese {host} predkladá inú identitu, než aká je uložená. Ak bola brána resetovaná, aktualizovaná alebo vymenená, prijmite novú identitu v časti Nastavenia > Systém > Opravy."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Prijať novú identitu brány",
-            "description": "Brána na adrese {host} už nepredkladá certifikát ani kľúč hostiteľa SSH uložené pre tento záznam. Home Assistant s ňou prestal komunikovať, aby sa vaše heslo a kód alarmu nedostali k inému zariadeniu.\n\nJe to očakávané po resete, aktualizácii firmvéru alebo výmene brány. V opačnom prípade sa za ňu môže vydávať iné zariadenie vo vašej sieti.\n\nIdentita, ktorú brána teraz predkladá:\n- Odtlačok SHA-256 certifikátu: `{certificate}`\n- Odtlačok kľúča hostiteľa SSH: `{ssh_host_key}`\n\n1. Uistite sa, že brána bola nedávno resetovaná, aktualizovaná alebo vymenená.\n2. Potvrďte uloženie tejto identity.\n\nZáznam sa potom znova načíta a komunikácia sa obnoví. Ak sa brána nezmenila, zatvorte toto okno a namiesto toho vyhľadajte vo svojej sieti neznáme zariadenia."
+            "description": "Brána na adrese {host} nepredkladá identitu, ktorá je pre ňu uložená. Home Assistant s ňou prestal komunikovať, aby sa vaše heslo a kód alarmu nedostali k inému zariadeniu.\n\nNovú identitu prijmite iba v prípade, že brána bola resetovaná, aktualizovaná alebo vymenená. V opačnom prípade zatvorte toto okno a vyhľadajte vo svojej sieti neznáme zariadenia.\n\n- Certifikát: `{certificate}`\n- Kľúč SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nepodarilo sa pripojiť k bráne. Uistite sa, že je zapnutá a dostupná, a skúste to znova.",
+          "other_installation": "Táto brána neobsahuje lokalitu a používateľa tejto položky.\n\nAk táto brána nahrádza vašu, obnovte na nej svoju zálohu a skúste to znova. Ak zálohu nemáte, odstráňte túto položku a pridajte bránu znova.\n\nV opačnom prípade ponechajte túto bránu bez zmeny a rekonfigurujte túto položku s použitím adresy svojej brány."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Aktualizácie v reálnom čase z brány Lifedomus {name} sa zastavili",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Prijať nový kľúč SSH brány",
+            "description": "Brána na adrese {host} nepredkladá kľúč SSH, ktorý je pre ňu uložený. Home Assistant zastavil aktualizácie v reálnom čase: vaše zariadenia stále fungujú, ale ich stavy sa načítavajú iba raz za minútu.\n\nNový kľúč prijmite iba v prípade, že brána bola resetovaná, aktualizovaná alebo vymenená. V opačnom prípade zatvorte toto okno a vyhľadajte vo svojej sieti neznáme zariadenia.\n\n- Kľúč SSH: `{ssh_host_key}`"
           }
         },
         "abort": {

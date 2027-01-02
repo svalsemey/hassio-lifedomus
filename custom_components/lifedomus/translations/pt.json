@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Reconfigurar a gateway",
-        "description": "Introduza o host atual (endereço IP ou nome) da gateway. O código de alarme poderá ser revisto no passo seguinte.",
+        "description": "Introduza o host atual (endereço IP ou nome) da gateway. O código de alarme poderá ser revisto depois.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "Novo endereço IP ou nome do host; tem de conduzir à mesma gateway e ao mesmo site."
+          "host": "Se a gateway foi substituída, restaure primeiro a sua cópia de segurança na nova."
         }
+      },
+      "identity": {
+        "title": "A gateway mudou",
+        "description": "A gateway em {host} não apresenta a identidade registada para esta entrada. A sua palavra-passe só será enviada para esta gateway se decidir continuar.\n\nContinue apenas se a gateway tiver sido reposta, atualizada ou substituída. Caso contrário, feche esta caixa de diálogo e verifique o host.\n\n- Certificado: `{certificate}`\n- Chave SSH: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Autenticação inválida.",
       "no_site_configured": "Nenhum site configurado nesta gateway.",
       "invalid_response": "A gateway respondeu ao pedido {request} com uma resposta que a integração não consegue ler.",
-      "request_timeout": "A gateway aceitou a ligação, mas não respondeu ao pedido {request} em {timeout} segundos."
+      "request_timeout": "A gateway aceitou a ligação, mas não respondeu ao pedido {request} em {timeout} segundos.",
+      "identity_changed": "A gateway em {host} apresenta uma identidade diferente da registada. Se a gateway tiver sido reposta, atualizada ou substituída, aceite a nova identidade em Definições > Sistema > Reparações."
     },
     "abort": {
-      "already_configured": "Este site já está configurado.",
+      "already_configured": "Este site já está configurado. Se a respetiva gateway foi substituída, reconfigure a entrada existente em vez de criar uma nova.",
       "already_in_progress": "Já está em curso uma configuração desta gateway.",
       "cannot_connect": "Falha ao ligar à gateway.",
       "no_user_configured": "Nenhum utilizador configurado para este site.",
       "reauth_successful": "Reautenticação concluída.",
       "reconfigure_successful": "Reconfiguração concluída. A entrada foi atualizada.",
-      "unique_id_mismatch": "O host não conduz à gateway e ao site desta entrada."
+      "site_in_use": "Outra entrada já utiliza este site na nova gateway.\n\nElimine essa outra entrada e, em seguida, reconfigure novamente esta.",
+      "unique_id_mismatch": "A gateway neste host não contém o site e o utilizador desta entrada.\n\nVerifique o host. Se a gateway foi substituída, restaure primeiro a sua cópia de segurança na nova.\n\nSe não tiver uma cópia de segurança ou se o utilizador tiver sido eliminado, elimine esta entrada e adicione novamente a gateway."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Falha ao executar {action} em {entity}: {error}"
     },
     "identity_changed": {
-      "message": "A gateway em {host} apresenta uma identidade diferente da registada. Aceite-a a partir da reparação apresentada em Definições → Sistema → Reparações."
+      "message": "A gateway em {host} apresenta uma identidade diferente da registada. Se a gateway tiver sido reposta, atualizada ou substituída, aceite a nova identidade em Definições > Sistema > Reparações."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Aceitar a nova identidade da gateway",
-            "description": "A gateway em {host} já não apresenta o certificado ou a chave de host SSH registados para esta entrada. O Home Assistant deixou de comunicar com ela para que a sua palavra-passe e o seu código de alarme não possam chegar a outro dispositivo.\n\nIsto é normal após uma reposição, uma atualização do firmware ou uma substituição da gateway. Caso contrário, outro dispositivo da sua rede pode estar a fazer-se passar por ela.\n\nIdentidade agora apresentada pela gateway:\n- Impressão digital SHA-256 do certificado: `{certificate}`\n- Impressão digital da chave de host SSH: `{ssh_host_key}`\n\n1. Certifique-se de que a gateway foi recentemente reposta, atualizada ou substituída.\n2. Confirme para registar esta identidade.\n\nA entrada é então recarregada e a comunicação é retomada. Se a gateway não foi alterada, feche esta caixa de diálogo e procure antes dispositivos desconhecidos na sua rede."
+            "description": "A gateway em {host} não apresenta a identidade registada para ela. O Home Assistant deixou de comunicar com ela para que a sua palavra-passe e o seu código de alarme não possam chegar a outro dispositivo.\n\nAceite a nova identidade apenas se a gateway tiver sido reposta, atualizada ou substituída. Caso contrário, feche esta caixa de diálogo e procure dispositivos desconhecidos na sua rede.\n\n- Certificado: `{certificate}`\n- Chave SSH: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Falha ao ligar à gateway. Certifique-se de que está ligada e acessível e tente novamente.",
+          "other_installation": "Esta gateway não contém o site e o utilizador desta entrada.\n\nSe esta gateway substitui a sua, restaure nela a sua cópia de segurança e tente novamente. Se não tiver uma cópia de segurança, elimine esta entrada e adicione novamente a gateway.\n\nCaso contrário, não altere esta gateway e reconfigure esta entrada com o endereço da sua gateway."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "As atualizações em tempo real da gateway Lifedomus {name} pararam",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Aceitar a nova chave SSH da gateway",
+            "description": "A gateway em {host} não apresenta a chave SSH registada para ela. O Home Assistant parou as atualizações em tempo real: os seus dispositivos continuam a funcionar, mas os respetivos estados só são lidos uma vez por minuto.\n\nAceite a nova chave apenas se a gateway tiver sido reposta, atualizada ou substituída. Caso contrário, feche esta caixa de diálogo e procure dispositivos desconhecidos na sua rede.\n\n- Chave SSH: `{ssh_host_key}`"
           }
         },
         "abort": {

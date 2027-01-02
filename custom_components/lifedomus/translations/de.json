@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Gateway neu konfigurieren",
-        "description": "Geben Sie den aktuellen Host (IP-Adresse oder Hostname) des Gateways ein. Der Alarmcode kann im nächsten Schritt überprüft werden.",
+        "description": "Geben Sie den aktuellen Host (IP-Adresse oder Hostname) des Gateways ein. Der Alarmcode kann anschließend überprüft werden.",
         "data": {
           "host": "Host"
         },
         "data_description": {
-          "host": "Neue IP-Adresse oder neuer Hostname; muss zum selben Gateway und Standort führen."
+          "host": "Wenn das Gateway ausgetauscht wurde, stellen Sie zuerst Ihr Backup auf dem neuen wieder her."
         }
+      },
+      "identity": {
+        "title": "Das Gateway hat sich geändert",
+        "description": "Das Gateway unter {host} präsentiert nicht die Identität, die für diesen Eintrag gespeichert ist. Ihr Passwort wird nur dann an dieses Gateway gesendet, wenn Sie fortfahren.\n\nFahren Sie nur fort, wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde. Schließen Sie andernfalls diesen Dialog und überprüfen Sie den Host.\n\n- Zertifikat: `{certificate}`\n- SSH-Schlüssel: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Ungültige Authentifizierung.",
       "no_site_configured": "Auf diesem Gateway ist kein Standort konfiguriert.",
       "invalid_response": "Das Gateway hat die Anfrage {request} mit einer Antwort beantwortet, die die Integration nicht lesen kann.",
-      "request_timeout": "Das Gateway hat die Verbindung angenommen, aber die Anfrage {request} nicht innerhalb von {timeout} Sekunden beantwortet."
+      "request_timeout": "Das Gateway hat die Verbindung angenommen, aber die Anfrage {request} nicht innerhalb von {timeout} Sekunden beantwortet.",
+      "identity_changed": "Das Gateway unter {host} präsentiert eine andere Identität als die gespeicherte. Wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde, akzeptieren Sie die neue Identität unter Einstellungen > System > Reparaturen."
     },
     "abort": {
-      "already_configured": "Dieser Standort ist bereits konfiguriert.",
+      "already_configured": "Dieser Standort ist bereits konfiguriert. Wenn sein Gateway ausgetauscht wurde, konfigurieren Sie stattdessen den vorhandenen Eintrag neu.",
       "already_in_progress": "Eine Konfiguration dieses Gateways läuft bereits.",
       "cannot_connect": "Verbindung zum Gateway fehlgeschlagen.",
       "no_user_configured": "Für diesen Standort ist kein Benutzer konfiguriert.",
       "reauth_successful": "Erneute Authentifizierung abgeschlossen.",
       "reconfigure_successful": "Neukonfiguration abgeschlossen. Der Eintrag wurde aktualisiert.",
-      "unique_id_mismatch": "Der Host führt nicht zum Gateway und Standort dieses Eintrags."
+      "site_in_use": "Ein anderer Eintrag verwendet diesen Standort bereits auf dem neuen Gateway.\n\nLöschen Sie den anderen Eintrag und starten Sie dann die Neukonfiguration dieses Eintrags erneut.",
+      "unique_id_mismatch": "Das Gateway unter diesem Host enthält nicht den Standort und den Benutzer dieses Eintrags.\n\nÜberprüfen Sie den Host. Wenn das Gateway ausgetauscht wurde, stellen Sie zuerst Ihr Backup auf dem neuen wieder her.\n\nWenn Sie kein Backup haben oder der Benutzer gelöscht wurde, löschen Sie diesen Eintrag und fügen Sie das Gateway erneut hinzu."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Fehler beim Ausführen von {action} auf {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Das Gateway unter {host} präsentiert eine andere Identität als die gespeicherte. Akzeptieren Sie sie über die Reparatur unter Einstellungen → System → Reparaturen."
+      "message": "Das Gateway unter {host} präsentiert eine andere Identität als die gespeicherte. Wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde, akzeptieren Sie die neue Identität unter Einstellungen > System > Reparaturen."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Neue Identität des Gateways akzeptieren",
-            "description": "Das Gateway unter {host} präsentiert nicht mehr das Zertifikat oder den SSH-Hostschlüssel, die für diesen Eintrag gespeichert sind. Home Assistant hat die Kommunikation mit ihm eingestellt, damit Ihr Passwort und Ihr Alarmcode kein anderes Gerät erreichen können.\n\nDas ist nach einem Zurücksetzen, einem Firmware-Update oder einem Austausch des Gateways zu erwarten. Andernfalls gibt sich möglicherweise ein anderes Gerät in Ihrem Netzwerk als das Gateway aus.\n\nVom Gateway jetzt präsentierte Identität:\n- SHA-256-Fingerabdruck des Zertifikats: `{certificate}`\n- Fingerabdruck des SSH-Hostschlüssels: `{ssh_host_key}`\n\n1. Stellen Sie sicher, dass das Gateway kürzlich zurückgesetzt, aktualisiert oder ausgetauscht wurde.\n2. Bestätigen Sie, um diese Identität zu speichern.\n\nDer Eintrag wird dann neu geladen und die Kommunikation wird fortgesetzt. Wurde das Gateway nicht verändert, schließen Sie diesen Dialog und suchen Sie stattdessen nach unbekannten Geräten in Ihrem Netzwerk."
+            "description": "Das Gateway unter {host} präsentiert nicht die Identität, die für dieses Gateway gespeichert ist. Home Assistant hat die Kommunikation mit ihm eingestellt, damit Ihr Passwort und Ihr Alarmcode kein anderes Gerät erreichen können.\n\nAkzeptieren Sie die neue Identität nur, wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde. Schließen Sie andernfalls diesen Dialog und suchen Sie nach unbekannten Geräten in Ihrem Netzwerk.\n\n- Zertifikat: `{certificate}`\n- SSH-Schlüssel: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Verbindung zum Gateway fehlgeschlagen. Stellen Sie sicher, dass es eingeschaltet und erreichbar ist, und versuchen Sie es erneut.",
+          "other_installation": "Dieses Gateway enthält nicht den Standort und den Benutzer dieses Eintrags.\n\nWenn dieses Gateway Ihr bisheriges ersetzt, stellen Sie Ihr Backup darauf wieder her und versuchen Sie es dann erneut. Wenn Sie kein Backup haben, löschen Sie diesen Eintrag und fügen Sie das Gateway erneut hinzu.\n\nLassen Sie dieses Gateway andernfalls unverändert und konfigurieren Sie diesen Eintrag mit der Adresse Ihres Gateways neu."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Echtzeit-Aktualisierungen vom Lifedomus-Gateway {name} wurden gestoppt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Neuen SSH-Schlüssel des Gateways akzeptieren",
+            "description": "Das Gateway unter {host} präsentiert nicht den SSH-Schlüssel, der für dieses Gateway gespeichert ist. Home Assistant hat die Echtzeit-Aktualisierungen gestoppt: Ihre Geräte funktionieren weiterhin, aber ihre Zustände werden nur noch einmal pro Minute abgefragt.\n\nAkzeptieren Sie den neuen Schlüssel nur, wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde. Schließen Sie andernfalls diesen Dialog und suchen Sie nach unbekannten Geräten in Ihrem Netzwerk.\n\n- SSH-Schlüssel: `{ssh_host_key}`"
           }
         },
         "abort": {

@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Omkonfigurera gatewayen",
-        "description": "Ange gatewayens aktuella värd (IP-adress eller värdnamn). Larmkoden kan granskas i nästa steg.",
+        "description": "Ange gatewayens aktuella värd (IP-adress eller värdnamn). Larmkoden kan granskas efteråt.",
         "data": {
           "host": "Värd"
         },
         "data_description": {
-          "host": "Ny IP-adress eller nytt värdnamn; måste leda till samma gateway och plats."
+          "host": "Om gatewayen har bytts ut ska du först återställa din säkerhetskopia på den nya."
         }
+      },
+      "identity": {
+        "title": "Gatewayen har ändrats",
+        "description": "Gatewayen på {host} presenterar inte den identitet som registrerats för denna post. Ditt lösenord skickas till gatewayen bara om du fortsätter.\n\nFortsätt bara om gatewayen har återställts, uppdaterats eller bytts ut. Annars stänger du denna dialogruta och kontrollerar värden.\n\n- Certifikat: `{certificate}`\n- SSH-nyckel: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Ogiltig autentisering.",
       "no_site_configured": "Ingen plats konfigurerad på denna gateway.",
       "invalid_response": "Gatewayen besvarade begäran {request} med ett svar som integrationen inte kan läsa.",
-      "request_timeout": "Gatewayen accepterade anslutningen men besvarade inte begäran {request} inom {timeout} sekunder."
+      "request_timeout": "Gatewayen accepterade anslutningen men besvarade inte begäran {request} inom {timeout} sekunder.",
+      "identity_changed": "Gatewayen på {host} presenterar en annan identitet än den registrerade. Om gatewayen har återställts, uppdaterats eller bytts ut godkänner du den nya identiteten under Inställningar > System > Reparationer."
     },
     "abort": {
-      "already_configured": "Denna plats är redan konfigurerad.",
+      "already_configured": "Denna plats är redan konfigurerad. Om dess gateway har bytts ut ska du i stället omkonfigurera den befintliga posten.",
       "already_in_progress": "En konfiguration av denna gateway pågår redan.",
       "cannot_connect": "Det gick inte att ansluta till gatewayen.",
       "no_user_configured": "Ingen användare konfigurerad för denna plats.",
       "reauth_successful": "Omautentisering slutförd.",
       "reconfigure_successful": "Omkonfiguration slutförd. Posten uppdaterades.",
-      "unique_id_mismatch": "Värden leder inte till gatewayen och platsen för denna post."
+      "site_in_use": "En annan post använder redan denna plats på den nya gatewayen.\n\nTa bort den andra posten och omkonfigurera sedan denna post igen.",
+      "unique_id_mismatch": "Gatewayen på denna värd innehåller inte platsen och användaren för denna post.\n\nKontrollera värden. Om gatewayen har bytts ut ska du först återställa din säkerhetskopia på den nya.\n\nOm du inte har någon säkerhetskopia, eller om användaren har tagits bort, tar du bort denna post och lägger till gatewayen igen."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Det gick inte att utföra {action} på {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Gatewayen på {host} presenterar en annan identitet än den registrerade. Godkänn den från reparationen under Inställningar → System → Reparationer."
+      "message": "Gatewayen på {host} presenterar en annan identitet än den registrerade. Om gatewayen har återställts, uppdaterats eller bytts ut godkänner du den nya identiteten under Inställningar > System > Reparationer."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Godkänn gatewayens nya identitet",
-            "description": "Gatewayen på {host} presenterar inte längre det certifikat eller den SSH-värdnyckel som registrerats för denna post. Home Assistant har slutat kommunicera med den så att ditt lösenord och din larmkod inte kan nå en annan enhet.\n\nDetta är väntat efter en återställning, en firmwareuppdatering eller ett byte av gatewayen. Annars kan en annan enhet i ditt nätverk utge sig för att vara den.\n\nIdentitet som gatewayen nu presenterar:\n- Certifikatets SHA-256-fingeravtryck: `{certificate}`\n- SSH-värdnyckelns fingeravtryck: `{ssh_host_key}`\n\n1. Kontrollera att gatewayen nyligen har återställts, uppdaterats eller bytts ut.\n2. Bekräfta för att registrera denna identitet.\n\nPosten läses sedan in på nytt och kommunikationen återupptas. Om gatewayen inte har ändrats stänger du denna dialogruta och letar i stället efter okända enheter i ditt nätverk."
+            "description": "Gatewayen på {host} presenterar inte den identitet som registrerats för den. Home Assistant har slutat kommunicera med den så att ditt lösenord och din larmkod inte kan nå en annan enhet.\n\nGodkänn den nya identiteten bara om gatewayen har återställts, uppdaterats eller bytts ut. Annars stänger du denna dialogruta och letar efter okända enheter i ditt nätverk.\n\n- Certifikat: `{certificate}`\n- SSH-nyckel: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Det gick inte att ansluta till gatewayen. Kontrollera att den är påslagen och nåbar och försök igen.",
+          "other_installation": "Denna gateway innehåller inte platsen och användaren för denna post.\n\nOm den ersätter din gateway återställer du din säkerhetskopia på den och försöker igen. Om du inte har någon säkerhetskopia tar du bort denna post och lägger till gatewayen igen.\n\nAnnars lämnar du denna gateway oförändrad och omkonfigurerar denna post med adressen till din gateway."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Realtidsuppdateringarna från Lifedomus-gatewayen {name} har stoppats",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Godkänn gatewayens nya SSH-nyckel",
+            "description": "Gatewayen på {host} presenterar inte den SSH-nyckel som registrerats för den. Home Assistant har stoppat realtidsuppdateringarna: dina enheter fungerar fortfarande, men deras tillstånd avläses bara en gång i minuten.\n\nGodkänn den nya nyckeln bara om gatewayen har återställts, uppdaterats eller bytts ut. Annars stänger du denna dialogruta och letar efter okända enheter i ditt nätverk.\n\n- SSH-nyckel: `{ssh_host_key}`"
           }
         },
         "abort": {

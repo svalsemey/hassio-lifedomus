@@ -45,17 +45,29 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 HOST = "192.168.1.10"
+OTHER_HOST = "192.168.1.20"
 UUID = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
 VERSION = "5.2.1"
 SITE_KEY = "SITE_00000000000000000000000000000000001"
 SITE_LABEL = "Home"
+OTHER_SITE_KEY = "SITE_00000000000000000000000000000000002"
 USER_KEY = "USER_00000000000000000000000000000000001"
+# User list of a gateway that does not hold the user of the entry.
+OTHER_USER = (
+    "<return><user_key>USER_00000000000000000000000000000000002</user_key>"
+    "<nickname>Bob</nickname></return>"
+)
 PASSWORD = "secret"
 SESSION_KEY = "s3ss10nk3y0000000000000000000000000000ab"
 ALARM_DEVICE_KEY = "DEVC_00000000000000000000000000000000900"
 ALARM_CODE = "123456"
 CERTIFICATE = b"gateway certificate"
 CERTIFICATE_FINGERPRINT = hashlib.sha256(CERTIFICATE).hexdigest()
+
+# Identity of a gateway replacing the one of the entry.
+NEW_UUID = "f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1"
+NEW_CERTIFICATE = b"new gateway certificate"
+NEW_CERTIFICATE_FINGERPRINT = hashlib.sha256(NEW_CERTIFICATE).hexdigest()
 
 ENTRY_DATA = {
     CONF_HOST: HOST,
@@ -69,6 +81,15 @@ ENTRY_DATA = {
     CONF_ALARM_CODE: ALARM_CODE,
     CONF_CERTIFICATE_FINGERPRINT: CERTIFICATE_FINGERPRINT,
 }
+# Entry whose gateway has not been reached since certificates are recorded.
+LEGACY_ENTRY_DATA = {
+    key: value
+    for key, value in ENTRY_DATA.items()
+    if key != CONF_CERTIFICATE_FINGERPRINT
+}
+
+ALARM_DEVICES = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_PROTECTION}"
+ACCESS_LEVEL = "Mobile/GetAlarmeAccessLevel"
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,7 +150,7 @@ class FakeTLS:
     def __init__(self) -> None:
         """Initialize the endpoint with the certificate of the test gateway."""
         self.certificate = CERTIFICATE
-        self.error: OSError | None = None
+        self.error: Exception | None = None
         self.connections: list[tuple[str, int]] = []
 
     async def open_connection(

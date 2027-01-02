@@ -81,13 +81,17 @@
       },
       "reconfigure": {
         "title": "Rekonfigurer gatewayen",
-        "description": "Angi gjeldende vert (IP-adresse eller vertsnavn) for gatewayen. Alarmkoden kan gjennomgås i neste trinn.",
+        "description": "Angi gjeldende vert (IP-adresse eller vertsnavn) for gatewayen. Alarmkoden kan gjennomgås etterpå.",
         "data": {
           "host": "Vert"
         },
         "data_description": {
-          "host": "Ny IP-adresse eller nytt vertsnavn; må føre til samme gateway og område."
+          "host": "Hvis gatewayen er skiftet ut, må du først gjenopprette sikkerhetskopien din på den nye."
         }
+      },
+      "identity": {
+        "title": "Gatewayen er endret",
+        "description": "Gatewayen på {host} presenterer ikke identiteten som er registrert for denne oppføringen. Passordet ditt sendes til gatewayen bare hvis du fortsetter.\n\nFortsett bare hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut. Ellers lukker du denne dialogen og kontrollerer verten.\n\n- Sertifikat: `{certificate}`\n- SSH-nøkkel: `{ssh_host_key}`"
       }
     },
     "error": {
@@ -97,16 +101,18 @@
       "invalid_auth": "Ugyldig autentisering.",
       "no_site_configured": "Intet område konfigurert på denne gatewayen.",
       "invalid_response": "Gatewayen svarte på forespørselen {request} med et svar som integrasjonen ikke kan lese.",
-      "request_timeout": "Gatewayen godtok tilkoblingen, men svarte ikke på forespørselen {request} innen {timeout} sekunder."
+      "request_timeout": "Gatewayen godtok tilkoblingen, men svarte ikke på forespørselen {request} innen {timeout} sekunder.",
+      "identity_changed": "Gatewayen på {host} presenterer en annen identitet enn den registrerte. Hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut, godtar du den nye identiteten under Innstillinger > System > Reparasjoner."
     },
     "abort": {
-      "already_configured": "Dette området er allerede konfigurert.",
+      "already_configured": "Dette området er allerede konfigurert. Hvis gatewayen for området er skiftet ut, må du i stedet rekonfigurere den eksisterende oppføringen.",
       "already_in_progress": "En konfigurasjon av denne gatewayen pågår allerede.",
       "cannot_connect": "Kunne ikke koble til gatewayen.",
       "no_user_configured": "Ingen bruker konfigurert for dette området.",
       "reauth_successful": "Ny autentisering fullført.",
       "reconfigure_successful": "Rekonfigurering fullført. Oppføringen ble oppdatert.",
-      "unique_id_mismatch": "Verten fører ikke til gatewayen og området for denne oppføringen."
+      "site_in_use": "En annen oppføring bruker allerede dette området på den nye gatewayen.\n\nSlett den andre oppføringen, og rekonfigurer deretter denne oppføringen på nytt.",
+      "unique_id_mismatch": "Gatewayen på denne verten inneholder ikke området og brukeren for denne oppføringen.\n\nKontroller verten. Hvis gatewayen er skiftet ut, må du først gjenopprette sikkerhetskopien din på den nye.\n\nHvis du ikke har en sikkerhetskopi, eller hvis brukeren er slettet, sletter du denne oppføringen og legger til gatewayen på nytt."
     }
   },
   "exceptions": {
@@ -114,7 +120,7 @@
       "message": "Kunne ikke utføre {action} på {entity}: {error}"
     },
     "identity_changed": {
-      "message": "Gatewayen på {host} presenterer en annen identitet enn den registrerte. Godta den fra reparasjonen under Innstillinger → System → Reparasjoner."
+      "message": "Gatewayen på {host} presenterer en annen identitet enn den registrerte. Hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut, godtar du den nye identiteten under Innstillinger > System > Reparasjoner."
     }
   },
   "entity": {
@@ -252,7 +258,22 @@
         "step": {
           "confirm": {
             "title": "Godta gatewayens nye identitet",
-            "description": "Gatewayen på {host} presenterer ikke lenger sertifikatet eller SSH-vertsnøkkelen som er registrert for denne oppføringen. Home Assistant har sluttet å kommunisere med den, slik at passordet og alarmkoden din ikke kan nå en annen enhet.\n\nDette er forventet etter en tilbakestilling, en fastvareoppdatering eller en utskifting av gatewayen. Ellers kan en annen enhet på nettverket ditt utgi seg for å være den.\n\nIdentitet som gatewayen nå presenterer:\n- SHA-256-fingeravtrykk for sertifikatet: `{certificate}`\n- Fingeravtrykk for SSH-vertsnøkkelen: `{ssh_host_key}`\n\n1. Kontroller at gatewayen nylig er tilbakestilt, oppdatert eller skiftet ut.\n2. Bekreft for å registrere denne identiteten.\n\nOppføringen lastes deretter inn på nytt, og kommunikasjonen gjenopptas. Hvis gatewayen ikke er endret, lukker du denne dialogen og ser heller etter ukjente enheter på nettverket ditt."
+            "description": "Gatewayen på {host} presenterer ikke identiteten som er registrert for den. Home Assistant har sluttet å kommunisere med den, slik at passordet og alarmkoden din ikke kan nå en annen enhet.\n\nGodta den nye identiteten bare hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut. Ellers lukker du denne dialogen og ser etter ukjente enheter på nettverket ditt.\n\n- Sertifikat: `{certificate}`\n- SSH-nøkkel: `{ssh_host_key}`"
+          }
+        },
+        "abort": {
+          "cannot_connect": "Kunne ikke koble til gatewayen. Kontroller at den er slått på og tilgjengelig, og prøv igjen.",
+          "other_installation": "Denne gatewayen inneholder ikke området og brukeren for denne oppføringen.\n\nHvis den erstatter gatewayen din, gjenoppretter du sikkerhetskopien din på den og prøver igjen. Hvis du ikke har en sikkerhetskopi, sletter du denne oppføringen og legger til gatewayen på nytt.\n\nEllers lar du denne gatewayen være uendret og rekonfigurerer denne oppføringen med adressen til gatewayen din."
+        }
+      }
+    },
+    "ssh_host_key_changed": {
+      "title": "Sanntidsoppdateringene fra Lifedomus-gatewayen {name} er stoppet",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Godta gatewayens nye SSH-nøkkel",
+            "description": "Gatewayen på {host} presenterer ikke SSH-nøkkelen som er registrert for den. Home Assistant har stoppet sanntidsoppdateringene: Enhetene dine fungerer fortsatt, men tilstandene deres leses bare én gang i minuttet.\n\nGodta den nye nøkkelen bare hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut. Ellers lukker du denne dialogen og ser etter ukjente enheter på nettverket ditt.\n\n- SSH-nøkkel: `{ssh_host_key}`"
           }
         },
         "abort": {

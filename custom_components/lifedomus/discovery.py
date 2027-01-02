@@ -7,10 +7,13 @@ the background discovery run while the integration is loaded.
 
 import asyncio
 from dataclasses import dataclass
+from ipaddress import IPv4Address
+import logging
 import socket
 import struct
 from typing import Final, override
 
+from homeassistant.components import network
 from homeassistant.core import HomeAssistant
 
 from .const import (
@@ -20,6 +23,11 @@ from .const import (
     DISCOVERY_PACKET_SUFFIX,
     DISCOVERY_TIMEOUT_S,
 )
+
+_LOGGER = logging.getLogger(__name__)
+
+# Number of probes sent on each network, spread over the discovery timeout.
+_PROBE_COUNT: Final = 2
 
 # Response packet layout: total length byte, name length byte followed by the
 # ASCII name, and an ASCII UUID before a trailing byte.
@@ -86,34 +94,61 @@ class _DiscoveryProtocol(asyncio.DatagramProtocol):
             self.results[parsed.uuid] = parsed
 
 
-async def async_discover_lifedomus(
-    hass: HomeAssistant, timeout: float = DISCOVERY_TIMEOUT_S
-) -> list[LifedomusDiscoveredDevice]:
-    """Send a multicast probe and collect Lifedomus discovery responses.
+async def _async_open_endpoint(
+    source: IPv4Address, protocol: _DiscoveryProtocol
+) -> asyncio.DatagramTransport:
+    """Open a socket probing the network of a source address.
 
-    Discovery is best effort: a socket error returns an empty list.
+    The socket receives the responses whatever the address they are sent to.
+
+    Raises:
+        OSError: If the address is no longer available.
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     try:
         # The ephemeral source port is embedded in the probe payload.
         sock.bind(("", 0))
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, source.packed)
         # A TTL of 1 keeps the probe on the local segment.
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, struct.pack("b", 1))
         sock.setblocking(False)
-        transport, protocol = await asyncio.get_running_loop().create_datagram_endpoint(
-            _DiscoveryProtocol, sock=sock
+        # The transport owns the socket from here on.
+        transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+            lambda: protocol, sock=sock
         )
     except OSError:
         sock.close()
-        return []
+        raise
+    return transport
 
-    # The transport owns the socket from here on.
+
+async def async_discover_lifedomus(
+    hass: HomeAssistant, timeout: float = DISCOVERY_TIMEOUT_S
+) -> list[LifedomusDiscoveredDevice]:
+    """Probe the networks of Home Assistant and collect the discovery responses.
+
+    The probe leaves through every network adapter enabled in Home Assistant,
+    and several times, since multicast datagrams get lost. Discovery is best
+    effort: an adapter that cannot be used is skipped.
+    """
+    protocol = _DiscoveryProtocol()
+    transports: list[asyncio.DatagramTransport] = []
     try:
-        transport.sendto(
-            _build_probe_payload(sock.getsockname()[1]),
-            (DISCOVERY_MCAST_ADDR, DISCOVERY_MCAST_PORT),
-        )
-        await asyncio.sleep(timeout)
+        for source in await network.async_get_enabled_source_ips(hass):
+            if not isinstance(source, IPv4Address):
+                continue
+            try:
+                transports.append(await _async_open_endpoint(source, protocol))
+            except OSError as err:
+                _LOGGER.debug("Cannot probe the network of %s: %s", source, err)
+        for _ in range(_PROBE_COUNT if transports else 0):
+            for transport in transports:
+                transport.sendto(
+                    _build_probe_payload(transport.get_extra_info("sockname")[1]),
+                    (DISCOVERY_MCAST_ADDR, DISCOVERY_MCAST_PORT),
+                )
+            await asyncio.sleep(timeout / _PROBE_COUNT)
     finally:
-        transport.close()
+        for transport in transports:
+            transport.close()
     return list(protocol.results.values())

@@ -5,6 +5,7 @@
   "codeowners": ["@svalsemey"],
   "config_flow": true,
   "connectivity": ["network"],
+  "dependencies": ["network"],
   "dhcp": [
     {
       "macaddress": "94C691*"
@@ -19,5 +20,5 @@
     "asyncssh>=2.24.0,<3.0.0",
     "defusedxml>=0.7.1"
   ],
-  "version": "0.4.6"
+  "version": "0.4.7"
 }

@@ -23,7 +23,14 @@ from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from .conftest import BrokenBody, FakeGateway, FakeTLS, GatewayResponse
+from .conftest import (
+    CERTIFICATE,
+    NEW_CERTIFICATE,
+    BrokenBody,
+    FakeGateway,
+    FakeTLS,
+    GatewayResponse,
+)
 
 LISTING = "Mobile/GetDevicesFromCatg"
 LIGHTS = f"{LISTING}/{LdDeviceCategory.ACTUATOR_LIGHT}"
@@ -92,15 +99,20 @@ async def test_identity_changed(
     init_integration: MockConfigEntry,
     issue_registry: ir.IssueRegistry,
 ) -> None:
-    """Test that another certificate presented while running raises a repair issue."""
-    tls.certificate = b"other certificate"
+    """Test the repair issue of a certificate changed while running, until it is back."""
+    issue_id = f"identity_changed_{init_integration.entry_id}"
+    tls.certificate = NEW_CERTIFICATE
 
     await _async_poll(hass, freezer)
 
     assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
-    assert issue_registry.async_get_issue(
-        DOMAIN, f"identity_changed_{init_integration.entry_id}"
-    )
+    assert issue_registry.async_get_issue(DOMAIN, issue_id)
+
+    tls.certificate = CERTIFICATE
+    await _async_poll(hass, freezer)
+
+    assert hass.states.get(LIGHT).state == STATE_OFF
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
 @pytest.mark.parametrize(
