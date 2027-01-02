@@ -15,6 +15,7 @@ from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
+    async_capture_events,
     async_fire_time_changed,
     async_load_fixture,
 )
@@ -23,6 +24,8 @@ from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import (
     ATTR_ENTITY_ID,
+    EVENT_STATE_CHANGED,
+    SERVICE_TURN_OFF,
     SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
@@ -46,6 +49,7 @@ LISTING = "Mobile/GetDevicesFromCatg"
 LIGHTS = f"{LISTING}/{LdDeviceCategory.ACTUATOR_LIGHT}"
 COVERS = f"{LISTING}/{LdDeviceCategory.ACTUATOR_MOTOR}"
 LIGHT = "light.laundry_laundry"
+OTHER_LIGHT = "light.garden_garden_socket"
 LIGHT_KEY = "DEVC_00000000000000000000000000000000401"
 OTHER_LIGHT_KEY = "DEVC_00000000000000000000000000000000402"
 STATE = "Mobile/GetDeviceState"
@@ -267,6 +271,112 @@ async def test_poll_overlapping_command(
     assert hass.states.get(LIGHT).state == STATE_ON
 
     await lights.async_refresh()
+    assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_command_during_refresh(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a device is not read until the end of a command begun meanwhile."""
+    lights = init_integration.runtime_data.light
+    light_on = await _async_light_on(hass)
+    gateway.set(STATE, [light_on.replace("<value>true", "<value>false"), light_on])
+    state_gate, action_gate = gateway.hold(STATE), gateway.hold(ACTION)
+    refresh = hass.async_create_task(lights.async_refresh_device(LIGHT_KEY))
+    await state_gate.reached.wait()
+    command = hass.async_create_task(
+        hass.services.async_call(
+            LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: LIGHT}, blocking=True
+        )
+    )
+    await action_gate.reached.wait()
+
+    state_gate.set()
+    assert not await refresh
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+    assert not await lights.async_refresh_device(LIGHT_KEY)
+    assert len(gateway.requests(STATE)) == 1
+
+    action_gate.set()
+    await command
+    assert await lights.async_refresh_device(LIGHT_KEY)
+
+    assert hass.states.get(LIGHT).state == STATE_ON
+    assert len(gateway.requests(STATE)) == 2
+
+
+async def test_command_finished_during_refresh(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a device read before a command, now over, is to be read again."""
+    lights = init_integration.runtime_data.light
+    light_on = await _async_light_on(hass)
+    gateway.set(STATE, [light_on.replace("<value>true", "<value>false"), light_on])
+    gate = gateway.hold(STATE)
+    changes = async_capture_events(hass, EVENT_STATE_CHANGED)
+    refresh = hass.async_create_task(lights.async_refresh_device(LIGHT_KEY))
+    await gate.reached.wait()
+    await hass.services.async_call(
+        LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: LIGHT}, blocking=True
+    )
+
+    gate.set()
+    assert not await refresh
+    assert await lights.async_refresh_device(LIGHT_KEY)
+
+    assert [change.data["new_state"].state for change in changes] == [STATE_ON]
+    assert len(gateway.requests(STATE)) == 2
+
+
+async def test_refresh_during_command_on_other_device(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a command on a device does not put off the refresh of another one."""
+    lights = init_integration.runtime_data.light
+    gateway.set(STATE, await _async_light_on(hass))
+    gate = gateway.hold(ACTION)
+    command = hass.async_create_task(
+        hass.services.async_call(
+            LIGHT_DOMAIN,
+            SERVICE_TURN_OFF,
+            {ATTR_ENTITY_ID: OTHER_LIGHT},
+            blocking=True,
+        )
+    )
+    await gate.reached.wait()
+
+    assert await lights.async_refresh_device(LIGHT_KEY)
+    assert hass.states.get(LIGHT).state == STATE_ON
+    assert hass.states.get(OTHER_LIGHT).state == STATE_OFF
+
+    gate.set()
+    await command
+
+
+async def test_poll_failed_during_command(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a category that fails during a command is polled again at its end."""
+    lights = init_integration.runtime_data.light
+    gate = gateway.hold(ACTION)
+    command = hass.async_create_task(
+        hass.services.async_call(
+            LIGHT_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: LIGHT}, blocking=True
+        )
+    )
+    await gate.reached.wait()
+    gateway.set(LIGHTS, HTTPStatus.SERVICE_UNAVAILABLE)
+    await lights.async_refresh()
+    gateway.set(LIGHTS, await async_load_fixture(hass, "devices_light.xml"))
+
+    assert not await lights.async_refresh_device(LIGHT_KEY)
+    assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
+
+    gate.set()
+    await command
+    assert await lights.async_refresh_device(LIGHT_KEY)
+
     assert hass.states.get(LIGHT).state == STATE_OFF
 
 

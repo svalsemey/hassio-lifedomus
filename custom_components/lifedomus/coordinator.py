@@ -154,50 +154,66 @@ class LdCoordinator[TDev: LdDeviceSnapshot](LifedomusCoordinator[TDev]):
         """Initialize the coordinator for the configured category."""
         super().__init__(hass, api, entry, config.name)
         self._cfg = config
-        # Number of running commands per device.
+        # Running commands per device, and commands begun since the setup.
         self._commands: Counter[str] = Counter()
+        self._begun_commands: Counter[str] = Counter()
 
     @contextmanager
     def async_command(self, device_key: str) -> Generator[None]:
-        """Keep the snapshot of a device over the polls overlapping a command.
+        """Keep the snapshot of a device until the end of a command.
 
-        Such a poll may have read the device before the command: its entity
-        would leave the state it expects for the former one.
+        The polls and refreshes overlapping the command may have read the device
+        before it, or halfway when it takes several actions: its entity would
+        leave the state it expects for a former or partial one.
         """
         self._commands[device_key] += 1
+        self._begun_commands[device_key] += 1
         self._changed_keys.add(device_key)
         try:
             yield
         finally:
             self._commands[device_key] -= 1
 
-    async def async_refresh_device(self, device_key: str) -> None:
+    async def async_refresh_device(self, device_key: str) -> bool:
         """Read a device again through the state action and publish its snapshot.
 
-        A device that cannot be read keeps its snapshot until the next poll.
-        After a failed poll, the whole category is polled instead: the gateway
-        answers again, and another poll may not be scheduled.
+        Return False when a command on the device overlaps the refresh, which must
+        then be asked again. A device that cannot be read keeps its snapshot until
+        the next poll. After a failed poll, the whole category is polled instead:
+        the gateway answers again, and another poll may not be scheduled.
         """
+        if self._commands[device_key]:
+            return False
         if not self.last_update_success:
+            # The poll keeps the snapshot of a device commanded meanwhile.
             await self.async_refresh()
-            return
+            return True
+        begun_commands = self._begun_commands[device_key]
         changed_keys = self._changed_keys
         try:
-            returns = await self.api.async_request(
-                namespace=self._cfg.state_namespace,
-                action=self._cfg.state_action,
-                params={"device_key": device_key},
-            )
+            device = await self._async_read_device(device_key)
         except LifedomusApiError as err:
             _LOGGER.debug("Failed to fetch device %s: %s", device_key, err)
-            return
+            return True
+        if self._begun_commands[device_key] != begun_commands:
+            # The device may have been read before this command.
+            return False
+        # A poll may have removed the device meanwhile.
+        if device is not None and device_key in self.data:
+            self._async_set_item(device_key, device, changed_keys)
+        return True
+
+    async def _async_read_device(self, device_key: str) -> TDev | None:
+        """Return the snapshot of a device, None when the gateway does not give it."""
+        returns = await self.api.async_request(
+            namespace=self._cfg.state_namespace,
+            action=self._cfg.state_action,
+            params={"device_key": device_key},
+        )
         for parsed in self._parse_devices(returns):
             if parsed.device_key == device_key:
-                device = await self._async_enrich(parsed)
-                # A poll may have removed the device meanwhile.
-                if device_key in self.data:
-                    self._async_set_item(device_key, device, changed_keys)
-                return
+                return await self._async_enrich(parsed)
+        return None
 
     @override
     async def _async_poll(self) -> dict[str, TDev]:

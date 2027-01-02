@@ -1,5 +1,7 @@
 """Tests for the Lifedomus covers."""
 
+from http import HTTPStatus
+
 from custom_components.lifedomus.const import LdDeviceCategory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
@@ -15,6 +17,7 @@ from homeassistant.components.cover import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from .conftest import FakeGateway
@@ -102,3 +105,18 @@ async def test_cover_actions(hass: HomeAssistant, gateway: FakeGateway) -> None:
         (COVER_KEY, "CLSID-DEVC-PROP-MOTOR-UD", "CLSID-ACTION-UP", None),
         (COVER_KEY, "CLSID-DEVC-PROP-MOTOR-SW-STOP", "CLSID-ACTION-STOP", None),
     ]
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_action_failure(hass: HomeAssistant, gateway: FakeGateway) -> None:
+    """Test that a refused action restores the reported position."""
+    reported = hass.states.get(COVER)
+    gateway.set("CoreServices/ExecuteOneAction", HTTPStatus.SERVICE_UNAVAILABLE)
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            COVER_DOMAIN, CoverService.CLOSE, {ATTR_ENTITY_ID: COVER}, blocking=True
+        )
+
+    state = hass.states.get(COVER)
+    assert (state.state, state.attributes) == (reported.state, reported.attributes)

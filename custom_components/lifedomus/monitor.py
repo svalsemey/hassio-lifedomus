@@ -161,7 +161,7 @@ class LifedomusMonitor:
         self._loss_logged = False
 
         # Refresh debouncers per device or system variable, created on the first
-        # notification, and keys notified since the start of their last refresh.
+        # notification, and keys whose last refresh may precede their last change.
         self._refreshers: dict[str, Debouncer[Coroutine[Any, Any, None]]] = {}
         self._stale_keys: set[str] = set()
         self.notifications = NotificationLog()
@@ -601,14 +601,21 @@ class LifedomusMonitor:
         """Read a device or a system variable again wherever it is known.
 
         A debouncer drops the calls received while its function runs for longer
-        than the cooldown: the state read may precede them, so ask again.
+        than the cooldown: the state read may precede them, so ask again. A
+        device is also asked again until the end of the command sent to it.
         """
         self._stale_keys.discard(key)
         runtime = self._entry.runtime_data
         if key in LD_CLSID_SYSTEM_VARIABLES:
             await runtime.system_variables.async_refresh_variable(key)
         for coordinator in runtime.coordinators:
-            if key in coordinator.data:
+            if key in coordinator.data and not (
                 await coordinator.async_refresh_device(key)
-        if key in self._stale_keys:
-            self._refreshers[key].async_schedule_call()
+            ):
+                self._stale_keys.add(key)
+        # There is no refresher left once the monitor is stopped.
+        if key in self._stale_keys and (refresher := self._refreshers.get(key)):
+            # A cooldown over before the end of this function would be ignored:
+            # start a new one.
+            refresher.async_cancel()
+            refresher.async_schedule_call()
