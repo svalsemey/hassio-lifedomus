@@ -16,7 +16,6 @@ from custom_components.lifedomus.const import (
     CONF_ALARM_CODE,
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
-    CONF_NAME,
     CONF_PASSWORD,
     CONF_SITE_KEY,
     CONF_SITE_LABEL,
@@ -43,6 +42,7 @@ from yarl import URL
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResult, FlowResultType
 
 HOST = "192.168.1.10"
 OTHER_HOST = "192.168.1.20"
@@ -52,6 +52,7 @@ SITE_KEY = "SITE_00000000000000000000000000000000001"
 SITE_LABEL = "Home"
 OTHER_SITE_KEY = "SITE_00000000000000000000000000000000002"
 USER_KEY = "USER_00000000000000000000000000000000001"
+USER_NAME = "Alice"
 # User list of a gateway that does not hold the user of the entry.
 OTHER_USER = (
     "<return><user_key>USER_00000000000000000000000000000000002</user_key>"
@@ -71,7 +72,6 @@ NEW_CERTIFICATE_FINGERPRINT = hashlib.sha256(NEW_CERTIFICATE).hexdigest()
 
 ENTRY_DATA = {
     CONF_HOST: HOST,
-    CONF_NAME: SITE_LABEL,
     CONF_UUID: UUID,
     CONF_VERSION: VERSION,
     CONF_SITE_KEY: SITE_KEY,
@@ -386,3 +386,29 @@ def mock_discovery() -> Generator[AsyncMock]:
         return_value=[],
     ) as mock_discover:
         yield mock_discover
+
+
+async def async_complete_credentials(
+    hass: HomeAssistant, result: FlowResult
+) -> FlowResult:
+    """Select the site and the user, then submit the password."""
+    assert result["step_id"] == "site_select"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SITE_KEY: SITE_KEY}
+    )
+    assert result["step_id"] == "user_select"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_USER_KEY: USER_KEY}
+    )
+    assert result["step_id"] == "password"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: PASSWORD}
+    )
+
+
+def assert_entry_created(result: FlowResult, alarm_code: str = "") -> None:
+    """Check the config entry created for the test site."""
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == SITE_LABEL
+    assert result["data"] == ENTRY_DATA | {CONF_ALARM_CODE: alarm_code}
+    assert result["result"].unique_id == f"{UUID}:{SITE_KEY}"

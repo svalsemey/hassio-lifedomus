@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Detectați gateway-urile Lifedomus",
-        "description": "Selectați un gateway sau introduceți manual un host.",
+        "title": "Alegeți gateway-ul dvs.",
+        "description": "Alegeți un gateway găsit în rețeaua dvs. sau introduceți manual adresa.",
         "data": {
           "host": "Gateway"
         },
         "data_description": {
-          "host": "Gateway găsit în rețeaua locală sau opțiunea de introducere manuală."
+          "host": "Dacă gateway-ul dvs. nu este în listă, alegeți opțiunea de a introduce adresa."
         }
       },
       "gateway_manual": {
-        "title": "Introducere manuală a gazdei",
-        "description": "Introduceți gazda (adresa IP sau numele) gateway-ului Lifedomus.",
+        "title": "Introduceți adresa gateway-ului dvs.",
+        "description": "Introduceți adresa gateway-ului Lifedomus din rețeaua dvs. de acasă.",
         "data": {
-          "host": "Gazdă"
+          "host": "Adresă"
         },
         "data_description": {
-          "host": "Adresa IP sau numele gazdei gateway-ului; se utilizează portul 8443."
+          "host": "Adresa IP sau numele gateway-ului, de exemplu 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Gateway Lifedomus detectat",
-        "description": "Doriți să configurați gateway-ul {name} ({host})? Apoi veți alege un site și un utilizator."
+        "title": "Gateway Lifedomus găsit",
+        "description": "Doriți să adăugați gateway-ul {name} ({host})?\n\nApoi veți alege o locație și un utilizator și veți introduce parola acestui utilizator."
       },
       "site_select": {
-        "title": "Selectați un site",
-        "description": "Alegeți site-ul de configurat pe acest gateway.",
+        "title": "Alegeți o locație",
+        "description": "Alegeți locația pe care doriți să o adăugați în Home Assistant.",
         "data": {
-          "site_key": "Site"
+          "site_key": "Locație"
         },
         "data_description": {
-          "site_key": "Instalație configurată pe gateway; fiecare site devine o intrare."
+          "site_key": "O locație este o locuință configurată pe gateway. Fiecare locație se adaugă separat."
         }
       },
       "user_select": {
-        "title": "Selectați un utilizator",
-        "description": "Alegeți utilizatorul pentru acest site.",
+        "title": "Alegeți un utilizator",
+        "description": "Alegeți utilizatorul Lifedomus pe care îl va folosi Home Assistant.",
         "data": {
           "user_key": "Utilizator"
         },
         "data_description": {
-          "user_key": "Utilizatorul gateway-ului ale cărui drepturi le va folosi Home Assistant."
+          "user_key": "Home Assistant va avea aceleași drepturi ca acest utilizator."
         }
       },
       "password": {
-        "title": "Autentificare",
-        "description": "Introduceți parola pentru utilizatorul selectat.",
+        "title": "Introduceți parola",
+        "description": "Introduceți parola Lifedomus a acestui utilizator: **{user}**",
         "data": {
           "password": "Parolă"
         },
         "data_description": {
-          "password": "Parola utilizatorului, așa cum este definită în configurarea Lifedomus."
+          "password": "Home Assistant păstrează această parolă pentru a se conecta la gateway."
         }
       },
       "alarm_code": {
-        "title": "Panou de alarmă detectat",
-        "description": "Un panou de alarmă a fost detectat pe acest site. Introduceți acum codul de acces din 6 cifre sau lăsați câmpul gol pentru a omite. În timpul reconfigurării puteți, de asemenea, să ștergeți codul salvat.",
+        "title": "Cod alarmă",
+        "description": "Introduceți codul din 6 cifre al alarmei dvs. pentru a o controla din Home Assistant.\n\nLăsați câmpul gol dacă nu aveți alarmă sau dacă doriți să păstrați codul deja salvat. Fără cod, butoanele alarmei și comutatoarele zonelor nu sunt disponibile.",
         "data": {
           "alarm_code": "Cod alarmă",
-          "clear_alarm_code": "Șterge codul de alarmă salvat"
+          "clear_alarm_code": "Șterge codul salvat"
         },
         "data_description": {
-          "alarm_code": "Cod din 6 cifre care oferă utilizatorului acces la panou; necesar pentru activare, oprire, confirmarea evenimentelor și comutarea zonelor.",
-          "clear_alarm_code": "Uită codul salvat; acțiunile de alarmă devin indisponibile."
+          "alarm_code": "Oricine poate folosi Home Assistant va putea dezactiva alarma.",
+          "clear_alarm_code": "Butoanele alarmei și comutatoarele zonelor nu vor mai fi disponibile."
         }
       },
       "reauth_confirm": {
-        "title": "Reautentificare",
-        "description": "Gateway-ul de la {host} a refuzat parola salvată. Introduceți parola curentă a utilizatorului configurat.",
+        "title": "Introduceți noua parolă",
+        "description": "Gateway-ul de la adresa {host} a refuzat parola salvată.\n\nIntroduceți parola Lifedomus actuală a acestui utilizator: **{user}**",
         "data": {
           "password": "Parolă"
         },
         "data_description": {
-          "password": "Parola curentă a utilizatorului configurat pentru această intrare."
+          "password": "Aceasta înlocuiește parola salvată."
         }
       },
       "reconfigure": {
-        "title": "Reconfigurați gateway-ul",
-        "description": "Introduceți gazda curentă (adresa IP sau numele) gateway-ului. Codul de alarmă poate fi revizuit după aceea.",
+        "title": "Modificați setările gateway-ului",
+        "description": "Verificați adresa gateway-ului dvs. Dacă aveți o alarmă, veți putea apoi să îi modificați codul.\n\nDacă gateway-ul a fost înlocuit, restaurați mai întâi copia dvs. de rezervă pe cel nou.",
         "data": {
-          "host": "Gazdă"
+          "host": "Adresă"
         },
         "data_description": {
-          "host": "Dacă gateway-ul a fost înlocuit, restaurați mai întâi copia dvs. de rezervă pe cel nou."
+          "host": "Adresa IP sau numele gateway-ului, de exemplu 192.168.1.20."
         }
       },
       "identity": {
         "title": "Gateway-ul s-a schimbat",
-        "description": "Gateway-ul de la {host} nu prezintă identitatea înregistrată pentru această intrare. Parola dvs. este trimisă gateway-ului numai dacă continuați.\n\nContinuați numai dacă gateway-ul a fost resetat, actualizat sau înlocuit. În caz contrar, închideți această fereastră și verificați gazda.\n\n- Certificat: `{certificate}`\n- Cheie SSH: `{ssh_host_key}`"
+        "description": "Gateway-ul de la adresa {host} nu este cel pe care îl cunoaște Home Assistant. Parola dvs. îi este trimisă numai dacă continuați.\n\nContinuați numai dacă gateway-ul a fost resetat, actualizat sau înlocuit. În caz contrar, închideți această fereastră și verificați adresa.\n\n- Certificat: `{certificate}`\n- Cheie SSH: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Codul de alarmă a fost refuzat de gateway.",
-      "cannot_connect": "Conectarea la gateway a eșuat.",
-      "invalid_alarm_code": "Cod de alarmă invalid (sunt necesare 6 cifre).",
-      "invalid_auth": "Autentificare invalidă.",
-      "no_site_configured": "Niciun site configurat pe acest gateway.",
-      "invalid_response": "Gateway-ul a răspuns la cererea {request} cu un răspuns pe care integrarea nu îl poate citi.",
-      "request_timeout": "Gateway-ul a acceptat conexiunea, dar nu a răspuns la cererea {request} în {timeout} secunde.",
-      "identity_changed": "Gateway-ul de la {host} prezintă o altă identitate decât cea înregistrată. Dacă gateway-ul a fost resetat, actualizat sau înlocuit, acceptați noua identitate în Setări > Sistem > Reparații."
+      "alarm_code_denied": "Gateway-ul a refuzat acest cod de alarmă. Verificați-l, apoi încercați din nou.",
+      "cannot_connect": "Gateway-ul nu poate fi contactat. Verificați dacă adresa este corectă și dacă gateway-ul este pornit și conectat la rețeaua dvs.",
+      "invalid_alarm_code": "Codul de alarmă trebuie să aibă 6 cifre.",
+      "invalid_auth": "Gateway-ul a refuzat această parolă. Verificați-o, apoi încercați din nou.",
+      "no_site_configured": "Acest gateway nu are încă nicio locație. Restaurați copia dvs. de rezervă pe acesta sau configurați-vă locuința în Lifedomus, apoi încercați din nou.",
+      "invalid_response": "Gateway-ul a trimis un răspuns pe care Home Assistant nu îl poate folosi. Verificați adresa gateway-ului, apoi încercați din nou. Dacă problema persistă, reporniți gateway-ul. (Cerere: {request})",
+      "request_timeout": "Gateway-ul nu a răspuns în timpul prevăzut ({timeout} s). Încercați din nou. Dacă problema persistă, reporniți gateway-ul. (Cerere: {request})",
+      "identity_changed": "Gateway-ul de la adresa {host} nu este cel pe care îl cunoaște Home Assistant. Dacă a fost resetat, actualizat sau înlocuit, acceptați-l pe cel nou în Configurare > Sistem > Remedieri."
     },
     "abort": {
-      "already_configured": "Acest site este deja configurat. Dacă gateway-ul său a fost înlocuit, reconfigurați în schimb intrarea existentă.",
-      "already_in_progress": "O configurare a acestui gateway este deja în curs.",
-      "cannot_connect": "Conectarea la gateway a eșuat.",
-      "no_user_configured": "Niciun utilizator configurat pentru acest site.",
-      "reauth_successful": "Reautentificare finalizată.",
-      "reconfigure_successful": "Reconfigurare finalizată. Intrarea a fost actualizată.",
-      "site_in_use": "O altă intrare utilizează deja acest site pe noul gateway.\n\nȘtergeți cealaltă intrare, apoi reconfigurați-o din nou pe aceasta.",
-      "unique_id_mismatch": "Gateway-ul de la această gazdă nu conține site-ul și utilizatorul acestei intrări.\n\nVerificați gazda. Dacă gateway-ul a fost înlocuit, restaurați mai întâi copia dvs. de rezervă pe cel nou.\n\nDacă nu aveți o copie de rezervă sau dacă utilizatorul a fost șters, ștergeți această intrare și adăugați din nou gateway-ul."
+      "already_configured": "Această locație este deja în Home Assistant.\n\nDacă gateway-ul ei a fost înlocuit, folosiți în schimb opțiunea **Reconfigurare** de la intrarea Lifedomus existentă.",
+      "already_in_progress": "Acest gateway este deja în curs de adăugare.",
+      "cannot_connect": "Gateway-ul nu poate fi contactat. Verificați dacă este pornit și conectat la rețeaua dvs., apoi încercați din nou.",
+      "no_user_configured": "Această locație nu are niciun utilizator. Creați unul în Lifedomus, apoi încercați din nou.",
+      "reauth_successful": "Noua parolă a fost salvată.",
+      "reconfigure_successful": "Modificările dvs. au fost salvate.",
+      "site_in_use": "Această locație este deja în Home Assistant cu noul gateway, într-o altă intrare Lifedomus.\n\nȘtergeți cealaltă intrare, apoi începeți din nou.",
+      "unique_id_mismatch": "Gateway-ul de la această adresă nu conține locația și utilizatorul salvați în Home Assistant.\n\nVerificați adresa. Dacă gateway-ul a fost înlocuit, restaurați mai întâi copia dvs. de rezervă pe cel nou.\n\nDacă nu aveți o copie de rezervă sau dacă utilizatorul a fost șters, ștergeți această intrare Lifedomus și adăugați din nou gateway-ul."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Eșec la executarea {action} pe {entity}: {error}"
+    "cannot_connect": {
+      "message": "Gateway-ul de la adresa {host} nu poate fi contactat. Verificați dacă este pornit și conectat la rețeaua dvs."
     },
     "identity_changed": {
-      "message": "Gateway-ul de la {host} prezintă o altă identitate decât cea înregistrată. Dacă gateway-ul a fost resetat, actualizat sau înlocuit, acceptați noua identitate în Setări > Sistem > Reparații."
+      "message": "Gateway-ul de la adresa {host} nu este cel pe care îl cunoaște Home Assistant. Dacă a fost resetat, actualizat sau înlocuit, acceptați-l pe cel nou în Configurare > Sistem > Remedieri."
+    },
+    "invalid_auth": {
+      "message": "Gateway-ul de la adresa {host} a refuzat parola salvată. Introduceți parola actuală în Configurare > Dispozitive și servicii > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "Gateway-ul de la adresa {host} a trimis un răspuns pe care Home Assistant nu îl poate folosi. Dacă problema persistă, reporniți gateway-ul. (Cerere: {request})"
+    },
+    "request_timeout": {
+      "message": "Gateway-ul de la adresa {host} nu a răspuns în timpul prevăzut ({timeout} s). Dacă problema persistă, reporniți gateway-ul. (Cerere: {request})"
     },
     "setpoint_unknown": {
       "message": "{entity} nu poate fi pornit deoarece ultima temperatură setată este necunoscută. Setați o temperatură, de exemplu în aplicația Lifedomus, pentru a-l porni."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Conectarea la gateway a eșuat. Asigurați-vă că este pornit și accesibil, apoi încercați din nou.",
-          "other_installation": "Acest gateway nu conține site-ul și utilizatorul acestei intrări.\n\nDacă acesta înlocuiește gateway-ul dvs., restaurați copia dvs. de rezervă pe acest gateway, apoi încercați din nou. Dacă nu aveți o copie de rezervă, ștergeți această intrare și adăugați din nou gateway-ul.\n\nÎn caz contrar, lăsați acest gateway așa cum este și reconfigurați această intrare cu adresa gateway-ului dvs."
+          "other_installation": "Acest gateway nu conține locația și utilizatorul acestei intrări.\n\nDacă acesta înlocuiește gateway-ul dvs., restaurați copia dvs. de rezervă pe acest gateway, apoi încercați din nou. Dacă nu aveți o copie de rezervă, ștergeți această intrare și adăugați din nou gateway-ul.\n\nÎn caz contrar, lăsați acest gateway așa cum este și reconfigurați această intrare cu adresa gateway-ului dvs."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Introduceți manual gazda"
+        "manual": "Introduceți adresa"
       }
     }
   }

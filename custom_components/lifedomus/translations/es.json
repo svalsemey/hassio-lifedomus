@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Detectar pasarelas Lifedomus",
-        "description": "Seleccione una pasarela o elija introducir un host manualmente.",
+        "title": "Elegir su pasarela",
+        "description": "Elija una pasarela encontrada en su red o introduzca la dirección manualmente.",
         "data": {
           "host": "Pasarela"
         },
         "data_description": {
-          "host": "Pasarela encontrada en la red local, u opción de entrada manual."
+          "host": "Si su pasarela no aparece en la lista, elija la opción para introducir la dirección."
         }
       },
       "gateway_manual": {
-        "title": "Entrada manual de host",
-        "description": "Introduzca el host (dirección IP o nombre de host) de su pasarela Lifedomus.",
+        "title": "Introducir la dirección de su pasarela",
+        "description": "Introduzca la dirección de su pasarela Lifedomus en su red doméstica.",
         "data": {
-          "host": "Host"
+          "host": "Dirección"
         },
         "data_description": {
-          "host": "Dirección IP o nombre de host de la pasarela; se utiliza el puerto 8443."
+          "host": "Dirección IP o nombre de la pasarela, por ejemplo 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Pasarela Lifedomus detectada",
-        "description": "¿Desea configurar la pasarela {name} ({host})? A continuación elegirá un sitio y un usuario."
+        "title": "Pasarela Lifedomus encontrada",
+        "description": "¿Desea añadir la pasarela {name} ({host})?\n\nA continuación, elegirá una instalación y un usuario, e introducirá la contraseña de ese usuario."
       },
       "site_select": {
-        "title": "Seleccionar un sitio",
-        "description": "Elija el sitio que desea configurar en esta pasarela.",
+        "title": "Elegir una instalación",
+        "description": "Elija la instalación que desea añadir a Home Assistant.",
         "data": {
-          "site_key": "Sitio"
+          "site_key": "Instalación"
         },
         "data_description": {
-          "site_key": "Instalación configurada en la pasarela; cada sitio se convierte en una entrada."
+          "site_key": "Una instalación corresponde a una vivienda configurada en la pasarela. Cada una se añade por separado."
         }
       },
       "user_select": {
-        "title": "Seleccionar un usuario",
-        "description": "Elija el usuario para este sitio.",
+        "title": "Elegir un usuario",
+        "description": "Elija el usuario de Lifedomus con el que se conectará Home Assistant.",
         "data": {
           "user_key": "Usuario"
         },
         "data_description": {
-          "user_key": "Usuario de la pasarela cuyos derechos utilizará Home Assistant."
+          "user_key": "Home Assistant tendrá los mismos permisos que este usuario."
         }
       },
       "password": {
-        "title": "Autenticación",
-        "description": "Introduzca la contraseña del usuario seleccionado.",
+        "title": "Introducir la contraseña",
+        "description": "Introduzca la contraseña de Lifedomus de este usuario: **{user}**",
         "data": {
           "password": "Contraseña"
         },
         "data_description": {
-          "password": "Contraseña del usuario tal como se definió en la configuración de Lifedomus."
+          "password": "Home Assistant guarda esta contraseña para conectarse a la pasarela."
         }
       },
       "alarm_code": {
-        "title": "Panel de alarma detectado",
-        "description": "Se detectó un panel de alarma en este sitio. Introduzca ahora el código de acceso de 6 dígitos, o deje el campo vacío para omitir. Durante la reconfiguración, también puede borrar el código almacenado.",
+        "title": "Código de alarma",
+        "description": "Introduzca el código de 6 dígitos de su alarma para controlarla desde Home Assistant.\n\nDeje el campo vacío si no tiene alarma o si quiere conservar el código ya guardado. Sin código, los botones de la alarma y los interruptores de las zonas no están disponibles.",
         "data": {
           "alarm_code": "Código de alarma",
-          "clear_alarm_code": "Borrar código de alarma guardado"
+          "clear_alarm_code": "Eliminar el código guardado"
         },
         "data_description": {
-          "alarm_code": "Código de 6 dígitos que concede al usuario acceso al panel; necesario para activar, detener, reconocer eventos y conmutar zonas.",
-          "clear_alarm_code": "Olvidar el código almacenado; las acciones de alarma dejan de estar disponibles."
+          "alarm_code": "Cualquier persona que pueda usar Home Assistant podrá desactivar la alarma.",
+          "clear_alarm_code": "Los botones de la alarma y los interruptores de las zonas dejarán de estar disponibles."
         }
       },
       "reauth_confirm": {
-        "title": "Volver a autenticar",
-        "description": "La pasarela en {host} rechazó la contraseña almacenada. Introduzca la contraseña actual del usuario configurado.",
+        "title": "Introducir la nueva contraseña",
+        "description": "La pasarela en la dirección {host} ha rechazado la contraseña guardada.\n\nIntroduzca la contraseña actual de Lifedomus de este usuario: **{user}**",
         "data": {
           "password": "Contraseña"
         },
         "data_description": {
-          "password": "Contraseña actual del usuario configurado para esta entrada."
+          "password": "Sustituye a la contraseña guardada."
         }
       },
       "reconfigure": {
-        "title": "Reconfigurar la pasarela",
-        "description": "Introduzca el host actual (dirección IP o nombre de host) de la pasarela. El código de alarma se podrá revisar después.",
+        "title": "Cambiar los ajustes de la pasarela",
+        "description": "Compruebe la dirección de su pasarela. Si tiene una alarma, después podrá cambiar su código.\n\nSi la pasarela se ha sustituido, restaure primero su copia de seguridad en la nueva.",
         "data": {
-          "host": "Host"
+          "host": "Dirección"
         },
         "data_description": {
-          "host": "Si la pasarela se ha sustituido, restaure primero su copia de seguridad en la nueva."
+          "host": "Dirección IP o nombre de la pasarela, por ejemplo 192.168.1.20."
         }
       },
       "identity": {
         "title": "La pasarela ha cambiado",
-        "description": "La pasarela en {host} no presenta la identidad registrada para esta entrada. Su contraseña solo se enviará a la pasarela si usted continúa.\n\nContinúe solo si la pasarela se ha restablecido, actualizado o sustituido. De lo contrario, cierre este cuadro de diálogo y compruebe el host.\n\n- Certificado: `{certificate}`\n- Clave SSH: `{ssh_host_key}`"
+        "description": "La pasarela en la dirección {host} no es la que Home Assistant conoce. Su contraseña solo se le enviará si usted continúa.\n\nContinúe solo si la pasarela se ha restablecido, actualizado o sustituido. De lo contrario, cierre este cuadro de diálogo y compruebe la dirección.\n\n- Certificado: `{certificate}`\n- Clave SSH: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "El código de alarma fue rechazado por la pasarela.",
-      "cannot_connect": "No se pudo conectar con la pasarela.",
-      "invalid_alarm_code": "Código de alarma inválido (se requieren 6 dígitos).",
-      "invalid_auth": "Autenticación inválida.",
-      "no_site_configured": "No hay ningún sitio configurado en esta pasarela.",
-      "invalid_response": "La pasarela respondió a la solicitud {request} con una respuesta que la integración no puede leer.",
-      "request_timeout": "La pasarela aceptó la conexión, pero no respondió a la solicitud {request} en {timeout} segundos.",
-      "identity_changed": "La pasarela en {host} presenta una identidad distinta de la registrada. Si la pasarela se ha restablecido, actualizado o sustituido, acepte la nueva identidad en Ajustes > Sistema > Reparaciones."
+      "alarm_code_denied": "La pasarela ha rechazado este código de alarma. Compruébelo y vuelva a intentarlo.",
+      "cannot_connect": "No se puede acceder a la pasarela. Compruebe que la dirección es correcta y que la pasarela está encendida y conectada a su red.",
+      "invalid_alarm_code": "El código de alarma debe tener 6 dígitos.",
+      "invalid_auth": "La pasarela ha rechazado esta contraseña. Compruébela y vuelva a intentarlo.",
+      "no_site_configured": "Esta pasarela aún no tiene ninguna instalación. Restaure en ella su copia de seguridad, o configure su vivienda en Lifedomus, y vuelva a intentarlo.",
+      "invalid_response": "La pasarela ha enviado una respuesta que Home Assistant no puede utilizar. Compruebe la dirección de la pasarela y vuelva a intentarlo. Si el problema continúa, reinicie la pasarela. (Solicitud: {request})",
+      "request_timeout": "La pasarela no ha respondido en {timeout} segundos. Vuelva a intentarlo. Si el problema continúa, reinicie la pasarela. (Solicitud: {request})",
+      "identity_changed": "La pasarela en la dirección {host} no es la que Home Assistant conoce. Si se ha restablecido, actualizado o sustituido, acepte la nueva en Configuración > Sistema > Reparaciones."
     },
     "abort": {
-      "already_configured": "Este sitio ya está configurado. Si su pasarela se ha sustituido, reconfigure la entrada existente en lugar de añadir una nueva.",
-      "already_in_progress": "Ya hay una configuración de esta pasarela en curso.",
-      "cannot_connect": "No se pudo conectar con la pasarela.",
-      "no_user_configured": "No hay ningún usuario configurado para este sitio.",
-      "reauth_successful": "Reautenticación completada.",
-      "reconfigure_successful": "Reconfiguración completada. La entrada se actualizó.",
-      "site_in_use": "Otra entrada ya utiliza este sitio en la nueva pasarela.\n\nElimine esa otra entrada y, a continuación, vuelva a reconfigurar esta.",
-      "unique_id_mismatch": "La pasarela de este host no contiene el sitio y el usuario de esta entrada.\n\nCompruebe el host. Si la pasarela se ha sustituido, restaure primero su copia de seguridad en la nueva.\n\nSi no tiene una copia de seguridad, o si el usuario se ha eliminado, elimine esta entrada y añada de nuevo la pasarela."
+      "already_configured": "Esta instalación ya está en Home Assistant.\n\nSi la pasarela de esta instalación se ha sustituido, utilice la opción **Reconfigurar** de la entrada de Lifedomus ya existente.",
+      "already_in_progress": "Esta pasarela ya se está añadiendo.",
+      "cannot_connect": "No se puede acceder a la pasarela. Compruebe que está encendida y conectada a su red y vuelva a intentarlo.",
+      "no_user_configured": "Esta instalación no tiene ningún usuario. Cree uno en Lifedomus y vuelva a intentarlo.",
+      "reauth_successful": "La nueva contraseña se ha guardado.",
+      "reconfigure_successful": "Los cambios se han guardado.",
+      "site_in_use": "Esta instalación ya está en Home Assistant con la nueva pasarela, en otra entrada de Lifedomus.\n\nElimine esa otra entrada y vuelva a empezar.",
+      "unique_id_mismatch": "La pasarela de esta dirección no tiene la instalación y el usuario guardados en Home Assistant.\n\nCompruebe la dirección. Si la pasarela se ha sustituido, restaure primero su copia de seguridad en la nueva.\n\nSi no tiene una copia de seguridad, o si el usuario se ha eliminado, elimine esta entrada de Lifedomus y añada de nuevo la pasarela."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Error al ejecutar {action} en {entity}: {error}"
+    "cannot_connect": {
+      "message": "No se puede acceder a la pasarela en la dirección {host}. Compruebe que está encendida y conectada a su red."
     },
     "identity_changed": {
-      "message": "La pasarela en {host} presenta una identidad distinta de la registrada. Si la pasarela se ha restablecido, actualizado o sustituido, acepte la nueva identidad en Ajustes > Sistema > Reparaciones."
+      "message": "La pasarela en la dirección {host} no es la que Home Assistant conoce. Si se ha restablecido, actualizado o sustituido, acepte la nueva en Configuración > Sistema > Reparaciones."
+    },
+    "invalid_auth": {
+      "message": "La pasarela en la dirección {host} ha rechazado la contraseña guardada. Introduzca la actual en Configuración > Dispositivos y servicios > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "La pasarela en la dirección {host} ha enviado una respuesta que Home Assistant no puede utilizar. Si el problema continúa, reinicie la pasarela. (Solicitud: {request})"
+    },
+    "request_timeout": {
+      "message": "La pasarela en la dirección {host} no ha respondido en {timeout} segundos. Si el problema continúa, reinicie la pasarela. (Solicitud: {request})"
     },
     "setpoint_unknown": {
       "message": "No se puede encender {entity} porque se desconoce la última temperatura ajustada. Ajuste una temperatura, por ejemplo en la aplicación Lifedomus, para encenderlo."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "No se pudo conectar con la pasarela. Asegúrese de que está encendida y accesible y vuelva a intentarlo.",
-          "other_installation": "Esta pasarela no contiene el sitio y el usuario de esta entrada.\n\nSi esta pasarela sustituye a la suya, restaure su copia de seguridad en esta pasarela y vuelva a intentarlo. Si no tiene una copia de seguridad, elimine esta entrada y añada de nuevo la pasarela.\n\nDe lo contrario, deje esta pasarela como está y reconfigure esta entrada con la dirección de su pasarela."
+          "other_installation": "Esta pasarela no contiene la instalación y el usuario de esta entrada.\n\nSi esta pasarela sustituye a la suya, restaure su copia de seguridad en esta pasarela y vuelva a intentarlo. Si no tiene una copia de seguridad, elimine esta entrada y añada de nuevo la pasarela.\n\nDe lo contrario, deje esta pasarela como está y reconfigure esta entrada con la dirección de su pasarela."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Introducir el host manualmente"
+        "manual": "Introducir la dirección"
       }
     }
   }

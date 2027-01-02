@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Lifedomus ağ geçitlerini keşfet",
-        "description": "Bir ağ geçidi seçin veya bir ana bilgisayarı manuel olarak girin.",
+        "title": "Ağ geçidinizi seçin",
+        "description": "Ağınızda bulunan bir ağ geçidini seçin veya adresini kendiniz girin.",
         "data": {
           "host": "Ağ geçidi"
         },
         "data_description": {
-          "host": "Yerel ağda bulunan ağ geçidi veya manuel giriş seçeneği."
+          "host": "Ağ geçidiniz listede yoksa adresini girmeyi seçin."
         }
       },
       "gateway_manual": {
-        "title": "Manuel ana bilgisayar girişi",
-        "description": "Lifedomus ağ geçidinizin ana bilgisayarını (IP adresi veya ana bilgisayar adı) girin.",
+        "title": "Ağ geçidinizin adresini girin",
+        "description": "Lifedomus ağ geçidinizin ev ağınızdaki adresini girin.",
         "data": {
-          "host": "Ana bilgisayar"
+          "host": "Adres"
         },
         "data_description": {
-          "host": "Ağ geçidinin IP adresi veya ana bilgisayar adı; 8443 numaralı bağlantı noktası kullanılır."
+          "host": "Ağ geçidinin IP adresi veya adı, örneğin 192.168.1.20."
         }
       },
       "discovery_confirm": {
         "title": "Lifedomus ağ geçidi bulundu",
-        "description": "{name} ({host}) ağ geçidini kurmak istiyor musunuz? Ardından bir site ve bir kullanıcı seçeceksiniz."
+        "description": "{name} ({host}) ağ geçidini eklemek istiyor musunuz?\n\nArdından bir konum ve bir kullanıcı seçecek, sonra bu kullanıcının parolasını gireceksiniz."
       },
       "site_select": {
-        "title": "Bir site seçin",
-        "description": "Bu ağ geçidinde yapılandırılacak siteyi seçin.",
+        "title": "Bir konum seçin",
+        "description": "Home Assistant'a eklenecek konumu seçin.",
         "data": {
-          "site_key": "Site"
+          "site_key": "Konum"
         },
         "data_description": {
-          "site_key": "Ağ geçidinde yapılandırılmış kurulum; her site bir girdi olur."
+          "site_key": "Konum, ağ geçidinde ayarlanmış bir evdir. Her konum ayrı ayrı eklenir."
         }
       },
       "user_select": {
         "title": "Bir kullanıcı seçin",
-        "description": "Bu site için kullanıcıyı seçin.",
+        "description": "Home Assistant'ın kullanacağı Lifedomus kullanıcısını seçin.",
         "data": {
           "user_key": "Kullanıcı"
         },
         "data_description": {
-          "user_key": "Home Assistant tarafından hakları kullanılacak ağ geçidi kullanıcısı."
+          "user_key": "Home Assistant bu kullanıcıyla aynı haklara sahip olacak."
         }
       },
       "password": {
-        "title": "Kimlik doğrulama",
-        "description": "Seçilen kullanıcı için parolayı girin.",
+        "title": "Parolayı girin",
+        "description": "Şu kullanıcının Lifedomus parolasını girin: **{user}**",
         "data": {
           "password": "Parola"
         },
         "data_description": {
-          "password": "Kullanıcının parolası, Lifedomus yapılandırmasında tanımlandığı şekilde."
+          "password": "Home Assistant, ağ geçidine bağlanmak için bu parolayı saklar."
         }
       },
       "alarm_code": {
-        "title": "Alarm paneli algılandı",
-        "description": "Bu sitede bir alarm paneli algılandı. Şimdi 6 haneli erişim kodunu girin veya atlamak için alanı boş bırakın. Yeniden yapılandırma sırasında, kaydedilmiş kodu da temizleyebilirsiniz.",
+        "title": "Alarm kodu",
+        "description": "Alarmınızı Home Assistant'tan kontrol etmek için 6 haneli kodunu girin.\n\nAlarmınız yoksa veya daha önce kaydedilen kodu korumak istiyorsanız alanı boş bırakın. Kod olmadan alarm düğmeleri ve bölge anahtarları kullanılamaz.",
         "data": {
           "alarm_code": "Alarm kodu",
-          "clear_alarm_code": "Kaydedilmiş alarm kodunu temizle"
+          "clear_alarm_code": "Kaydedilen kodu sil"
         },
         "data_description": {
-          "alarm_code": "Kullanıcıya panele erişim sağlayan 6 haneli kod; etkinleştirme, durdurma, olayları onaylama ve bölgeleri değiştirme için gereklidir.",
-          "clear_alarm_code": "Kaydedilmiş kodu unut; alarm eylemleri kullanılamaz hale gelir."
+          "alarm_code": "Home Assistant'ı kullanabilen herkes alarmı devre dışı bırakabilecek.",
+          "clear_alarm_code": "Alarm düğmeleri ve bölge anahtarları kullanılamaz hale gelecek."
         }
       },
       "reauth_confirm": {
-        "title": "Yeniden kimlik doğrulama",
-        "description": "{host} adresindeki ağ geçidi kaydedilmiş parolayı reddetti. Yapılandırılmış kullanıcının geçerli parolasını girin.",
+        "title": "Yeni parolayı girin",
+        "description": "{host} adresindeki ağ geçidi kaydedilen parolayı reddetti.\n\nŞu kullanıcının geçerli Lifedomus parolasını girin: **{user}**",
         "data": {
           "password": "Parola"
         },
         "data_description": {
-          "password": "Bu girdi için yapılandırılmış kullanıcının geçerli parolası."
+          "password": "Kaydedilen parolanın yerini alır."
         }
       },
       "reconfigure": {
-        "title": "Ağ geçidini yeniden yapılandır",
-        "description": "Ağ geçidinin geçerli ana bilgisayarını (IP adresi veya ana bilgisayar adı) girin. Ardından alarm kodu gözden geçirilebilir.",
+        "title": "Ağ geçidinin ayarlarını değiştirin",
+        "description": "Ağ geçidinizin adresini kontrol edin. Ardından, alarmınız varsa kodunu değiştirebilirsiniz.\n\nAğ geçidi yenisiyle değiştirildiyse önce yedeğinizi yeni ağ geçidine geri yükleyin.",
         "data": {
-          "host": "Ana bilgisayar"
+          "host": "Adres"
         },
         "data_description": {
-          "host": "Ağ geçidi yenisiyle değiştirildiyse önce yedeğinizi yeni ağ geçidine geri yükleyin."
+          "host": "Ağ geçidinin IP adresi veya adı, örneğin 192.168.1.20."
         }
       },
       "identity": {
         "title": "Ağ geçidi değişti",
-        "description": "{host} adresindeki ağ geçidi bu girdi için kaydedilen kimliği sunmuyor. Parolanız bu ağ geçidine yalnızca devam ederseniz gönderilir.\n\nYalnızca ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse devam edin. Aksi takdirde bu pencereyi kapatın ve ana bilgisayarı kontrol edin.\n\n- Sertifika: `{certificate}`\n- SSH anahtarı: `{ssh_host_key}`"
+        "description": "{host} adresindeki ağ geçidi, Home Assistant'ın tanıdığı ağ geçidi değil. Parolanız ona yalnızca devam ederseniz gönderilir.\n\nYalnızca ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse devam edin. Aksi takdirde bu pencereyi kapatın ve adresi kontrol edin.\n\n- Sertifika: `{certificate}`\n- SSH anahtarı: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Alarm kodu ağ geçidi tarafından reddedildi.",
-      "cannot_connect": "Ağ geçidine bağlanılamadı.",
-      "invalid_alarm_code": "Geçersiz alarm kodu (6 hane gerekli).",
-      "invalid_auth": "Geçersiz kimlik doğrulama.",
-      "no_site_configured": "Bu ağ geçidinde yapılandırılmış bir site yok.",
-      "invalid_response": "Ağ geçidi {request} isteğine entegrasyonun okuyamadığı bir yanıt verdi.",
-      "request_timeout": "Ağ geçidi bağlantıyı kabul etti ancak {request} isteğini {timeout} saniye içinde yanıtlamadı.",
-      "identity_changed": "{host} adresindeki ağ geçidi kaydedilenden farklı bir kimlik sunuyor. Ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse yeni kimliği Ayarlar > Sistem > Onarımlar bölümünde kabul edin."
+      "alarm_code_denied": "Ağ geçidi bu alarm kodunu reddetti. Kodu kontrol edin, ardından tekrar deneyin.",
+      "cannot_connect": "Ağ geçidine ulaşılamıyor. Adresin doğru olduğunu, ağ geçidinin açık ve ağınıza bağlı olduğunu kontrol edin.",
+      "invalid_alarm_code": "Alarm kodu 6 haneli olmalıdır.",
+      "invalid_auth": "Ağ geçidi bu parolayı reddetti. Parolayı kontrol edin, ardından tekrar deneyin.",
+      "no_site_configured": "Bu ağ geçidinde henüz bir konum yok. Yedeğinizi ağ geçidine geri yükleyin veya evinizi Lifedomus'ta ayarlayın, ardından tekrar deneyin.",
+      "invalid_response": "Ağ geçidi, Home Assistant'ın kullanamadığı bir yanıt gönderdi. Ağ geçidinin adresini kontrol edin, ardından tekrar deneyin. Sorun devam ederse ağ geçidini yeniden başlatın. (İstek: {request})",
+      "request_timeout": "Ağ geçidi {timeout} saniye içinde yanıt vermedi. Tekrar deneyin. Sorun devam ederse ağ geçidini yeniden başlatın. (İstek: {request})",
+      "identity_changed": "{host} adresindeki ağ geçidi, Home Assistant'ın tanıdığı ağ geçidi değil. Sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse yeni ağ geçidini Ayarlar > Sistem > Onarımlar bölümünde kabul edin."
     },
     "abort": {
-      "already_configured": "Bu site zaten yapılandırılmış. Ağ geçidi yenisiyle değiştirildiyse bunun yerine mevcut girdiyi yeniden yapılandırın.",
-      "already_in_progress": "Bu ağ geçidinin yapılandırması zaten devam ediyor.",
-      "cannot_connect": "Ağ geçidine bağlanılamadı.",
-      "no_user_configured": "Bu site için yapılandırılmış kullanıcı yok.",
-      "reauth_successful": "Yeniden kimlik doğrulama tamamlandı.",
-      "reconfigure_successful": "Yeniden yapılandırma tamamlandı. Girdi güncellendi.",
-      "site_in_use": "Yeni ağ geçidinde bu siteyi zaten başka bir girdi kullanıyor.\n\nDiğer girdiyi silin, ardından bu girdiyi yeniden yapılandırmayı tekrar deneyin.",
-      "unique_id_mismatch": "Bu ana bilgisayardaki ağ geçidi, bu girdinin sitesini ve kullanıcısını içermiyor.\n\nAna bilgisayarı kontrol edin. Ağ geçidi yenisiyle değiştirildiyse önce yedeğinizi yeni ağ geçidine geri yükleyin.\n\nYedeğiniz yoksa veya kullanıcı silindiyse bu girdiyi silin ve ağ geçidini yeniden ekleyin."
+      "already_configured": "Bu konum zaten Home Assistant'ta var.\n\nAğ geçidi yenisiyle değiştirildiyse bunun yerine mevcut Lifedomus girdisinde **Yeniden Yapılandır** seçeneğini kullanın.",
+      "already_in_progress": "Bu ağ geçidi zaten ekleniyor.",
+      "cannot_connect": "Ağ geçidine ulaşılamıyor. Açık ve ağınıza bağlı olduğunu kontrol edin, ardından tekrar deneyin.",
+      "no_user_configured": "Bu konumun hiç kullanıcısı yok. Lifedomus'ta bir kullanıcı oluşturun, ardından tekrar deneyin.",
+      "reauth_successful": "Yeni parola kaydedildi.",
+      "reconfigure_successful": "Değişiklikleriniz kaydedildi.",
+      "site_in_use": "Bu konum, yeni ağ geçidiyle birlikte başka bir Lifedomus girdisi olarak zaten Home Assistant'ta var.\n\nDiğer girdiyi silin, ardından yeniden başlayın.",
+      "unique_id_mismatch": "Bu adresteki ağ geçidinde, Home Assistant'ta kayıtlı konum ve kullanıcı yok.\n\nAdresi kontrol edin. Ağ geçidi yenisiyle değiştirildiyse önce yedeğinizi yeni ağ geçidine geri yükleyin.\n\nYedeğiniz yoksa veya kullanıcı silindiyse bu Lifedomus girdisini silin ve ağ geçidini yeniden ekleyin."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "{action} eylemi {entity} üzerinde gerçekleştirilemedi: {error}"
+    "cannot_connect": {
+      "message": "{host} adresindeki ağ geçidine ulaşılamıyor. Açık ve ağınıza bağlı olduğunu kontrol edin."
     },
     "identity_changed": {
-      "message": "{host} adresindeki ağ geçidi kaydedilenden farklı bir kimlik sunuyor. Ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse yeni kimliği Ayarlar > Sistem > Onarımlar bölümünde kabul edin."
+      "message": "{host} adresindeki ağ geçidi, Home Assistant'ın tanıdığı ağ geçidi değil. Sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse yeni ağ geçidini Ayarlar > Sistem > Onarımlar bölümünde kabul edin."
+    },
+    "invalid_auth": {
+      "message": "{host} adresindeki ağ geçidi kaydedilen parolayı reddetti. Geçerli parolayı Ayarlar > Cihazlar ve hizmetler > Lifedomus bölümünde girin."
+    },
+    "invalid_response": {
+      "message": "{host} adresindeki ağ geçidi, Home Assistant'ın kullanamadığı bir yanıt gönderdi. Sorun devam ederse ağ geçidini yeniden başlatın. (İstek: {request})"
+    },
+    "request_timeout": {
+      "message": "{host} adresindeki ağ geçidi {timeout} saniye içinde yanıt vermedi. Sorun devam ederse ağ geçidini yeniden başlatın. (İstek: {request})"
     },
     "setpoint_unknown": {
       "message": "Son ayarlanan sıcaklık bilinmediği için {entity} açılamıyor. Açmak için, örneğin Lifedomus uygulamasından, bir sıcaklık ayarlayın."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Ağ geçidine bağlanılamadı. Açık ve erişilebilir olduğundan emin olun, ardından tekrar deneyin.",
-          "other_installation": "Bu ağ geçidi, bu girdinin sitesini ve kullanıcısını içermiyor.\n\nBu ağ geçidi sizinkinin yerini alıyorsa yedeğinizi bu ağ geçidine geri yükleyin, ardından tekrar deneyin. Yedeğiniz yoksa bu girdiyi silin ve ağ geçidini yeniden ekleyin.\n\nAksi takdirde bu ağ geçidini olduğu gibi bırakın ve bu girdiyi kendi ağ geçidinizin adresiyle yeniden yapılandırın."
+          "other_installation": "Bu ağ geçidi, bu girdinin konumunu ve kullanıcısını içermiyor.\n\nBu ağ geçidi sizinkinin yerini alıyorsa yedeğinizi bu ağ geçidine geri yükleyin, ardından tekrar deneyin. Yedeğiniz yoksa bu girdiyi silin ve ağ geçidini yeniden ekleyin.\n\nAksi takdirde bu ağ geçidini olduğu gibi bırakın ve bu girdiyi kendi ağ geçidinizin adresiyle yeniden yapılandırın."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Ana bilgisayarı manuel olarak girin"
+        "manual": "Adresi girin"
       }
     }
   }

@@ -32,16 +32,19 @@ from homeassistant.components.climate import (
     HVACAction,
     HVACMode,
 )
+from homeassistant.components.scene import DOMAIN as SCENE_DOMAIN
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_SUPPORTED_FEATURES,
     EVENT_STATE_CHANGED,
+    SERVICE_TURN_ON,
     STATE_UNKNOWN,
     Platform,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 
 from .conftest import FakeGateway, GatewayResponse
 
@@ -687,18 +690,31 @@ async def test_temperature_and_off_while_off(
 
 
 @pytest.mark.parametrize(
-    ("gateway_overrides", "hvac_mode", "sent"),
+    ("gateway_overrides", "hvac_mode", "sent", "temperature"),
     [
         pytest.param(
             {CLIMATES: _thermostat({"THERMOSTAT": "true"}, STOP, SETPOINT)},
             HVACMode.OFF,
             [(*SETPOINT, "20.0"), (*STOP, None)],
+            None,
             id="stopped after the setpoint",
+        ),
+        pytest.param(
+            {
+                CLIMATES: _thermostat(
+                    {"REGULATION-ON": "true"}, REGULATION_ON, REGULATION_OFF, SETPOINT
+                )
+            },
+            HVACMode.OFF,
+            [(*SETPOINT, "20.0"), (*REGULATION_OFF, None)],
+            20,
+            id="switched off after the setpoint",
         ),
         pytest.param(
             {CLIMATES: _thermostat({"THERMOSTAT": "false"}, STOP, SETPOINT)},
             HVACMode.HEAT,
             [(*SETPOINT, "20.0")],
+            20,
             id="switched on by the setpoint",
         ),
         pytest.param(
@@ -709,6 +725,7 @@ async def test_temperature_and_off_while_off(
             },
             HVACMode.HEAT,
             [(*REGULATION_ON, None), (*SETPOINT, "20.0")],
+            20,
             id="switched on before the setpoint",
         ),
         pytest.param(
@@ -719,6 +736,7 @@ async def test_temperature_and_off_while_off(
             },
             HVACMode.HEAT,
             [(*REGULATION_ON, None), (*SETPOINT, "20.0")],
+            20,
             id="switched on when its mode is unknown",
         ),
         pytest.param(
@@ -732,6 +750,7 @@ async def test_temperature_and_off_while_off(
             },
             HVACMode.HEAT,
             [(*SETPOINT, "20.0")],
+            20,
             id="preset kept when already on",
         ),
     ],
@@ -742,6 +761,7 @@ async def test_temperature_with_hvac_mode(
     gateway: FakeGateway,
     hvac_mode: HVACMode,
     sent: list[tuple[str, str, str | None]],
+    temperature: int | None,
 ) -> None:
     """Test a target temperature given together with an HVAC mode."""
     await _async_call(
@@ -756,8 +776,52 @@ async def test_temperature_with_hvac_mode(
 
     state = hass.states.get(GUEST_ROOM)
     assert state.state == hvac_mode
-    assert state.attributes[ClimateEntityStateAttribute.TARGET_TEMPERATURE] == 20
+    assert (
+        state.attributes[ClimateEntityStateAttribute.TARGET_TEMPERATURE] == temperature
+    )
     assert _sent(gateway) == sent
+
+
+@pytest.mark.parametrize(
+    "gateway_overrides",
+    [
+        pytest.param(
+            {
+                CLIMATES: _thermostat(
+                    {"THERMOSTAT": "false", "SETPOINT-TEMPERATURE": "19"},
+                    STOP,
+                    SETPOINT,
+                )
+            },
+            id="stop and setpoint",
+        )
+    ],
+)
+async def test_scene_of_stopped_thermostat(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that a scene created while a thermostat is stopped stops it again."""
+    assert await async_setup_component(hass, SCENE_DOMAIN, {})
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        SCENE_DOMAIN,
+        "create",
+        {"scene_id": "night", "snapshot_entities": [GUEST_ROOM]},
+        blocking=True,
+    )
+    await _async_call(hass, ClimateService.TURN_ON, {ATTR_ENTITY_ID: GUEST_ROOM})
+    state = hass.states.get(GUEST_ROOM)
+    assert state.state == HVACMode.HEAT
+    assert state.attributes[ClimateEntityStateAttribute.TARGET_TEMPERATURE] == 19
+
+    await hass.services.async_call(
+        SCENE_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: "scene.night"}, blocking=True
+    )
+
+    state = hass.states.get(GUEST_ROOM)
+    assert state.state == HVACMode.OFF
+    assert state.attributes[ClimateEntityStateAttribute.TARGET_TEMPERATURE] is None
+    assert _sent(gateway) == [(*SETPOINT, "19.0"), (*STOP, None)]
 
 
 def _setpoint_device(descriptor: str) -> dict[str, str]:

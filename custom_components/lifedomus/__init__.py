@@ -52,6 +52,8 @@ from .cover import COVER_COORDINATOR_CONFIG
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
 from .discovery import async_discover_lifedomus
 from .energy import ENERGY_COORDINATOR_CONFIG, LifedomusEnergyCoordinator
+from .failures import failure_translation
+from .helpers import host_of
 from .light import LIGHT_COORDINATOR_CONFIG
 from .monitor import LifedomusMonitor
 from .repairs import (
@@ -211,7 +213,10 @@ async def _async_first_poll(
 
 async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> bool:
     """Set up Lifedomus from a config entry."""
-    host: str = entry.data[CONF_HOST]
+    if (host := host_of(entry.data[CONF_HOST])) != entry.data[CONF_HOST]:
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_HOST: host}
+        )
     api = LifedomusApi(
         hass,
         host,
@@ -224,19 +229,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
         uuid = await _async_identify_gateway(hass, entry, api)
     except LifedomusIdentityError as err:
         async_create_identity_issue(hass, entry, LifedomusIdentityIssue.CERTIFICATE)
-        raise ConfigEntryNotReady(
-            translation_domain=DOMAIN,
-            translation_key="identity_changed",
-            translation_placeholders={"host": host},
-        ) from err
+        raise ConfigEntryNotReady(**failure_translation(err, host)) from err
     except LifedomusApiError as err:
-        raise ConfigEntryNotReady(err) from err
+        raise ConfigEntryNotReady(**failure_translation(err, host)) from err
     async_delete_identity_issue(hass, entry, LifedomusIdentityIssue.CERTIFICATE)
 
     try:
         version = await api.async_get_version()
     except LifedomusApiError:
-        version = "Unknown"
+        version = None
 
     api.set_auth_context(
         site_key=entry.data[CONF_SITE_KEY],
@@ -246,24 +247,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
     try:
         await api.async_refresh_session()
     except LifedomusAuthError as err:
-        raise ConfigEntryAuthFailed(err) from err
+        raise ConfigEntryAuthFailed(**failure_translation(err, host)) from err
     except LifedomusApiError as err:
-        raise ConfigEntryNotReady(err) from err
-
-    if (name := entry.data.get(CONF_NAME)) and entry.title != name:
-        hass.config_entries.async_update_entry(entry, title=name)
+        raise ConfigEntryNotReady(**failure_translation(err, host)) from err
 
     # Register the gateway as the hub device; child devices link to it through via_device_id.
-    hub_device = dr.async_get(hass).async_get_or_create(
+    # Its hardware version is unknown.
+    device_registry = dr.async_get(hass)
+    hub_device = device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, uuid)},
         manufacturer=MANUFACTURER,
         model=MODEL,
         name=MODEL,
-        sw_version=version,
-        hw_version=uuid,
+        hw_version=None,
         configuration_url=f"https://{host}:{LD_PORT}/",
     )
+    if version is not None:
+        # Otherwise, the hub keeps its last known version.
+        device_registry.async_update_device(hub_device.id, sw_version=version)
 
     runtime = LifedomusRuntimeData(
         api=api,

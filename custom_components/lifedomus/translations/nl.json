@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Lifedomus-gateways detecteren",
-        "description": "Selecteer een gateway of voer handmatig een host in.",
+        "title": "Kies uw gateway",
+        "description": "Kies een gateway die in uw netwerk is gevonden, of voer het adres zelf in.",
         "data": {
           "host": "Gateway"
         },
         "data_description": {
-          "host": "Gateway gevonden op het lokale netwerk, of de optie voor handmatige invoer."
+          "host": "Als uw gateway niet in de lijst staat, kies er dan voor om het adres in te voeren."
         }
       },
       "gateway_manual": {
-        "title": "Handmatige hostinvoer",
-        "description": "Voer de host (IP-adres of hostnaam) van uw Lifedomus-gateway in.",
+        "title": "Voer het adres van uw gateway in",
+        "description": "Voer het adres in dat uw Lifedomus-gateway in uw thuisnetwerk heeft.",
         "data": {
-          "host": "Host"
+          "host": "Adres"
         },
         "data_description": {
-          "host": "IP-adres of hostnaam van de gateway; poort 8443 wordt gebruikt."
+          "host": "IP-adres of naam van de gateway, bijvoorbeeld 192.168.1.20."
         }
       },
       "discovery_confirm": {
         "title": "Lifedomus-gateway gevonden",
-        "description": "Wilt u de gateway {name} ({host}) instellen? U kiest daarna een site en een gebruiker."
+        "description": "Wilt u de gateway {name} ({host}) toevoegen?\n\nDaarna kiest u een locatie en een gebruiker en voert u het wachtwoord van deze gebruiker in."
       },
       "site_select": {
-        "title": "Selecteer een site",
-        "description": "Kies de site die u op deze gateway wilt configureren.",
+        "title": "Kies een locatie",
+        "description": "Kies de locatie die u aan Home Assistant wilt toevoegen.",
         "data": {
-          "site_key": "Site"
+          "site_key": "Locatie"
         },
         "data_description": {
-          "site_key": "Installatie die op de gateway is geconfigureerd; elke site wordt één invoer."
+          "site_key": "Een locatie is een woning die op de gateway is ingesteld. Elke locatie wordt apart toegevoegd."
         }
       },
       "user_select": {
-        "title": "Selecteer een gebruiker",
-        "description": "Kies de gebruiker voor deze site.",
+        "title": "Kies een gebruiker",
+        "description": "Kies de Lifedomus-gebruiker voor Home Assistant.",
         "data": {
           "user_key": "Gebruiker"
         },
         "data_description": {
-          "user_key": "Gatewaygebruiker wiens rechten Home Assistant zal gebruiken."
+          "user_key": "Home Assistant krijgt dezelfde rechten als deze gebruiker."
         }
       },
       "password": {
-        "title": "Authenticatie",
-        "description": "Voer het wachtwoord in voor de geselecteerde gebruiker.",
+        "title": "Voer het wachtwoord in",
+        "description": "Voer het Lifedomus-wachtwoord van deze gebruiker in: **{user}**",
         "data": {
           "password": "Wachtwoord"
         },
         "data_description": {
-          "password": "Wachtwoord van de gebruiker zoals gedefinieerd in de Lifedomus-configuratie."
+          "password": "Home Assistant bewaart dit wachtwoord om verbinding te maken met de gateway."
         }
       },
       "alarm_code": {
-        "title": "Alarmpaneel gedetecteerd",
-        "description": "Op deze site is een alarmpaneel gedetecteerd. Voer nu de 6-cijferige toegangscode in of laat het veld leeg om over te slaan. Tijdens herconfiguratie kunt u de opgeslagen code ook wissen.",
+        "title": "Alarmcode",
+        "description": "Voer de 6-cijferige code van uw alarm in om het vanuit Home Assistant te bedienen.\n\nLaat het veld leeg als u geen alarm hebt of als u de al opgeslagen code wilt behouden. Zonder code zijn de alarmknoppen en de zoneschakelaars niet beschikbaar.",
         "data": {
           "alarm_code": "Alarmcode",
-          "clear_alarm_code": "Opgeslagen alarmcode wissen"
+          "clear_alarm_code": "Opgeslagen code wissen"
         },
         "data_description": {
-          "alarm_code": "Code van 6 cijfers die de gebruiker toegang geeft tot het paneel; vereist voor inschakelen, stoppen, bevestigen van gebeurtenissen en omschakelen van zones.",
-          "clear_alarm_code": "Vergeet de opgeslagen code; alarmacties worden niet meer beschikbaar."
+          "alarm_code": "Iedereen die Home Assistant kan gebruiken, kan dan het alarm uitschakelen.",
+          "clear_alarm_code": "De alarmknoppen en de zoneschakelaars zijn dan niet meer beschikbaar."
         }
       },
       "reauth_confirm": {
-        "title": "Opnieuw authenticeren",
-        "description": "De gateway op {host} heeft het opgeslagen wachtwoord geweigerd. Voer het huidige wachtwoord van de geconfigureerde gebruiker in.",
+        "title": "Voer het nieuwe wachtwoord in",
+        "description": "De gateway op {host} heeft het opgeslagen wachtwoord geweigerd.\n\nVoer het huidige Lifedomus-wachtwoord van deze gebruiker in: **{user}**",
         "data": {
           "password": "Wachtwoord"
         },
         "data_description": {
-          "password": "Huidig wachtwoord van de gebruiker die voor deze invoer is geconfigureerd."
+          "password": "Dit vervangt het opgeslagen wachtwoord."
         }
       },
       "reconfigure": {
-        "title": "Gateway opnieuw configureren",
-        "description": "Voer de huidige host (IP-adres of hostnaam) van de gateway in. De alarmcode kan daarna worden bekeken.",
+        "title": "Instellingen van de gateway wijzigen",
+        "description": "Controleer het adres van uw gateway. Als u een alarm hebt, kunt u daarna de alarmcode wijzigen.\n\nAls de gateway is vervangen, zet dan eerst uw back-up terug op de nieuwe.",
         "data": {
-          "host": "Host"
+          "host": "Adres"
         },
         "data_description": {
-          "host": "Als de gateway is vervangen, zet dan eerst uw back-up terug op de nieuwe."
+          "host": "IP-adres of naam van de gateway, bijvoorbeeld 192.168.1.20."
         }
       },
       "identity": {
         "title": "De gateway is gewijzigd",
-        "description": "De gateway op {host} presenteert niet de identiteit die voor deze invoer is vastgelegd. Uw wachtwoord wordt pas naar deze gateway verzonden als u verdergaat.\n\nGa alleen verder als de gateway is gereset, bijgewerkt of vervangen. Sluit anders dit venster en controleer de host.\n\n- Certificaat: `{certificate}`\n- SSH-sleutel: `{ssh_host_key}`"
+        "description": "De gateway op {host} is niet de gateway die Home Assistant kent. Uw wachtwoord wordt alleen naar deze gateway verzonden als u verdergaat.\n\nGa alleen verder als de gateway is gereset, bijgewerkt of vervangen. Sluit anders dit venster en controleer het adres.\n\n- Certificaat: `{certificate}`\n- SSH-sleutel: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "De alarmcode is geweigerd door de gateway.",
-      "cannot_connect": "Kan geen verbinding maken met de gateway.",
-      "invalid_alarm_code": "Ongeldige alarmcode (6 cijfers vereist).",
-      "invalid_auth": "Ongeldige authenticatie.",
-      "no_site_configured": "Geen site geconfigureerd op deze gateway.",
-      "invalid_response": "De gateway heeft het verzoek {request} beantwoord met een antwoord dat de integratie niet kan lezen.",
-      "request_timeout": "De gateway heeft de verbinding geaccepteerd, maar heeft het verzoek {request} niet binnen {timeout} seconden beantwoord.",
-      "identity_changed": "De gateway op {host} presenteert een andere identiteit dan de vastgelegde. Als de gateway is gereset, bijgewerkt of vervangen, accepteer dan de nieuwe identiteit in Instellingen > Systeem > Reparaties."
+      "alarm_code_denied": "De gateway heeft deze alarmcode geweigerd. Controleer de code en probeer het opnieuw.",
+      "cannot_connect": "De gateway is niet bereikbaar. Controleer het adres en controleer of de gateway is ingeschakeld en met uw netwerk is verbonden.",
+      "invalid_alarm_code": "De alarmcode moet uit 6 cijfers bestaan.",
+      "invalid_auth": "De gateway heeft dit wachtwoord geweigerd. Controleer het wachtwoord en probeer het opnieuw.",
+      "no_site_configured": "Deze gateway heeft nog geen locatie. Zet uw back-up erop terug of stel uw woning in via Lifedomus. Probeer het daarna opnieuw.",
+      "invalid_response": "De gateway heeft een antwoord gestuurd dat Home Assistant niet kan gebruiken. Controleer het adres van de gateway en probeer het daarna opnieuw. Als het probleem aanhoudt, start de gateway dan opnieuw op. (Verzoek: {request})",
+      "request_timeout": "De gateway heeft niet binnen {timeout} seconden geantwoord. Probeer het opnieuw. Als het probleem aanhoudt, start de gateway dan opnieuw op. (Verzoek: {request})",
+      "identity_changed": "De gateway op {host} is niet de gateway die Home Assistant kent. Als de gateway is gereset, bijgewerkt of vervangen, accepteer dan de nieuwe in Instellingen > Systeem > Reparaties."
     },
     "abort": {
-      "already_configured": "Deze site is al geconfigureerd. Als de gateway van deze site is vervangen, configureer dan in plaats daarvan de bestaande invoer opnieuw.",
-      "already_in_progress": "Er is al een configuratie van deze gateway bezig.",
-      "cannot_connect": "Kan geen verbinding maken met de gateway.",
-      "no_user_configured": "Geen gebruiker geconfigureerd voor deze site.",
-      "reauth_successful": "Herauthenticatie voltooid.",
-      "reconfigure_successful": "Herconfiguratie voltooid. De invoer is bijgewerkt.",
-      "site_in_use": "Een andere invoer gebruikt deze site al op de nieuwe gateway.\n\nVerwijder die andere invoer en start daarna de herconfiguratie van deze invoer opnieuw.",
-      "unique_id_mismatch": "De gateway op deze host bevat niet de site en de gebruiker van deze invoer.\n\nControleer de host. Als de gateway is vervangen, zet dan eerst uw back-up terug op de nieuwe.\n\nAls u geen back-up hebt of als de gebruiker is verwijderd, verwijder dan deze invoer en voeg de gateway opnieuw toe."
+      "already_configured": "Deze locatie is al toegevoegd aan Home Assistant.\n\nAls de gateway van deze locatie is vervangen, gebruik dan in plaats daarvan **Herconfigureer** bij het bestaande Lifedomus-item.",
+      "already_in_progress": "Deze gateway wordt al toegevoegd.",
+      "cannot_connect": "De gateway is niet bereikbaar. Controleer of deze is ingeschakeld en met uw netwerk is verbonden en probeer het daarna opnieuw.",
+      "no_user_configured": "Deze locatie heeft geen gebruiker. Maak er een aan in Lifedomus en probeer het daarna opnieuw.",
+      "reauth_successful": "Het nieuwe wachtwoord is opgeslagen.",
+      "reconfigure_successful": "Uw wijzigingen zijn opgeslagen.",
+      "site_in_use": "Deze locatie is met de nieuwe gateway al toegevoegd aan Home Assistant, in een ander Lifedomus-item.\n\nVerwijder dat andere item en begin daarna opnieuw.",
+      "unique_id_mismatch": "De gateway op dit adres bevat niet de locatie en de gebruiker die in Home Assistant zijn opgeslagen.\n\nControleer het adres. Als de gateway is vervangen, zet dan eerst uw back-up terug op de nieuwe.\n\nAls u geen back-up hebt of als de gebruiker is verwijderd, verwijder dan dit Lifedomus-item en voeg de gateway opnieuw toe."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Mislukt om {action} uit te voeren op {entity}: {error}"
+    "cannot_connect": {
+      "message": "De gateway op {host} is niet bereikbaar. Controleer of deze is ingeschakeld en met uw netwerk is verbonden."
     },
     "identity_changed": {
-      "message": "De gateway op {host} presenteert een andere identiteit dan de vastgelegde. Als de gateway is gereset, bijgewerkt of vervangen, accepteer dan de nieuwe identiteit in Instellingen > Systeem > Reparaties."
+      "message": "De gateway op {host} is niet de gateway die Home Assistant kent. Als de gateway is gereset, bijgewerkt of vervangen, accepteer dan de nieuwe in Instellingen > Systeem > Reparaties."
+    },
+    "invalid_auth": {
+      "message": "De gateway op {host} heeft het opgeslagen wachtwoord geweigerd. Voer het huidige wachtwoord in via Instellingen > Apparaten en diensten > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "De gateway op {host} heeft een antwoord gestuurd dat Home Assistant niet kan gebruiken. Als het probleem aanhoudt, start de gateway dan opnieuw op. (Verzoek: {request})"
+    },
+    "request_timeout": {
+      "message": "De gateway op {host} heeft niet binnen {timeout} seconden geantwoord. Als het probleem aanhoudt, start de gateway dan opnieuw op. (Verzoek: {request})"
     },
     "setpoint_unknown": {
       "message": "{entity} kan niet worden ingeschakeld omdat de laatst ingestelde temperatuur onbekend is. Stel een temperatuur in, bijvoorbeeld in de Lifedomus-app, om in te schakelen."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Kan geen verbinding maken met de gateway. Controleer of deze is ingeschakeld en bereikbaar is en probeer het opnieuw.",
-          "other_installation": "Deze gateway bevat niet de site en de gebruiker van deze invoer.\n\nAls deze gateway uw gateway vervangt, zet dan uw back-up erop terug en probeer het opnieuw. Als u geen back-up hebt, verwijder dan deze invoer en voeg de gateway opnieuw toe.\n\nAnders laat u deze gateway ongewijzigd en configureert u deze invoer opnieuw met het adres van uw gateway."
+          "other_installation": "Deze gateway bevat niet de locatie en de gebruiker van dit Lifedomus-item.\n\nAls deze gateway uw gateway vervangt, zet dan uw back-up erop terug en probeer het opnieuw. Als u geen back-up hebt, verwijder dan dit item en voeg de gateway opnieuw toe.\n\nAnders laat u deze gateway ongewijzigd en configureert u dit item opnieuw met het adres van uw gateway."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Host handmatig invoeren"
+        "manual": "Adres invoeren"
       }
     }
   }

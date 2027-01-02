@@ -78,7 +78,7 @@ No YAML configuration is required; everything is handled via the config flow.
 Step overview:
 1. Discovery
    - The integration sends a UDP multicast probe and lists discovered gateways.
-   - If none is found, you can enter a hostname or IP manually.
+   - If your gateway is not found, enter its address: an IP address or a hostname. You can also paste its URL: only the host is kept.
 2. Site selection
    - The gateway UUID and version are validated, and its certificate is recorded (see [Security and Privacy](#security-and-privacy)).
    - Select a site available on the gateway.
@@ -87,12 +87,12 @@ Step overview:
 4. Authentication
    - Enter the user’s password. The session is validated via the gateway.
 5. Alarm code (optional)
-   - If an alarm panel is detected on the site, you can provide a 6-digit access code, checked by the gateway:
+   - If an alarm panel is detected on the site, or if the gateway does not say whether there is one, you can provide a 6-digit access code, checked by the gateway:
      - Initial configuration: supplying a correct code enables alarm actions and faults.
      - Without code, the alarm buttons and the zone switches are unavailable: they cannot be pressed or toggled, and calling them from an automation or a script has no effect. The alarm warnings still report their state, without listing the products concerned.
      - Reconfigure flow: you can keep, update, or clear the stored code; the alarm buttons and zone switches follow once the entry is reloaded.
 
-Errors are reported on the form so the input can be corrected; the flow only aborts when no action is possible (site already configured, no user on the site).
+Errors are reported on the form so the input can be corrected; the flow only aborts when nothing can be corrected, for example when the site is already configured or has no user.
 
 Automatic discovery:
 - Home Assistant's DHCP discovery recognizes the network interface of the gateway hardware, including before any entry exists. Other devices built on the same hardware are checked through the gateway API and silently skipped.
@@ -102,7 +102,7 @@ Automatic discovery:
 - A gateway both moved and reset or replaced must be reconfigured, so that the password is never sent to an unknown device.
 
 Afterwards:
-- **Reauthenticate**: offered automatically when the gateway rejects the stored password.
+- **Reauthenticate**: offered automatically when the gateway rejects the stored password. The user concerned is named.
 - **Reconfigure**: change the gateway host manually (e.g. when multicast is blocked) and keep, replace or clear the alarm code.
   - When the gateway presents another certificate, it is shown with its SSH key, and the password is only sent to it once you confirm them.
   - When the gateway refuses the stored password, the new one is asked for.
@@ -145,6 +145,7 @@ Do not add the new gateway as another entry: its site is already configured. If 
   - The state is unknown when a thermostat that can be switched off does not report whether it is on
   - `climate.set_temperature` also applies its `hvac_mode`, if any
   - A thermostat with neither an on action nor presets is turned on by sending its last temperature again. If this temperature is unknown, an error asks you to set one
+  - A stopped thermostat that only resumes heating with a temperature does not show its last one: otherwise, a scene created while it is stopped would turn it on again
   - On preset-based devices the reported setpoint is the one of the active preset and changes when the preset changes
   - Heat demand indicators (CLSID-DEVC-A-CC15) are not climate entities; see Binary Sensor
 
@@ -390,9 +391,9 @@ actions:
   - When Home Assistant runs in a virtual machine, give it a bridged network adapter: behind a NAT adapter, the discovery cannot reach the gateway.
   - Use manual host entry as a fallback.
 - Setup failing at the gateway step: the error tells which step failed.
-  - *Failed to connect to the gateway*: the gateway cannot be reached on TCP port 8443; check its IP address and the network between Home Assistant and the gateway.
-  - *The gateway accepted the connection but did not answer the … request*: the gateway is reachable, but left the named request unanswered within the request timeout.
-  - *The gateway answered the … request with a response the integration cannot read*: the gateway returned an HTTP error or an unexpected content to the named request.
+  - *The gateway cannot be reached*: nothing answers on TCP port 8443; check the address of the gateway and the network between it and Home Assistant.
+  - *The gateway did not answer within … seconds*: the gateway is reachable, but left the request named at the end of the message unanswered.
+  - *The gateway sent an answer that Home Assistant cannot use*: the gateway returned an HTTP error or an unexpected content to the request named at the end of the message.
   - The requests of the gateway step can be tried by hand from any computer of the network, replacing `GATEWAY_IP`; each command prints the response, then its HTTP status and duration:
 
     ```shell
@@ -401,6 +402,7 @@ actions:
     ```
 - Authentication failures:
   - Double-check user credentials and gateway reachability.
+- Failed action or setup: the message tells the cause (gateway unreachable, no answer, unusable answer or refused password). The debug log below has the details.
 - Alarm code denied:
   - The gateway must grant USER-level access for the provided code.
 - Repair "Identity of the Lifedomus gateway changed":

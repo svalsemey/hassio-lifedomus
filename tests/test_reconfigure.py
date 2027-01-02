@@ -45,6 +45,7 @@ from .conftest import (
     OTHER_USER,
     SESSION_KEY,
     SITE_KEY,
+    USER_NAME,
     UUID,
     FakeGateway,
     FakeTLS,
@@ -69,9 +70,16 @@ def ssh_host_key_fixture() -> Generator[AsyncMock]:
 @pytest.mark.parametrize(
     ("alarm_input", "expected_code"),
     [
-        ({CONF_ALARM_CODE: "", CLEAR_ALARM_CODE: False}, ALARM_CODE),
-        ({CONF_ALARM_CODE: "", CLEAR_ALARM_CODE: True}, ""),
-        ({CONF_ALARM_CODE: "654321"}, "654321"),
+        pytest.param(
+            {CONF_ALARM_CODE: "", CLEAR_ALARM_CODE: False}, ALARM_CODE, id="kept"
+        ),
+        pytest.param({CLEAR_ALARM_CODE: True}, "", id="cleared"),
+        pytest.param(
+            {CONF_ALARM_CODE: "654321", CLEAR_ALARM_CODE: True},
+            "",
+            id="cleared after typing another one",
+        ),
+        pytest.param({CONF_ALARM_CODE: "654321"}, "654321", id="replaced"),
     ],
 )
 async def test_reconfigure_flow(
@@ -98,7 +106,10 @@ async def test_reconfigure_flow(
         result["flow_id"], {CONF_HOST: OTHER_HOST}
     )
     assert result["step_id"] == "alarm_code"
-    assert CLEAR_ALARM_CODE in result["data_schema"].schema
+    assert {str(field): field.visible for field in result["data_schema"].schema} == {
+        CONF_ALARM_CODE: {"field": CLEAR_ALARM_CODE, "value": False},
+        CLEAR_ALARM_CODE: None,
+    }
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], alarm_input
@@ -244,7 +255,10 @@ async def test_reconfigure_restored_password(
         result["flow_id"], {CONF_HOST: OTHER_HOST}
     )
     assert result["step_id"] == "reauth_confirm"
-    assert result["description_placeholders"] == {"host": OTHER_HOST}
+    assert result["description_placeholders"] == {
+        "host": OTHER_HOST,
+        "user": USER_NAME,
+    }
     assert result["errors"] == {}
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_PASSWORD: "wrong"}
@@ -259,6 +273,41 @@ async def test_reconfigure_restored_password(
     assert "<password>restored</password>" in gateway.requests("User/Login")[-1]
     assert mock_config_entry.data == ENTRY_DATA | {
         CONF_HOST: OTHER_HOST,
+        CONF_PASSWORD: "restored",
+    }
+
+
+async def test_reconfigure_alarm_password_refused(
+    hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that a password refused at the alarm step is asked for again."""
+    mock_config_entry.add_to_hass(hass)
+    gateway.set(ALARM_DEVICES, await async_load_fixture(hass, "devices_alarm.xml"))
+    gateway.set(ACCESS_LEVEL, [HTTPStatus.FORBIDDEN, "<return>USER</return>"])
+    session = f"<return>{SESSION_KEY}</return>"
+    gateway.set("User/Login", [session, "", session])
+
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: HOST}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_ALARM_CODE: ALARM_CODE}
+    )
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "restored"}
+    )
+    assert result["step_id"] == "alarm_code"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_ALARM_CODE: ALARM_CODE}
+    )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data == ENTRY_DATA | {
+        CONF_ALARM_CODE: ALARM_CODE,
         CONF_PASSWORD: "restored",
     }
 
@@ -316,12 +365,12 @@ async def test_reconfigure_host_corrected(
 async def test_reconfigure_without_alarm_panel(
     hass: HomeAssistant, gateway: FakeGateway, mock_config_entry: MockConfigEntry
 ) -> None:
-    """Test the host change on a site without alarm panel."""
+    """Test a pasted address on a site without alarm panel: only its host is kept."""
     mock_config_entry.add_to_hass(hass)
 
     result = await mock_config_entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: OTHER_HOST}
+        result["flow_id"], {CONF_HOST: f"https://{OTHER_HOST}:8443/"}
     )
 
     assert result["type"] is FlowResultType.ABORT
@@ -333,20 +382,28 @@ async def test_reconfigure_without_alarm_panel(
     ("key", "response", "error", "placeholders"),
     [
         pytest.param(
-            "Account/GetUUID", ClientError(), "cannot_connect", {}, id="gateway"
+            "Account/GetUUID",
+            ClientError(),
+            "cannot_connect",
+            {"host": OTHER_HOST},
+            id="gateway",
         ),
         pytest.param(
             "User/GetNameList",
             TimeoutError(),
             "request_timeout",
-            {"request": "User/GetNameList", "timeout": f"{LD_REQUEST_TIMEOUT_S:g}"},
+            {
+                "host": OTHER_HOST,
+                "request": "User/GetNameList",
+                "timeout": f"{LD_REQUEST_TIMEOUT_S:g}",
+            },
             id="users",
         ),
         pytest.param(
             "User/Login",
             HTTPStatus.BAD_GATEWAY,
             "invalid_response",
-            {"request": "User/Login"},
+            {"host": OTHER_HOST, "request": "User/Login"},
             id="login",
         ),
     ],

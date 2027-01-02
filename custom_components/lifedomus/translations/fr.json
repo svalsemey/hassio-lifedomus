@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Découvrir les passerelles Lifedomus",
-        "description": "Sélectionnez une passerelle ou choisissez de saisir un hôte manuellement.",
+        "title": "Choisir votre passerelle",
+        "description": "Choisissez une passerelle trouvée sur votre réseau, ou saisissez vous-même son adresse.",
         "data": {
           "host": "Passerelle"
         },
         "data_description": {
-          "host": "Passerelle trouvée sur le réseau local, ou option de saisie manuelle."
+          "host": "Si votre passerelle n’est pas dans la liste, choisissez de saisir son adresse."
         }
       },
       "gateway_manual": {
-        "title": "Saisie manuelle de l’hôte",
-        "description": "Entrez l’hôte (adresse IP ou nom DNS) de votre passerelle Lifedomus.",
+        "title": "Saisir l’adresse de votre passerelle",
+        "description": "Saisissez l’adresse de votre passerelle Lifedomus sur votre réseau domestique.",
         "data": {
-          "host": "Hôte"
+          "host": "Adresse"
         },
         "data_description": {
-          "host": "Adresse IP ou nom d’hôte de la passerelle ; le port 8443 est utilisé."
+          "host": "Adresse IP ou nom de la passerelle, par exemple 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Passerelle Lifedomus découverte",
-        "description": "Voulez-vous configurer la passerelle {name} ({host}) ? Vous choisirez ensuite un site et un utilisateur."
+        "title": "Passerelle Lifedomus trouvée",
+        "description": "Voulez-vous ajouter la passerelle {name} ({host}) ?\n\nVous choisirez ensuite un site et un utilisateur, puis vous saisirez le mot de passe de cet utilisateur."
       },
       "site_select": {
-        "title": "Sélectionner un site",
-        "description": "Choisissez le site à configurer sur cette passerelle.",
+        "title": "Choisir un site",
+        "description": "Choisissez le site à ajouter à Home Assistant.",
         "data": {
           "site_key": "Site"
         },
         "data_description": {
-          "site_key": "Installation configurée sur la passerelle ; chaque site devient une entrée."
+          "site_key": "Un site est un logement configuré sur la passerelle. Chacun s’ajoute séparément."
         }
       },
       "user_select": {
-        "title": "Sélectionner un utilisateur",
-        "description": "Choisissez l’utilisateur pour ce site.",
+        "title": "Choisir un utilisateur",
+        "description": "Choisissez l’utilisateur Lifedomus avec lequel Home Assistant se connectera.",
         "data": {
           "user_key": "Utilisateur"
         },
         "data_description": {
-          "user_key": "Utilisateur de la passerelle dont Home Assistant utilisera les droits."
+          "user_key": "Home Assistant aura les mêmes droits que cet utilisateur."
         }
       },
       "password": {
-        "title": "Authentification",
-        "description": "Saisissez le mot de passe de l’utilisateur sélectionné.",
+        "title": "Saisir le mot de passe",
+        "description": "Saisissez le mot de passe Lifedomus de cet utilisateur : **{user}**",
         "data": {
           "password": "Mot de passe"
         },
         "data_description": {
-          "password": "Mot de passe de l’utilisateur tel que défini dans la configuration Lifedomus."
+          "password": "Home Assistant conserve ce mot de passe pour se connecter à la passerelle."
         }
       },
       "alarm_code": {
-        "title": "Centrale d’alarme détectée",
-        "description": "Une centrale d’alarme a été détectée sur ce site. Saisissez le code d’accès à 6 chiffres maintenant, ou laissez le champ vide pour ignorer. En reconfiguration, vous pouvez aussi effacer le code enregistré.",
+        "title": "Code d’alarme",
+        "description": "Saisissez le code à 6 chiffres de votre alarme pour la commander depuis Home Assistant.\n\nLaissez le champ vide si vous n’avez pas d’alarme, ou pour conserver le code déjà enregistré. Sans code, les boutons d’alarme et les interrupteurs de zone sont indisponibles.",
         "data": {
           "alarm_code": "Code d’alarme",
-          "clear_alarm_code": "Effacer le code de l’alarme enregistré"
+          "clear_alarm_code": "Supprimer le code enregistré"
         },
         "data_description": {
-          "alarm_code": "Code à 6 chiffres donnant l’accès utilisateur à la centrale ; requis pour armer, arrêter, acquitter les événements et commuter les zones.",
-          "clear_alarm_code": "Oublier le code enregistré ; les actions d’alarme deviennent indisponibles."
+          "alarm_code": "Toute personne pouvant utiliser Home Assistant pourra désarmer l’alarme.",
+          "clear_alarm_code": "Les boutons d’alarme et les interrupteurs de zone seront indisponibles."
         }
       },
       "reauth_confirm": {
-        "title": "Ré-authentification",
-        "description": "La passerelle {host} a refusé le mot de passe enregistré. Saisissez le mot de passe actuel de l’utilisateur configuré.",
+        "title": "Saisir le nouveau mot de passe",
+        "description": "La passerelle à l’adresse {host} a refusé le mot de passe enregistré.\n\nSaisissez le mot de passe Lifedomus actuel de cet utilisateur : **{user}**",
         "data": {
           "password": "Mot de passe"
         },
         "data_description": {
-          "password": "Mot de passe actuel de l’utilisateur configuré pour cette entrée."
+          "password": "Il remplace le mot de passe enregistré."
         }
       },
       "reconfigure": {
-        "title": "Reconfigurer la passerelle",
-        "description": "Saisissez l’hôte actuel (adresse IP ou nom) de la passerelle. Le code d’alarme pourra être revu ensuite.",
+        "title": "Modifier les réglages de la passerelle",
+        "description": "Vérifiez l’adresse de votre passerelle. Si vous avez une alarme, vous pourrez ensuite modifier son code.\n\nSi la passerelle a été remplacée, restaurez d’abord votre sauvegarde sur la nouvelle.",
         "data": {
-          "host": "Hôte"
+          "host": "Adresse"
         },
         "data_description": {
-          "host": "Si la passerelle a été remplacée, restaurez d’abord votre sauvegarde sur la nouvelle."
+          "host": "Adresse IP ou nom de la passerelle, par exemple 192.168.1.20."
         }
       },
       "identity": {
         "title": "La passerelle a changé",
-        "description": "La passerelle à l’adresse {host} ne présente pas l’identité enregistrée pour cette entrée. Votre mot de passe ne lui est envoyé que si vous continuez.\n\nContinuez uniquement si la passerelle a été réinitialisée, mise à jour ou remplacée. Sinon, fermez cette fenêtre et vérifiez l’hôte.\n\n- Certificat : `{certificate}`\n- Clé SSH : `{ssh_host_key}`"
+        "description": "La passerelle à l’adresse {host} n’est pas celle que Home Assistant connaît. Votre mot de passe ne lui est envoyé que si vous continuez.\n\nContinuez uniquement si la passerelle a été réinitialisée, mise à jour ou remplacée. Sinon, fermez cette fenêtre et vérifiez l’adresse.\n\n- Certificat : `{certificate}`\n- Clé SSH : `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Le code d’alarme a été refusé par la passerelle.",
-      "cannot_connect": "Échec de connexion à la passerelle.",
-      "invalid_alarm_code": "Code d’alarme invalide (6 chiffres requis).",
-      "invalid_auth": "Authentification invalide.",
-      "no_site_configured": "Aucun site configuré sur cette passerelle.",
-      "invalid_response": "La passerelle a répondu à la requête {request} par une réponse que l’intégration ne sait pas lire.",
-      "request_timeout": "La passerelle a accepté la connexion mais n’a pas répondu à la requête {request} en {timeout} secondes.",
-      "identity_changed": "La passerelle à l’adresse {host} présente une identité différente de celle enregistrée. Si elle a été réinitialisée, mise à jour ou remplacée, acceptez la nouvelle dans Paramètres > Système > Réparations."
+      "alarm_code_denied": "La passerelle a refusé ce code d’alarme. Vérifiez-le, puis réessayez.",
+      "cannot_connect": "La passerelle est injoignable. Vérifiez son adresse, puis assurez-vous qu’elle est allumée et connectée à votre réseau.",
+      "invalid_alarm_code": "Le code d’alarme doit comporter 6 chiffres.",
+      "invalid_auth": "La passerelle a refusé ce mot de passe. Vérifiez-le, puis réessayez.",
+      "no_site_configured": "Cette passerelle n’a encore aucun site. Restaurez-y votre sauvegarde, ou configurez votre logement dans Lifedomus, puis réessayez.",
+      "invalid_response": "La passerelle a envoyé une réponse que Home Assistant ne peut pas utiliser. Vérifiez son adresse, puis réessayez. Si le problème persiste, redémarrez la passerelle. (Requête : {request})",
+      "request_timeout": "La passerelle n’a pas répondu en {timeout} secondes. Réessayez. Si le problème persiste, redémarrez la passerelle. (Requête : {request})",
+      "identity_changed": "La passerelle à l’adresse {host} n’est pas celle que Home Assistant connaît. Si elle a été réinitialisée, mise à jour ou remplacée, acceptez la nouvelle dans Paramètres > Système > Corrections."
     },
     "abort": {
-      "already_configured": "Ce site est déjà configuré. Si sa passerelle a été remplacée, reconfigurez plutôt l’entrée existante.",
-      "already_in_progress": "Une configuration de cette passerelle est déjà en cours.",
-      "cannot_connect": "Impossible de se connecter à la passerelle.",
-      "no_user_configured": "Aucun utilisateur configuré sur ce site.",
-      "reauth_successful": "Ré-authentification terminée.",
-      "reconfigure_successful": "Reconfiguration terminée. L’entrée a été mise à jour.",
-      "site_in_use": "Une autre entrée utilise déjà ce site sur la nouvelle passerelle.\n\nSupprimez cette autre entrée, puis reconfigurez de nouveau celle-ci.",
-      "unique_id_mismatch": "La passerelle de cet hôte ne contient pas le site et l’utilisateur de cette entrée.\n\nVérifiez l’hôte. Si la passerelle a été remplacée, restaurez d’abord votre sauvegarde sur la nouvelle.\n\nSans sauvegarde, ou si l’utilisateur a été supprimé, supprimez cette entrée et ajoutez de nouveau la passerelle."
+      "already_configured": "Ce site est déjà dans Home Assistant.\n\nSi sa passerelle a été remplacée, utilisez plutôt **Reconfigurer** sur l’entrée Lifedomus existante.",
+      "already_in_progress": "Cette passerelle est déjà en cours d’ajout.",
+      "cannot_connect": "La passerelle est injoignable. Vérifiez qu’elle est allumée et connectée à votre réseau, puis réessayez.",
+      "no_user_configured": "Ce site n’a aucun utilisateur. Créez-en un dans Lifedomus, puis réessayez.",
+      "reauth_successful": "Le nouveau mot de passe est enregistré.",
+      "reconfigure_successful": "Vos modifications sont enregistrées.",
+      "site_in_use": "Ce site est déjà dans Home Assistant avec la nouvelle passerelle, dans une autre entrée Lifedomus.\n\nSupprimez cette autre entrée, puis recommencez.",
+      "unique_id_mismatch": "La passerelle à cette adresse n’a pas le site et l’utilisateur enregistrés dans Home Assistant.\n\nVérifiez l’adresse. Si la passerelle a été remplacée, restaurez d’abord votre sauvegarde sur la nouvelle.\n\nSans sauvegarde, ou si l’utilisateur a été supprimé, supprimez cette entrée Lifedomus et ajoutez de nouveau la passerelle."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Échec de l’exécution de {action} sur {entity} : {error}"
+    "cannot_connect": {
+      "message": "La passerelle à l’adresse {host} est injoignable. Vérifiez qu’elle est allumée et connectée à votre réseau."
     },
     "identity_changed": {
-      "message": "La passerelle à l’adresse {host} présente une identité différente de celle enregistrée. Si elle a été réinitialisée, mise à jour ou remplacée, acceptez la nouvelle dans Paramètres > Système > Réparations."
+      "message": "La passerelle à l’adresse {host} n’est pas celle que Home Assistant connaît. Si elle a été réinitialisée, mise à jour ou remplacée, acceptez la nouvelle dans Paramètres > Système > Corrections."
+    },
+    "invalid_auth": {
+      "message": "La passerelle à l’adresse {host} a refusé le mot de passe enregistré. Saisissez le mot de passe actuel dans Paramètres > Appareils et services > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "La passerelle à l’adresse {host} a envoyé une réponse que Home Assistant ne peut pas utiliser. Si le problème persiste, redémarrez la passerelle. (Requête : {request})"
+    },
+    "request_timeout": {
+      "message": "La passerelle à l’adresse {host} n’a pas répondu en {timeout} secondes. Si le problème persiste, redémarrez la passerelle. (Requête : {request})"
     },
     "setpoint_unknown": {
       "message": "Impossible d’allumer {entity}, car la dernière température réglée est inconnue. Réglez une température, par exemple dans l’application Lifedomus, pour l’allumer."
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Saisir l’hôte manuellement"
+        "manual": "Saisir l’adresse"
       }
     }
   }

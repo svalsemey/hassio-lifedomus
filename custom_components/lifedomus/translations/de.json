@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Lifedomus-Gateways entdecken",
-        "description": "Wählen Sie ein Gateway aus oder geben Sie den Host manuell ein.",
+        "title": "Gateway auswählen",
+        "description": "Wählen Sie ein Gateway aus, das in Ihrem Netzwerk gefunden wurde, oder geben Sie die Adresse selbst ein.",
         "data": {
           "host": "Gateway"
         },
         "data_description": {
-          "host": "Im lokalen Netzwerk gefundenes Gateway oder Option zur manuellen Eingabe."
+          "host": "Wenn Ihr Gateway nicht in der Liste steht, wählen Sie „Adresse eingeben“."
         }
       },
       "gateway_manual": {
-        "title": "Host manuell eingeben",
-        "description": "Geben Sie den Host (IP-Adresse oder Hostname) Ihres Lifedomus-Gateways ein.",
+        "title": "Adresse Ihres Gateways eingeben",
+        "description": "Geben Sie die Adresse Ihres Lifedomus-Gateways in Ihrem Heimnetzwerk ein.",
         "data": {
-          "host": "Host"
+          "host": "Adresse"
         },
         "data_description": {
-          "host": "IP-Adresse oder Hostname des Gateways; Port 8443 wird verwendet."
+          "host": "IP-Adresse oder Name des Gateways, zum Beispiel 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Lifedomus-Gateway entdeckt",
-        "description": "Möchten Sie das Gateway {name} ({host}) einrichten? Anschließend wählen Sie einen Standort und einen Benutzer."
+        "title": "Lifedomus-Gateway gefunden",
+        "description": "Möchten Sie das Gateway {name} ({host}) hinzufügen?\n\nAnschließend wählen Sie einen Standort und einen Benutzer aus und geben das Passwort dieses Benutzers ein."
       },
       "site_select": {
         "title": "Standort auswählen",
-        "description": "Wählen Sie den Standort, der auf diesem Gateway konfiguriert werden soll.",
+        "description": "Wählen Sie den Standort aus, den Sie zu Home Assistant hinzufügen möchten.",
         "data": {
           "site_key": "Standort"
         },
         "data_description": {
-          "site_key": "Auf dem Gateway konfigurierte Installation; jeder Standort wird zu einem Eintrag."
+          "site_key": "Ein Standort ist ein Zuhause, das auf dem Gateway eingerichtet ist. Jeder Standort wird einzeln hinzugefügt."
         }
       },
       "user_select": {
         "title": "Benutzer auswählen",
-        "description": "Wählen Sie den Benutzer für diesen Standort.",
+        "description": "Wählen Sie den Lifedomus-Benutzer für Home Assistant aus.",
         "data": {
           "user_key": "Benutzer"
         },
         "data_description": {
-          "user_key": "Gateway-Benutzer, dessen Rechte Home Assistant verwendet."
+          "user_key": "Home Assistant erhält dieselben Rechte wie dieser Benutzer."
         }
       },
       "password": {
-        "title": "Authentifizierung",
-        "description": "Geben Sie das Passwort für den ausgewählten Benutzer ein.",
+        "title": "Passwort eingeben",
+        "description": "Geben Sie das Lifedomus-Passwort dieses Benutzers ein: **{user}**",
         "data": {
           "password": "Passwort"
         },
         "data_description": {
-          "password": "Passwort des Benutzers, wie in der Lifedomus-Konfiguration definiert."
+          "password": "Home Assistant speichert dieses Passwort, um sich mit dem Gateway zu verbinden."
         }
       },
       "alarm_code": {
-        "title": "Alarmzentrale erkannt",
-        "description": "Auf diesem Standort wurde eine Alarmzentrale erkannt. Geben Sie jetzt den 6-stelligen Zugangscode ein oder lassen Sie das Feld leer, um zu überspringen. Während der Neukonfiguration können Sie den gespeicherten Code auch löschen.",
+        "title": "Alarmcode",
+        "description": "Geben Sie den 6-stelligen Code Ihrer Alarmanlage ein, um sie über Home Assistant zu steuern.\n\nLassen Sie das Feld leer, wenn Sie keine Alarmanlage haben oder den bereits gespeicherten Code behalten möchten. Ohne Code sind die Alarmtasten und die Zonenschalter nicht verfügbar.",
         "data": {
           "alarm_code": "Alarmcode",
-          "clear_alarm_code": "Gespeicherten Alarmcode löschen"
+          "clear_alarm_code": "Gespeicherten Code löschen"
         },
         "data_description": {
-          "alarm_code": "6-stelliger Code, der dem Benutzer Zugriff auf die Zentrale gewährt; erforderlich zum Scharfschalten, Stoppen, Quittieren von Ereignissen und Umschalten von Zonen.",
-          "clear_alarm_code": "Gespeicherten Code vergessen; Alarmaktionen sind dann nicht mehr verfügbar."
+          "alarm_code": "Jede Person, die Home Assistant verwenden kann, kann dann die Alarmanlage unscharf schalten.",
+          "clear_alarm_code": "Die Alarmtasten und die Zonenschalter sind dann nicht mehr verfügbar."
         }
       },
       "reauth_confirm": {
-        "title": "Erneut authentifizieren",
-        "description": "Das Gateway unter {host} hat das gespeicherte Passwort abgelehnt. Geben Sie das aktuelle Passwort des konfigurierten Benutzers ein.",
+        "title": "Neues Passwort eingeben",
+        "description": "Das Gateway unter {host} hat das gespeicherte Passwort abgelehnt.\n\nGeben Sie das aktuelle Lifedomus-Passwort dieses Benutzers ein: **{user}**",
         "data": {
           "password": "Passwort"
         },
         "data_description": {
-          "password": "Aktuelles Passwort des für diesen Eintrag konfigurierten Benutzers."
+          "password": "Es ersetzt das gespeicherte Passwort."
         }
       },
       "reconfigure": {
-        "title": "Gateway neu konfigurieren",
-        "description": "Geben Sie den aktuellen Host (IP-Adresse oder Hostname) des Gateways ein. Der Alarmcode kann anschließend überprüft werden.",
+        "title": "Einstellungen des Gateways ändern",
+        "description": "Überprüfen Sie die Adresse Ihres Gateways. Wenn Sie eine Alarmanlage haben, können Sie danach den Alarmcode ändern.\n\nWenn das Gateway ausgetauscht wurde, stellen Sie zuerst Ihr Backup auf dem neuen wieder her.",
         "data": {
-          "host": "Host"
+          "host": "Adresse"
         },
         "data_description": {
-          "host": "Wenn das Gateway ausgetauscht wurde, stellen Sie zuerst Ihr Backup auf dem neuen wieder her."
+          "host": "IP-Adresse oder Name des Gateways, zum Beispiel 192.168.1.20."
         }
       },
       "identity": {
         "title": "Das Gateway hat sich geändert",
-        "description": "Das Gateway unter {host} präsentiert nicht die Identität, die für diesen Eintrag gespeichert ist. Ihr Passwort wird nur dann an dieses Gateway gesendet, wenn Sie fortfahren.\n\nFahren Sie nur fort, wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde. Schließen Sie andernfalls diesen Dialog und überprüfen Sie den Host.\n\n- Zertifikat: `{certificate}`\n- SSH-Schlüssel: `{ssh_host_key}`"
+        "description": "Das Gateway unter {host} ist nicht das Gateway, das Home Assistant kennt. Ihr Passwort wird nur dann an dieses Gateway gesendet, wenn Sie fortfahren.\n\nFahren Sie nur fort, wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde. Schließen Sie andernfalls diesen Dialog und überprüfen Sie die Adresse.\n\n- Zertifikat: `{certificate}`\n- SSH-Schlüssel: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Der Alarmcode wurde vom Gateway abgelehnt.",
-      "cannot_connect": "Verbindung zum Gateway fehlgeschlagen.",
-      "invalid_alarm_code": "Ungültiger Alarmcode (6 Ziffern erforderlich).",
-      "invalid_auth": "Ungültige Authentifizierung.",
-      "no_site_configured": "Auf diesem Gateway ist kein Standort konfiguriert.",
-      "invalid_response": "Das Gateway hat die Anfrage {request} mit einer Antwort beantwortet, die die Integration nicht lesen kann.",
-      "request_timeout": "Das Gateway hat die Verbindung angenommen, aber die Anfrage {request} nicht innerhalb von {timeout} Sekunden beantwortet.",
-      "identity_changed": "Das Gateway unter {host} präsentiert eine andere Identität als die gespeicherte. Wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde, akzeptieren Sie die neue Identität unter Einstellungen > System > Reparaturen."
+      "alarm_code_denied": "Das Gateway hat diesen Alarmcode abgelehnt. Überprüfen Sie den Code und versuchen Sie es erneut.",
+      "cannot_connect": "Das Gateway ist nicht erreichbar. Überprüfen Sie, ob die Adresse stimmt und ob das Gateway eingeschaltet und mit Ihrem Netzwerk verbunden ist.",
+      "invalid_alarm_code": "Der Alarmcode muss aus 6 Ziffern bestehen.",
+      "invalid_auth": "Das Gateway hat dieses Passwort abgelehnt. Überprüfen Sie das Passwort und versuchen Sie es erneut.",
+      "no_site_configured": "Dieses Gateway hat noch keinen Standort. Stellen Sie Ihr Backup darauf wieder her oder richten Sie Ihr Zuhause in Lifedomus ein. Versuchen Sie es dann erneut.",
+      "invalid_response": "Das Gateway hat eine Antwort gesendet, die Home Assistant nicht verwenden kann. Überprüfen Sie die Adresse des Gateways und versuchen Sie es dann erneut. Wenn das Problem weiterhin besteht, starten Sie das Gateway neu. (Anfrage: {request})",
+      "request_timeout": "Das Gateway hat nicht innerhalb von {timeout} Sekunden geantwortet. Versuchen Sie es erneut. Wenn das Problem weiterhin besteht, starten Sie das Gateway neu. (Anfrage: {request})",
+      "identity_changed": "Das Gateway unter {host} ist nicht das Gateway, das Home Assistant kennt. Wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde, akzeptieren Sie das neue unter Einstellungen > System > Reparaturen."
     },
     "abort": {
-      "already_configured": "Dieser Standort ist bereits konfiguriert. Wenn sein Gateway ausgetauscht wurde, konfigurieren Sie stattdessen den vorhandenen Eintrag neu.",
-      "already_in_progress": "Eine Konfiguration dieses Gateways läuft bereits.",
-      "cannot_connect": "Verbindung zum Gateway fehlgeschlagen.",
-      "no_user_configured": "Für diesen Standort ist kein Benutzer konfiguriert.",
-      "reauth_successful": "Erneute Authentifizierung abgeschlossen.",
-      "reconfigure_successful": "Neukonfiguration abgeschlossen. Der Eintrag wurde aktualisiert.",
-      "site_in_use": "Ein anderer Eintrag verwendet diesen Standort bereits auf dem neuen Gateway.\n\nLöschen Sie den anderen Eintrag und starten Sie dann die Neukonfiguration dieses Eintrags erneut.",
-      "unique_id_mismatch": "Das Gateway unter diesem Host enthält nicht den Standort und den Benutzer dieses Eintrags.\n\nÜberprüfen Sie den Host. Wenn das Gateway ausgetauscht wurde, stellen Sie zuerst Ihr Backup auf dem neuen wieder her.\n\nWenn Sie kein Backup haben oder der Benutzer gelöscht wurde, löschen Sie diesen Eintrag und fügen Sie das Gateway erneut hinzu."
+      "already_configured": "Dieser Standort ist bereits in Home Assistant vorhanden.\n\nWenn sein Gateway ausgetauscht wurde, verwenden Sie stattdessen **Neu konfigurieren** beim vorhandenen Lifedomus-Eintrag.",
+      "already_in_progress": "Dieses Gateway wird bereits hinzugefügt.",
+      "cannot_connect": "Das Gateway ist nicht erreichbar. Überprüfen Sie, ob es eingeschaltet und mit Ihrem Netzwerk verbunden ist, und versuchen Sie es dann erneut.",
+      "no_user_configured": "Für diesen Standort gibt es keinen Benutzer. Legen Sie in Lifedomus einen Benutzer an und versuchen Sie es dann erneut.",
+      "reauth_successful": "Das neue Passwort wurde gespeichert.",
+      "reconfigure_successful": "Ihre Änderungen wurden gespeichert.",
+      "site_in_use": "Dieser Standort ist mit dem neuen Gateway bereits in Home Assistant vorhanden, in einem anderen Lifedomus-Eintrag.\n\nLöschen Sie diesen anderen Eintrag und beginnen Sie dann von vorn.",
+      "unique_id_mismatch": "Das Gateway unter dieser Adresse enthält nicht den Standort und den Benutzer, die in Home Assistant gespeichert sind.\n\nÜberprüfen Sie die Adresse. Wenn das Gateway ausgetauscht wurde, stellen Sie zuerst Ihr Backup auf dem neuen wieder her.\n\nWenn Sie kein Backup haben oder der Benutzer gelöscht wurde, löschen Sie diesen Lifedomus-Eintrag und fügen Sie das Gateway erneut hinzu."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Fehler beim Ausführen von {action} auf {entity}: {error}"
+    "cannot_connect": {
+      "message": "Das Gateway unter {host} ist nicht erreichbar. Überprüfen Sie, ob es eingeschaltet und mit Ihrem Netzwerk verbunden ist."
     },
     "identity_changed": {
-      "message": "Das Gateway unter {host} präsentiert eine andere Identität als die gespeicherte. Wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde, akzeptieren Sie die neue Identität unter Einstellungen > System > Reparaturen."
+      "message": "Das Gateway unter {host} ist nicht das Gateway, das Home Assistant kennt. Wenn das Gateway zurückgesetzt, aktualisiert oder ausgetauscht wurde, akzeptieren Sie das neue unter Einstellungen > System > Reparaturen."
+    },
+    "invalid_auth": {
+      "message": "Das Gateway unter {host} hat das gespeicherte Passwort abgelehnt. Geben Sie das aktuelle Passwort unter Einstellungen > Geräte & Dienste > Lifedomus ein."
+    },
+    "invalid_response": {
+      "message": "Das Gateway unter {host} hat eine Antwort gesendet, die Home Assistant nicht verwenden kann. Wenn das Problem weiterhin besteht, starten Sie das Gateway neu. (Anfrage: {request})"
+    },
+    "request_timeout": {
+      "message": "Das Gateway unter {host} hat nicht innerhalb von {timeout} Sekunden geantwortet. Wenn das Problem weiterhin besteht, starten Sie das Gateway neu. (Anfrage: {request})"
     },
     "setpoint_unknown": {
       "message": "{entity} kann nicht eingeschaltet werden, weil die zuletzt eingestellte Temperatur unbekannt ist. Stellen Sie zum Einschalten eine Temperatur ein, zum Beispiel in der Lifedomus-App."
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Host manuell eingeben"
+        "manual": "Adresse eingeben"
       }
     }
   }

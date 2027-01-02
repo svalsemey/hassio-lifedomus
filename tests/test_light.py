@@ -1,10 +1,11 @@
 """Tests for the Lifedomus lights."""
 
 from http import HTTPStatus
+import logging
 from typing import Any
 
 from aiohttp import ClientPayloadError
-from custom_components.lifedomus.const import LdDeviceCategory
+from custom_components.lifedomus.const import DOMAIN, LdDeviceCategory
 import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -29,9 +30,16 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
-from .conftest import BrokenBody, FakeGateway, GatewayResponse
+from .conftest import (
+    HOST,
+    NEW_CERTIFICATE,
+    BrokenBody,
+    FakeGateway,
+    FakeTLS,
+    GatewayResponse,
+)
 
 ON_OFF_LIGHT = "light.laundry_laundry"
 DIMMER = "light.kitchen_kitchen"
@@ -697,28 +705,73 @@ async def test_dimmer_failure(hass: HomeAssistant, gateway: FakeGateway) -> None
 
 
 @pytest.mark.parametrize(
-    "response",
+    ("response", "message"),
     [
-        pytest.param(HTTPStatus.SERVICE_UNAVAILABLE, id="http error"),
-        pytest.param(BrokenBody(TimeoutError()), id="stalled body"),
-        pytest.param(BrokenBody(ClientPayloadError()), id="interrupted body"),
+        pytest.param(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            f"The gateway at {HOST} sent an answer that Home Assistant cannot use",
+            id="http error",
+        ),
+        pytest.param(
+            BrokenBody(TimeoutError()),
+            f"The gateway at {HOST} did not answer within 10 seconds",
+            id="stalled body",
+        ),
+        pytest.param(
+            BrokenBody(ClientPayloadError()),
+            f"The gateway at {HOST} cannot be reached",
+            id="interrupted body",
+        ),
     ],
 )
 @pytest.mark.usefixtures("init_integration")
 async def test_action_failure(
-    hass: HomeAssistant, gateway: FakeGateway, response: GatewayResponse
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    caplog: pytest.LogCaptureFixture,
+    response: GatewayResponse,
+    message: str,
 ) -> None:
-    """Test that a failed action raises and restores the reported state."""
+    """Test that a failed action tells its cause and restores the reported state."""
+    caplog.set_level(logging.DEBUG, "custom_components.lifedomus")
     gateway.set(ACTION_REQUEST, response)
 
-    with pytest.raises(HomeAssistantError) as err:
-        await hass.services.async_call(
-            LIGHT_DOMAIN,
-            LightService.TURN_ON,
-            {ATTR_ENTITY_ID: ON_OFF_LIGHT},
-            blocking=True,
-        )
+    with pytest.raises(HomeAssistantError, match=message):
+        await _async_turn_on(hass, ON_OFF_LIGHT)
 
-    assert err.value.translation_key == "action_failed"
-    assert err.value.translation_placeholders["action"] == "CLSID-ACTION-ON"
     assert hass.states.get(ON_OFF_LIGHT).state == STATE_OFF
+    assert f"Request to {HOST} failed: " in caplog.text
+    assert f"Action CLSID-ACTION-ON failed on {ON_OFF_LIGHT}" in caplog.text
+
+
+async def test_action_identity_changed(
+    hass: HomeAssistant,
+    tls: FakeTLS,
+    init_integration: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that the repair named by the error exists before the next poll."""
+    issue_id = f"identity_changed_{init_integration.entry_id}"
+    assert not issue_registry.async_get_issue(DOMAIN, issue_id)
+    tls.certificate = NEW_CERTIFICATE
+
+    with pytest.raises(HomeAssistantError, match="Settings > System > Repairs"):
+        await _async_turn_on(hass, ON_OFF_LIGHT)
+
+    assert issue_registry.async_get_issue(DOMAIN, issue_id)
+
+
+async def test_action_password_refused(
+    hass: HomeAssistant, gateway: FakeGateway, init_integration: MockConfigEntry
+) -> None:
+    """Test that the password is asked for again before the next poll."""
+    gateway.set(ACTION_REQUEST, HTTPStatus.FORBIDDEN)
+    gateway.set("User/Login", "")
+
+    with pytest.raises(HomeAssistantError, match="refused the saved password"):
+        await _async_turn_on(hass, ON_OFF_LIGHT)
+    await hass.async_block_till_done()
+
+    [flow] = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["context"]["entry_id"] == init_integration.entry_id
+    assert flow["step_id"] == "reauth_confirm"

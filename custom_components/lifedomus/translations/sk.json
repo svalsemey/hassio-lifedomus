@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Zistiť brány Lifedomus",
-        "description": "Vyberte bránu alebo zadajte hostiteľa manuálne.",
+        "title": "Vybrať bránu",
+        "description": "Vyberte bránu nájdenú vo vašej sieti alebo zadajte adresu svojej brány ručne.",
         "data": {
           "host": "Brána"
         },
         "data_description": {
-          "host": "Brána nájdená v miestnej sieti alebo možnosť manuálneho zadania."
+          "host": "Ak vaša brána nie je v zozname, zvoľte ručné zadanie adresy."
         }
       },
       "gateway_manual": {
-        "title": "Manuálne zadanie hostiteľa",
-        "description": "Zadajte hostiteľa (IP adresu alebo názov) vašej brány Lifedomus.",
+        "title": "Zadať adresu brány",
+        "description": "Zadajte adresu svojej brány Lifedomus v domácej sieti.",
         "data": {
-          "host": "Hostiteľ"
+          "host": "Adresa"
         },
         "data_description": {
-          "host": "IP adresa alebo názov hostiteľa brány; používa sa port 8443."
+          "host": "IP adresa alebo názov brány, napríklad 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Zistená brána Lifedomus",
-        "description": "Chcete nastaviť bránu {name} ({host})? Potom vyberiete lokalitu a používateľa."
+        "title": "Nájdená brána Lifedomus",
+        "description": "Chcete pridať bránu {name} ({host})?\n\nPotom vyberiete lokalitu a používateľa a zadáte heslo tohto používateľa."
       },
       "site_select": {
         "title": "Vybrať lokalitu",
-        "description": "Vyberte lokalitu, ktorú chcete nakonfigurovať na tejto bráne.",
+        "description": "Vyberte lokalitu, ktorú chcete pridať do Home Assistant.",
         "data": {
           "site_key": "Lokalita"
         },
         "data_description": {
-          "site_key": "Inštalácia nakonfigurovaná na bráne; každá lokalita sa stane jednou položkou."
+          "site_key": "Lokalita je dom alebo byt nastavený na bráne. Každá lokalita sa pridáva samostatne."
         }
       },
       "user_select": {
         "title": "Vybrať používateľa",
-        "description": "Vyberte používateľa pre túto lokalitu.",
+        "description": "Vyberte používateľa Lifedomus pre Home Assistant.",
         "data": {
           "user_key": "Používateľ"
         },
         "data_description": {
-          "user_key": "Používateľ brány, ktorého oprávnenia bude Home Assistant používať."
+          "user_key": "Home Assistant bude mať rovnaké oprávnenia ako tento používateľ."
         }
       },
       "password": {
-        "title": "Overenie",
-        "description": "Zadajte heslo vybraného používateľa.",
+        "title": "Zadať heslo",
+        "description": "Zadajte heslo Lifedomus tohto používateľa: **{user}**",
         "data": {
           "password": "Heslo"
         },
         "data_description": {
-          "password": "Heslo používateľa podľa definície v konfigurácii Lifedomus."
+          "password": "Home Assistant si toto heslo uloží, aby sa mohol pripájať k bráne."
         }
       },
       "alarm_code": {
-        "title": "Zistený poplachový panel",
-        "description": "Na tejto lokalite bol zistený poplachový panel. Zadajte teraz 6-miestny prístupový kód alebo nechajte pole prázdne pre preskočenie. Počas rekonfigurácie môžete tiež vymazať uložený kód.",
+        "title": "Kód alarmu",
+        "description": "Ak chcete alarm ovládať z Home Assistant, zadajte jeho 6-miestny kód.\n\nPole nechajte prázdne, ak alarm nemáte alebo ak chcete zachovať už uložený kód. Bez kódu nie sú tlačidlá alarmu a prepínače zón k dispozícii.",
         "data": {
           "alarm_code": "Kód alarmu",
-          "clear_alarm_code": "Vymazať uložený kód alarmu"
+          "clear_alarm_code": "Vymazať uložený kód"
         },
         "data_description": {
-          "alarm_code": "6-miestny kód, ktorý používateľovi umožňuje prístup k panelu; vyžaduje sa na aktiváciu, zastavenie, potvrdzovanie udalostí a prepínanie zón.",
-          "clear_alarm_code": "Zabudnúť uložený kód; akcie alarmu sa stanú nedostupnými."
+          "alarm_code": "Každý, kto môže používať Home Assistant, bude môcť alarm deaktivovať.",
+          "clear_alarm_code": "Tlačidlá alarmu a prepínače zón nebudú k dispozícii."
         }
       },
       "reauth_confirm": {
-        "title": "Opätovné overenie",
-        "description": "Brána na {host} odmietla uložené heslo. Zadajte aktuálne heslo nakonfigurovaného používateľa.",
+        "title": "Zadať nové heslo",
+        "description": "Brána na adrese {host} odmietla uložené heslo.\n\nZadajte aktuálne heslo Lifedomus tohto používateľa: **{user}**",
         "data": {
           "password": "Heslo"
         },
         "data_description": {
-          "password": "Aktuálne heslo používateľa nakonfigurovaného pre túto položku."
+          "password": "Nahradí uložené heslo."
         }
       },
       "reconfigure": {
-        "title": "Rekonfigurovať bránu",
-        "description": "Zadajte aktuálneho hostiteľa (IP adresu alebo názov) brány. Potom môžete skontrolovať kód alarmu.",
+        "title": "Zmeniť nastavenia brány",
+        "description": "Skontrolujte adresu svojej brány. Ak máte alarm, môžete potom zmeniť jeho kód.\n\nAk bola brána vymenená, najprv na novej bráne obnovte svoju zálohu.",
         "data": {
-          "host": "Hostiteľ"
+          "host": "Adresa"
         },
         "data_description": {
-          "host": "Ak bola brána vymenená, najprv obnovte svoju zálohu na novej bráne."
+          "host": "IP adresa alebo názov brány, napríklad 192.168.1.20."
         }
       },
       "identity": {
         "title": "Brána sa zmenila",
-        "description": "Brána na adrese {host} nepredkladá identitu uloženú pre túto položku. Vaše heslo sa tejto bráne odošle iba v prípade, že budete pokračovať.\n\nPokračujte iba v prípade, že brána bola resetovaná, aktualizovaná alebo vymenená. V opačnom prípade zatvorte toto okno a skontrolujte hostiteľa.\n\n- Certifikát: `{certificate}`\n- Kľúč SSH: `{ssh_host_key}`"
+        "description": "Brána na adrese {host} nie je tá, ktorú Home Assistant pozná. Vaše heslo sa jej odošle iba v prípade, že budete pokračovať.\n\nPokračujte iba v prípade, že brána bola resetovaná, aktualizovaná alebo vymenená. V opačnom prípade zatvorte toto okno a skontrolujte adresu.\n\n- Certifikát: `{certificate}`\n- Kľúč SSH: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Kód alarmu bol bránou odmietnutý.",
-      "cannot_connect": "Nepodarilo sa pripojiť k bráne.",
-      "invalid_alarm_code": "Neplatný kód alarmu (vyžaduje sa 6 číslic).",
-      "invalid_auth": "Neplatné overenie.",
-      "no_site_configured": "Na tejto bráne nie je nakonfigurovaná žiadna lokalita.",
-      "invalid_response": "Brána odpovedala na požiadavku {request} odpoveďou, ktorú integrácia nevie prečítať.",
-      "request_timeout": "Brána prijala spojenie, ale na požiadavku {request} neodpovedala do {timeout} s.",
-      "identity_changed": "Brána na adrese {host} predkladá inú identitu, než aká je uložená. Ak bola brána resetovaná, aktualizovaná alebo vymenená, prijmite novú identitu v časti Nastavenia > Systém > Opravy."
+      "alarm_code_denied": "Brána tento kód alarmu odmietla. Skontrolujte ho a skúste to znova.",
+      "cannot_connect": "K bráne sa nedá pripojiť. Skontrolujte jej adresu a tiež to, či je zapnutá a pripojená k vašej sieti.",
+      "invalid_alarm_code": "Kód alarmu musí mať 6 číslic.",
+      "invalid_auth": "Brána toto heslo odmietla. Skontrolujte ho a skúste to znova.",
+      "no_site_configured": "Na tejto bráne zatiaľ nie je žiadna lokalita. Obnovte na nej svoju zálohu alebo nastavte svoju domácnosť v Lifedomus. Potom to skúste znova.",
+      "invalid_response": "Brána poslala odpoveď, ktorú Home Assistant nemôže použiť. Skontrolujte adresu brány a skúste to znova. Ak problém pretrváva, reštartujte bránu. (Požiadavka: {request})",
+      "request_timeout": "Brána neodpovedala do {timeout} s. Skúste to znova. Ak problém pretrváva, reštartujte bránu. (Požiadavka: {request})",
+      "identity_changed": "Brána na adrese {host} nie je tá, ktorú Home Assistant pozná. Ak bola resetovaná, aktualizovaná alebo vymenená, prijmite novú bránu v časti Nastavenia > Systém > Opravy."
     },
     "abort": {
-      "already_configured": "Táto lokalita je už nakonfigurovaná. Ak bola jej brána vymenená, namiesto toho rekonfigurujte existujúcu položku.",
-      "already_in_progress": "Konfigurácia tejto brány už prebieha.",
-      "cannot_connect": "Nepodarilo sa pripojiť k bráne.",
-      "no_user_configured": "Pre túto lokalitu nie je nakonfigurovaný používateľ.",
-      "reauth_successful": "Opätovné overenie dokončené.",
-      "reconfigure_successful": "Rekonfigurácia dokončená. Položka bola aktualizovaná.",
-      "site_in_use": "Túto lokalitu na novej bráne už používa iná položka.\n\nOdstráňte tú druhú položku a potom znova rekonfigurujte túto položku.",
-      "unique_id_mismatch": "Brána na adrese tohto hostiteľa neobsahuje lokalitu a používateľa tejto položky.\n\nSkontrolujte hostiteľa. Ak bola brána vymenená, najprv obnovte svoju zálohu na novej bráne.\n\nAk zálohu nemáte alebo ak bol používateľ odstránený, odstráňte túto položku a pridajte bránu znova."
+      "already_configured": "Táto lokalita už v Home Assistant je.\n\nAk bola jej brána vymenená, použite namiesto toho možnosť **Rekonfigurácia** pri existujúcej položke Lifedomus.",
+      "already_in_progress": "Táto brána sa už pridáva.",
+      "cannot_connect": "K bráne sa nedá pripojiť. Skontrolujte, či je zapnutá a pripojená k vašej sieti, a skúste to znova.",
+      "no_user_configured": "Táto lokalita nemá žiadneho používateľa. Vytvorte používateľa v Lifedomus a skúste to znova.",
+      "reauth_successful": "Nové heslo je uložené.",
+      "reconfigure_successful": "Vaše zmeny sú uložené.",
+      "site_in_use": "Táto lokalita už je v Home Assistant s novou bránou, a to v inej položke Lifedomus.\n\nOdstráňte tú druhú položku a začnite znova.",
+      "unique_id_mismatch": "Brána na tejto adrese neobsahuje lokalitu a používateľa uložených v Home Assistant.\n\nSkontrolujte adresu. Ak bola brána vymenená, najprv na novej bráne obnovte svoju zálohu.\n\nAk zálohu nemáte alebo ak bol používateľ odstránený, odstráňte túto položku Lifedomus a pridajte bránu znova."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Nepodarilo sa vykonať {action} na {entity}: {error}"
+    "cannot_connect": {
+      "message": "K bráne na adrese {host} sa nedá pripojiť. Skontrolujte, či je zapnutá a pripojená k vašej sieti."
     },
     "identity_changed": {
-      "message": "Brána na adrese {host} predkladá inú identitu, než aká je uložená. Ak bola brána resetovaná, aktualizovaná alebo vymenená, prijmite novú identitu v časti Nastavenia > Systém > Opravy."
+      "message": "Brána na adrese {host} nie je tá, ktorú Home Assistant pozná. Ak bola resetovaná, aktualizovaná alebo vymenená, prijmite novú bránu v časti Nastavenia > Systém > Opravy."
+    },
+    "invalid_auth": {
+      "message": "Brána na adrese {host} odmietla uložené heslo. Zadajte aktuálne heslo v časti Nastavenia > Zariadenia a služby > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "Brána na adrese {host} poslala odpoveď, ktorú Home Assistant nemôže použiť. Ak problém pretrváva, reštartujte bránu. (Požiadavka: {request})"
+    },
+    "request_timeout": {
+      "message": "Brána na adrese {host} neodpovedala do {timeout} s. Ak problém pretrváva, reštartujte bránu. (Požiadavka: {request})"
     },
     "setpoint_unknown": {
       "message": "Nemožno zapnúť {entity}, pretože posledná nastavená teplota nie je známa. Kúrenie zapnete nastavením teploty, napríklad v aplikácii Lifedomus."
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Zadať hostiteľa manuálne"
+        "manual": "Zadať adresu"
       }
     }
   }
