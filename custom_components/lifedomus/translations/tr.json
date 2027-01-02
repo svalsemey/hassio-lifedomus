@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "{host} adresindeki ağ geçidi kaydedilenden farklı bir kimlik sunuyor. Ağ geçidi sıfırlandıysa, güncellendiyse veya yenisiyle değiştirildiyse yeni kimliği Ayarlar > Sistem > Onarımlar bölümünde kabul edin."
+    },
+    "setpoint_unknown": {
+      "message": "Son ayarlanan sıcaklık bilinmediği için {entity} açılamıyor. Açmak için, örneğin Lifedomus uygulamasından, bir sıcaklık ayarlayın."
     }
   },
   "entity": {

@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "Gateway-ul de la {host} prezintă o altă identitate decât cea înregistrată. Dacă gateway-ul a fost resetat, actualizat sau înlocuit, acceptați noua identitate în Setări > Sistem > Reparații."
+    },
+    "setpoint_unknown": {
+      "message": "{entity} nu poate fi pornit deoarece ultima temperatură setată este necunoscută. Setați o temperatură, de exemplu în aplicația Lifedomus, pentru a-l porni."
     }
   },
   "entity": {

@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "A(z) {host} címen lévő átjáró a rögzítettől eltérő identitást mutat be. Ha az átjárót alaphelyzetbe állították, frissítették vagy kicserélték, fogadja el az új identitást a Beállítások > Rendszer > Javítások alatt."
+    },
+    "setpoint_unknown": {
+      "message": "A(z) {entity} nem kapcsolható be, mert az utoljára beállított hőmérséklet ismeretlen. A bekapcsoláshoz állítson be egy hőmérsékletet, például a Lifedomus alkalmazásban."
     }
   },
   "entity": {

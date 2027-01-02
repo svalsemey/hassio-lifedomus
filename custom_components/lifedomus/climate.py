@@ -4,7 +4,8 @@ This platform queries the Lifedomus gateway for all devices in the climate
 control category (CLSID-DEVC-A-CC) and exposes thermostats as Home Assistant
 climate entities.
 
-Capabilities are detected from the <actions> block of each device:
+Capabilities are detected from the <actions> block of each device, and limited to
+the actions it offers:
  - Direct setpoint: CLSID-ACTION-VALUE on
    CLSID-DEVC-PROP-ENVIRONMENTTHERMOSTAT-VA-GENERALCONST; the allowed range is
    read from the action descriptor and the step is 0.5 °C.
@@ -17,11 +18,11 @@ Capabilities are detected from the <actions> block of each device:
       lookup tables in both directions.
  - On/off switch: CLSID-ACTION-ON / CLSID-ACTION-OFF on a known switch property
    (regulation switch of virtual thermostats, stop property of direct setpoint
-   devices).
+   devices, which only has the OFF action: a setpoint resumes heating).
 
-HVAC OFF, together with the TURN_ON / TURN_OFF features, is only advertised when
-the device exposes a way to switch off (preset off action or switch property);
-otherwise the entity is heat-only and reports HEAT regardless of its flags.
+HVAC OFF is only advertised when the device exposes a way to switch off (preset off
+action or switch property), or while the gateway tells that it is stopped; otherwise
+the entity is heat-only and reports HEAT.
 
 Device specifics:
  - Floor heating devices (CLSID-DEVC-A-CC15) only report the boolean state
@@ -32,19 +33,18 @@ Device specifics:
    CLSID-STATE-THERMOSTAT-THERM-MODE (exposed as an entity attribute).
 
 State handling:
- - Temperature and heating states accept several CLSID aliases; the first
-   non-empty value wins.
+ - Temperature states accept several CLSID aliases; the first usable value wins.
  - A missing or empty value leaves the matching attribute unknown (None) while
    the entity stays available, consistent with other platforms.
  - On preset-based devices the reported setpoint follows the active preset and
    may change without any command from Home Assistant.
 """
 
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Container, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 import html
 import re
-from typing import Any, Final, override
+from typing import Any, Final, Self, override
 from xml.etree.ElementTree import Element
 
 from defusedxml import ElementTree as ET
@@ -62,6 +62,7 @@ from homeassistant.components.climate import (
 )
 from homeassistant.const import Platform, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -138,6 +139,8 @@ PARALLEL_UPDATES = 1
 class _PresetFamily:
     """Preset-based thermostat property family.
 
+    The family of a device only holds the actions this device offers.
+
     Attributes:
         prop_clsid: Property carrying the preset actions.
         state_clsid: State reporting the active preset.
@@ -153,6 +156,18 @@ class _PresetFamily:
     preset_by_value: Mapping[str, str]
     off_action: str | None = None
     off_value: str | None = None
+
+    def offering(self, action_clsids: Container[str]) -> Self:
+        """Return the family limited to the actions offered by a device."""
+        return replace(
+            self,
+            action_by_preset={
+                preset: action
+                for preset, action in self.action_by_preset.items()
+                if action in action_clsids
+            },
+            off_action=self.off_action if self.off_action in action_clsids else None,
+        )
 
 
 PRESET_FAMILIES: Final[tuple[_PresetFamily, ...]] = (
@@ -264,6 +279,21 @@ class LdClimateDevice:
     # Diagnostic boolean states (FLAG/FAULT)
     diagnostic_states: dict[str, bool | None]
 
+    @property
+    def can_turn_off(self) -> bool:
+        """Return True when the device offers a way to switch off."""
+        return self.off_prop_clsid is not None or (
+            self.preset_family is not None and self.preset_family.off_action is not None
+        )
+
+    @property
+    def can_turn_on(self) -> bool:
+        """Return True when the device offers a way to switch on, besides a setpoint."""
+        return self.on_prop_clsid is not None or (
+            self.preset_family is not None
+            and PRESET_COMFORT in self.preset_family.action_by_preset
+        )
+
 
 @dataclass(slots=True)
 class _LdClimateCapabilities:
@@ -321,6 +351,7 @@ def _parse_climate_actions_capabilities(
 ) -> _LdClimateCapabilities:
     """Extract supported properties and setpoint bounds from the <actions> block."""
     caps = _LdClimateCapabilities()
+    family_actions: set[str] = set()
 
     for action_el in dev_el.findall("./actions/action"):
         prop_clsid = api.txt("prop_clsid", action_el)
@@ -336,19 +367,22 @@ def _parse_climate_actions_capabilities(
             )
         elif prop_clsid in PRESET_FAMILY_BY_PROP:
             caps.preset_family = PRESET_FAMILY_BY_PROP[prop_clsid]
+            family_actions.add(action_clsid)
         elif prop_clsid in HVAC_SWITCH_PROPS and action_clsid == LD_ACTION_ON:
             caps.on_prop_clsid = prop_clsid
         elif prop_clsid in HVAC_SWITCH_PROPS and action_clsid == LD_ACTION_OFF:
             caps.off_prop_clsid = prop_clsid
 
+    if caps.preset_family is not None:
+        caps.preset_family = caps.preset_family.offering(family_actions)
     return caps
 
 
 def _parse_climate_states(api: LifedomusApi, dev_el: Element) -> _LdClimateStates:
     """Extract temperatures, preset, running flags and diagnostic states.
 
-    Temperature and heating states accept several CLSID aliases; the first
-    non-empty value wins so canonical and variant CLSIDs can coexist safely.
+    Temperature states accept several CLSID aliases; the first usable value wins
+    so canonical and variant CLSIDs can coexist safely.
     """
     states = _LdClimateStates()
 
@@ -430,6 +464,8 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
         """Initialize the climate entity."""
         super().__init__(coordinator, device, runtime)
         self._attr_unique_id = device.device_key
+        # Last setpoint reported or accepted: a device may stop reporting it.
+        self._last_setpoint: float | None = None
         self._apply_device_snapshot(device)
 
     @override
@@ -438,6 +474,8 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
         self._device = device
         self._attr_native_current_temperature = device.current_temperature
         self._attr_native_target_temperature = device.target_temperature
+        if device.target_temperature is not None:
+            self._last_setpoint = device.target_temperature
         self._attr_min_temp = (
             device.min_temp if device.min_temp is not None else LD_VALUE_THERMOSTAT_MIN
         )
@@ -445,30 +483,13 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
             device.max_temp if device.max_temp is not None else LD_VALUE_THERMOSTAT_MAX
         )
 
-        family = device.preset_family
-        # OFF is only advertised when the device exposes a way to switch off.
-        can_turn_off = device.off_prop_clsid is not None or (
-            family is not None and family.off_action is not None
-        )
+        self._attr_hvac_mode = self._infer_hvac_mode(device)
         self._attr_hvac_modes = (
-            [HVACMode.HEAT, HVACMode.OFF] if can_turn_off else [HVACMode.HEAT]
+            [HVACMode.HEAT, HVACMode.OFF]
+            if device.can_turn_off or self._attr_hvac_mode is HVACMode.OFF
+            else [HVACMode.HEAT]
         )
-
-        features = ClimateEntityFeature(0)
-        if can_turn_off:
-            features |= ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
-        if device.supports_generalconst:
-            features |= ClimateEntityFeature.TARGET_TEMPERATURE
-        if family is not None:
-            features |= ClimateEntityFeature.PRESET_MODE
-        self._attr_supported_features = features
-
-        # The inferred mode is constrained to the advertised modes: a heat-only
-        # device reporting an idle flag stays in HEAT.
-        hvac_mode = self._infer_hvac_mode(device)
-        self._attr_hvac_mode = (
-            hvac_mode if hvac_mode in self._attr_hvac_modes else HVACMode.HEAT
-        )
+        self._attr_supported_features = self._supported_features(device)
 
         # HVAC action is only known when both the regulation flag and the
         # heating demand flag are reported (virtual thermostats).
@@ -481,7 +502,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
                 HVACAction.HEATING if device.is_heating else HVACAction.IDLE
             )
 
-        if family is None:
+        if (family := device.preset_family) is None:
             self._attr_preset_modes = None
             self._attr_preset_mode = None
         else:
@@ -493,20 +514,48 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
             )
 
     @staticmethod
-    def _infer_hvac_mode(device: LdClimateDevice) -> HVACMode:
-        """Infer the HVAC mode from the preset family, the regulation flag or the running state."""
-        if (family := device.preset_family) is not None:
-            return (
-                HVACMode.OFF
-                if family.off_value is not None
+    def _supported_features(device: LdClimateDevice) -> ClimateEntityFeature:
+        """Return the features matching the actions offered by the device."""
+        features = ClimateEntityFeature(0)
+        if device.can_turn_off:
+            features |= ClimateEntityFeature.TURN_OFF
+            if device.can_turn_on or device.supports_generalconst:
+                features |= ClimateEntityFeature.TURN_ON
+        if device.supports_generalconst:
+            features |= ClimateEntityFeature.TARGET_TEMPERATURE
+        if device.preset_family is not None and device.preset_family.action_by_preset:
+            features |= ClimateEntityFeature.PRESET_MODE
+        return features
+
+    @staticmethod
+    def _infer_hvac_mode(device: LdClimateDevice) -> HVACMode | None:
+        """Infer the HVAC mode from the reported states, None when they do not tell it."""
+        family = device.preset_family
+        if (
+            device.regulation_on is False
+            or (
+                family is not None
+                and family.off_value is not None
                 and device.preset_raw == family.off_value
-                else HVACMode.HEAT
             )
-        if device.regulation_on is not None:
-            return HVACMode.HEAT if device.regulation_on else HVACMode.OFF
-        if device.is_heating is not None:
-            return HVACMode.HEAT if device.is_heating else HVACMode.OFF
-        return HVACMode.HEAT
+            or (
+                # With a stop property, the running state tells whether the device
+                # is on. With a regulation, it only tells whether it is heating.
+                device.off_prop_clsid == LD_PROP_THERMOSTAT_STOP
+                and device.is_heating is False
+                and not device.regulation_on
+            )
+        ):
+            return HVACMode.OFF
+        if (
+            # A heat-only device that is idle is not stopped.
+            not device.can_turn_off
+            or device.regulation_on
+            or device.preset_raw is not None
+            or device.is_heating
+        ):
+            return HVACMode.HEAT
+        return None
 
     @property
     @override
@@ -522,7 +571,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
 
     async def _async_send_setpoint(self, temp: float) -> None:
         """Clamp and step the setpoint, publish it optimistically and send it on GENERALCONST."""
-        self._attr_native_target_temperature = max(
+        setpoint = self._attr_native_target_temperature = max(
             self.min_temp,
             min(
                 self.max_temp,
@@ -533,15 +582,33 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
         await self._async_execute_action(
             LD_PROP_THERMOSTAT_SETPOINT,
             LD_ACTION_VALUE,
-            build_action_descriptor(
-                {"temperature": self._attr_native_target_temperature}
-            ),
+            build_action_descriptor({"temperature": setpoint}),
         )
+        self._last_setpoint = setpoint
 
     @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Set the target temperature on direct setpoint devices."""
+        """Set the target temperature, and the HVAC mode given with it, if any.
+
+        The device is switched on before the setpoint, which a preset would replace,
+        and switched off after it, since it may resume heating.
+        """
+        hvac_mode: HVACMode | None = kwargs.get(ClimateServiceArgument.HVAC_MODE)
+        if hvac_mode is not None:
+            self._valid_mode_or_raise("hvac", hvac_mode, self._attr_hvac_modes)
+
+        if (
+            hvac_mode is HVACMode.HEAT
+            and self._attr_hvac_mode is not HVACMode.HEAT
+            and self._device.can_turn_on
+        ):
+            await self.async_set_hvac_mode(hvac_mode)
+        elif hvac_mode is not HVACMode.OFF and not self._device.can_turn_on:
+            # The setpoint is the only way to resume heating.
+            self._attr_hvac_mode = HVACMode.HEAT
         await self._async_send_setpoint(kwargs[ClimateServiceArgument.TEMPERATURE])
+        if hvac_mode is HVACMode.OFF:
+            await self.async_set_hvac_mode(hvac_mode)
 
     @override
     async def async_turn_on(self) -> None:
@@ -572,13 +639,13 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
 
         OFF uses the preset family off action or the switch property. HEAT uses
         the switch property, then falls back to the comfort preset, then to
-        re-sending the current setpoint on direct setpoint devices.
+        re-sending the last setpoint on direct setpoint devices. A mode that no
+        action gives is refused, unless the device is already in this mode.
         """
-        if HVACMode.OFF not in self._attr_hvac_modes:
-            # Heat-only device: there is nothing to switch.
+        device = self._device
+        if not device.can_turn_off and hvac_mode == self._attr_hvac_mode:
             return
 
-        device = self._device
         family = device.preset_family
 
         if hvac_mode == HVACMode.OFF:
@@ -587,6 +654,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
             elif device.off_prop_clsid is not None:
                 prop_clsid, action_clsid = device.off_prop_clsid, LD_ACTION_OFF
             else:
+                self._valid_mode_or_raise("hvac", hvac_mode, [HVACMode.HEAT])
                 return
             self._attr_hvac_mode = HVACMode.OFF
             self.async_write_ha_state()
@@ -597,16 +665,21 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
             self._attr_hvac_mode = HVACMode.HEAT
             self.async_write_ha_state()
             await self._async_execute_action(device.on_prop_clsid, LD_ACTION_ON)
-        elif family is not None:
+        elif device.can_turn_on:
             await self.async_set_preset_mode(PRESET_COMFORT)
-        elif device.supports_generalconst:
-            # Re-sending the setpoint is the only way to resume heating.
+        elif device.supports_generalconst and self._last_setpoint is not None:
             self._attr_hvac_mode = HVACMode.HEAT
-            await self._async_send_setpoint(
-                self._attr_native_target_temperature
-                if self._attr_native_target_temperature is not None
-                else self.min_temp
+            await self._async_send_setpoint(self._last_setpoint)
+        elif self._attr_hvac_mode is HVACMode.HEAT:
+            return
+        elif device.supports_generalconst:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="setpoint_unknown",
+                translation_placeholders={"entity": self.entity_id},
             )
+        else:
+            self._valid_mode_or_raise("hvac", hvac_mode, [HVACMode.OFF])
 
 
 async def async_setup_entry(

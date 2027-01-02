@@ -121,6 +121,9 @@
     },
     "identity_changed": {
       "message": "A gateway em {host} apresenta uma identidade diferente da registada. Se a gateway tiver sido reposta, atualizada ou substituída, aceite a nova identidade em Definições > Sistema > Reparações."
+    },
+    "setpoint_unknown": {
+      "message": "Não é possível ligar {entity} porque a última temperatura definida é desconhecida. Defina uma temperatura, por exemplo na aplicação Lifedomus, para o ligar."
     }
   },
   "entity": {
