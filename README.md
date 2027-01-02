@@ -36,7 +36,7 @@ Ready-to-use automations are given in [Examples](#examples).
 - Gateway identity pinning: the TLS certificate and SSH host key of the gateway are recorded on first contact and required afterwards, with a repair flow to accept the new identity of a reset or replaced gateway
 - Gateway replacement: once the backup is restored on another gateway, the entry follows it with its devices, entities and history
 - Manual removal of devices no longer reported by the gateway
-- Local push (SSH tunnel + XML dispatcher) to minimize polling where possible
+- Local push (SSH tunnel + XML dispatcher) for near real-time updates, with polling as a fallback
 - Supported platforms:
   - Binary Sensor: detectors, heat demand indicators, alarm boolean states with fault attributes, and hub Internet access
   - Button: native push buttons and alarm action buttons (Full arming, Stop, Acknowledge events)
@@ -107,7 +107,7 @@ Afterwards:
   - When the gateway presents another certificate, it is shown with its SSH key, and the password is only sent to it once you confirm them.
   - When the gateway refuses the stored password, the new one is asked for.
 - **Download diagnostics**: available on the integration entry and on each device; secrets, the gateway IP address, its UUID and its identity (certificate fingerprint and SSH host key) are redacted, including inside the raw XML and error messages.
-- **Delete device**: available for devices the gateway no longer reports.
+- **Delete device**: available for devices the gateway no longer reports, while every device category can be read.
 
 ### Replacing the gateway
 
@@ -328,7 +328,8 @@ actions:
 ## Data updates
 
 - The push monitor (see below) delivers device changes in near real time.
-- Each device category is additionally polled every 60 seconds as a fallback.
+- Each device category and each enabled system variable is additionally polled every 60 seconds as a fallback.
+- A device category that the gateway cannot give at startup does not keep the others from loading: its devices come with its first successful poll. When polling is disabled, the setup is retried until every category loads.
 - Devices added to the gateway are detected by this polling and their entities are created automatically.
 - Following Home Assistant guidelines, the polling interval is not configurable. To use a
   different rhythm, disable polling in the system options of the entry
@@ -350,8 +351,8 @@ actions:
 
 - Establishes an SSH connection using the gateway’s SecureConnect key for user `ld-remote` on port 51023. The host key presented on the first connection is recorded and required afterwards; another key is refused, and the connection is retried until the recorded key is back or the new one is accepted.
 - Opens a direct TCP channel to `ld-remote:8090` and consumes XML notifications.
-- Validates notifications, then refreshes the devices concerned. A device is refreshed at its first notification; the notifications that follow within 0.4 seconds are merged into a single refresh at the end of that delay, so the final state of a burst is always read.
-- This reduces latency and polling overhead for supported states.
+- Refreshes the device or system variable named by each notification, whatever the state that changed.
+- A device is refreshed at its first notification; the notifications that follow within 0.4 seconds, or while the gateway answers, are merged into a single later refresh, so the final state of a burst is always read.
 
 ## Known limitations
 
@@ -414,7 +415,7 @@ actions:
 - Requesting support for a device or a state:
   - The config entry diagnostics show what the integration does not handle yet:
     - `unsupported_device_types`: the gateway devices that have no device in Home Assistant, grouped by type, with the model name when known, the device keys, and the states and actions of these devices;
-    - `monitor_notifications`: every push notification received since the last start, grouped per outcome (`handled`, or the reason why it was ignored: malformed frame, other root element, state not handled, unknown system variable, invalid device key, unknown device) and per kind (state, system variable or device concerned), each with its count and its last 5 raw frames; `discarded` holds the received data that was not part of a notification, or that a lost connection cut short;
+    - `monitor_notifications`: every push notification received since the last start, grouped per outcome (`handled`, or the reason why it was ignored: malformed frame, other root element, unknown system variable, invalid device key, unknown device) and per kind (state, system variable or device concerned), each with its count and its last 5 raw frames; `discarded` holds the received data that was not part of a notification, or that a lost connection cut short;
     - `raw_unknown_device_states`: the raw state of each notified device unknown to the integration, which describes devices of categories the integration does not query.
   - Restart Home Assistant if needed, use each device concerned (press every button, trigger every detector), then download the diagnostics without restarting in between: notifications are only kept since the last start.
   - Open a feature request and attach the diagnostics, telling which device was used when. The diagnostics contain the device and room names configured on the gateway: review the file before posting it publicly.

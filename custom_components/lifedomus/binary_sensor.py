@@ -209,9 +209,9 @@ class LifedomusSystemVariableBinarySensor(
 ):
     """Boolean system variable of the hub."""
 
-    def __init__(self, entry: LifedomusConfigEntry, variable_key: str) -> None:
+    def __init__(self, runtime: LifedomusRuntimeData, variable_key: str) -> None:
         """Initialize the entity and apply the configured device class."""
-        super().__init__(entry, variable_key)
+        super().__init__(runtime, variable_key)
         if isinstance(self._config.sensor_class, BinarySensorDeviceClass):
             self._attr_device_class = self._config.sensor_class
 
@@ -265,7 +265,7 @@ async def async_setup_entry(
                 ),
             ),
             *(
-                LifedomusSystemVariableBinarySensor(entry, variable_key)
+                LifedomusSystemVariableBinarySensor(runtime, variable_key)
                 for variable_key, config in LD_CLSID_SYSTEM_VARIABLES.items()
                 if config.value_type is bool
             ),

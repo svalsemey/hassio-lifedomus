@@ -1,10 +1,22 @@
 """Tests for the Lifedomus climate entities."""
 
+from datetime import timedelta
+from http import HTTPStatus
 from unittest.mock import patch
 
-from custom_components.lifedomus.const import DOMAIN, LdDeviceCategory
+from custom_components.lifedomus.const import (
+    DOMAIN,
+    LD_POLL_INTERVAL_S,
+    LdDeviceCategory,
+)
+from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, load_fixture, snapshot_platform
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    load_fixture,
+    snapshot_platform,
+)
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.climate import (
@@ -22,7 +34,7 @@ from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .conftest import FakeGateway
+from .conftest import FakeGateway, GatewayResponse
 
 DIRECT_SETPOINT = "climate.cellar_cellar"
 SIX_POSITIONS = "climate.landing_landing"
@@ -299,14 +311,24 @@ async def test_regulation_off(hass: HomeAssistant) -> None:
     assert state.attributes[ClimateEntityStateAttribute.HVAC_ACTION] == HVACAction.OFF
 
 
+@pytest.mark.parametrize(
+    "first_response",
+    [
+        pytest.param(load_fixture("devices_climate.xml"), id="read at startup"),
+        pytest.param(HTTPStatus.SERVICE_UNAVAILABLE, id="read later"),
+    ],
+)
 async def test_heat_demand_climate_removed(
     hass: HomeAssistant,
     gateway: FakeGateway,
     mock_config_entry: MockConfigEntry,
     entity_registry: er.EntityRegistry,
+    freezer: FrozenDateTimeFactory,
+    first_response: GatewayResponse,
 ) -> None:
     """Test that a climate entity left for a heat demand indicator is removed."""
     gateway.load_devices()
+    gateway.set(CLIMATES, [first_response, gateway.responses[CLIMATES]])
     mock_config_entry.add_to_hass(hass)
     entity_registry.async_get_or_create(
         CLIMATE_DOMAIN, DOMAIN, HEAT_DEMAND_KEY, config_entry=mock_config_entry
@@ -315,6 +337,9 @@ async def test_heat_demand_climate_removed(
     with patch("custom_components.lifedomus._PLATFORMS", [Platform.CLIMATE]):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=LD_POLL_INTERVAL_S))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
 
     assert (
         entity_registry.async_get_entity_id(CLIMATE_DOMAIN, DOMAIN, HEAT_DEMAND_KEY)

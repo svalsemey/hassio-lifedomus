@@ -6,6 +6,7 @@ by the platforms, starts the push monitor and forwards the config entry to the
 platforms.
 """
 
+import logging
 from typing import Any
 
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
@@ -59,6 +60,9 @@ from .repairs import (
     async_delete_identity_issue,
 )
 from .sensor import SENSOR_COORDINATOR_CONFIG
+from .system_variable import LifedomusSystemVariableCoordinator
+
+_LOGGER = logging.getLogger(__name__)
 
 # This integration is configured exclusively via config entries (no YAML).
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -175,6 +179,36 @@ def _async_follow_replacement(
             )
 
 
+async def _async_first_poll(
+    entry: LifedomusConfigEntry, coordinators: tuple[LdCoordinator[Any], ...]
+) -> None:
+    """Poll every device category, as long as the gateway gives one of them.
+
+    Sequential polls keep the load on the embedded gateway moderate and avoid
+    concurrent session refreshes on the shared API client. The devices of a
+    failed category are added by its first successful poll.
+
+    Raises:
+        ConfigEntryNotReady: If no category could be read, or if one could not
+            and will not be polled again, polling being disabled for the entry.
+    """
+    failures: list[ConfigEntryNotReady] = []
+    for coordinator in coordinators:
+        try:
+            await coordinator.async_config_entry_first_refresh()
+        except ConfigEntryNotReady as err:
+            failures.append(err)
+    if failures and (entry.pref_disable_polling or len(failures) == len(coordinators)):
+        raise failures[0]
+    for coordinator in coordinators:
+        if not coordinator.last_update_success:
+            _LOGGER.warning(
+                "%s starts without its devices: %s",
+                coordinator.name,
+                coordinator.last_exception,
+            )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) -> bool:
     """Set up Lifedomus from a config entry."""
     host: str = entry.data[CONF_HOST]
@@ -236,7 +270,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
         uuid=uuid,
         version=version,
         hub_device_id=hub_device.id,
-        site_key=entry.data[CONF_SITE_KEY],
         alarm_code=str(entry.data.get(CONF_ALARM_CODE) or ""),
         monitor=LifedomusMonitor(hass, entry, api, host=host),
         alarm=LifedomusAlarmCoordinator(hass, api, entry, ALARM_COORDINATOR_CONFIG),
@@ -247,11 +280,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
         light=LdCoordinator(hass, api, entry, LIGHT_COORDINATOR_CONFIG),
         push_button=LdCoordinator(hass, api, entry, PUSH_BUTTON_COORDINATOR_CONFIG),
         sensor=LdCoordinator(hass, api, entry, SENSOR_COORDINATOR_CONFIG),
+        system_variables=LifedomusSystemVariableCoordinator(hass, api, entry),
     )
-    # Sequential refreshes keep the load on the embedded gateway moderate and
-    # avoid concurrent session refreshes on the shared API client.
-    for coordinator in runtime.coordinators:
-        await coordinator.async_config_entry_first_refresh()
+    await _async_first_poll(entry, runtime.coordinators)
     entry.runtime_data = runtime
 
     # The push monitor starts before the platforms so that notifications
@@ -260,6 +291,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LifedomusConfigEntry) ->
     entry.async_on_unload(runtime.monitor.async_stop)
 
     await hass.config_entries.async_forward_entry_setups(entry, _PLATFORMS)
+    # Only the variables of the entities added by the platforms are read.
+    if any(runtime.system_variables.async_contexts()):
+        await runtime.system_variables.async_refresh()
     return True
 
 
@@ -274,13 +308,16 @@ async def async_remove_config_entry_device(
     """Allow removing a device that the gateway no longer reports.
 
     The hub device and devices still present in a coordinator are kept, since
-    their entities would be recreated on the next reload.
+    their entities would be recreated on the next reload. So is every device
+    while the gateway does not give one of the categories, which may hold it.
     """
     runtime = entry.runtime_data
     known = {runtime.uuid}.union(
         *(coordinator.data for coordinator in runtime.coordinators)
     )
-    return not any(
+    return all(
+        coordinator.last_update_success for coordinator in runtime.coordinators
+    ) and not any(
         domain == DOMAIN and identifier in known
         for domain, identifier in device_entry.identifiers
     )

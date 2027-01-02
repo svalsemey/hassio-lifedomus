@@ -1,15 +1,16 @@
 """Diagnostics support for Lifedomus.
 
 Config entry diagnostics include the redacted entry, the gateway version and
-push monitor status, the refresh state and parsed snapshots of every
-coordinator, and the raw XML returned by Mobile/GetDevicesFromCatg for each
-device category. To reveal what the integration does not support yet, they
-also include the log of the notifications received by the push monitor,
-handled or ignored, with their last raw frames, the raw state of the notified
-devices unknown to the coordinators, and the gateway devices without Home
-Assistant device, grouped by type with their states and actions. Device
-diagnostics include the snapshots and the raw Mobile/GetDeviceState response of
-one device; the hub device yields the config entry diagnostics.
+push monitor status, the refresh state and parsed snapshots of every device
+coordinator, the values of the system variables, and the raw XML returned by
+Mobile/GetDevicesFromCatg for each device category. To reveal what the
+integration does not support yet, they also include the log of the notifications
+received by the push monitor, handled or ignored, with their last raw frames,
+the raw state of the notified devices unknown to the coordinators, and the
+gateway devices without Home Assistant device, grouped by type with their states
+and actions. Device diagnostics include the snapshots and the raw
+Mobile/GetDeviceState response of one device; the hub device yields the config
+entry diagnostics.
 """
 
 from collections.abc import Iterable, Mapping
@@ -32,9 +33,15 @@ from .const import (
     CONF_UUID,
     DOMAIN,
     LD_CLSID_DEVICE_CATEGORIES,
+    LD_SYSTEM_VAR_SOLAR_AZIMUTH,
+    LD_SYSTEM_VAR_SOLAR_ELEVATION,
+    LD_SYSTEM_VAR_TIME_SOLARNOON,
+    LD_SYSTEM_VAR_TIME_SUNLIGHT,
+    LD_SYSTEM_VAR_TIME_SUNRISE,
+    LD_SYSTEM_VAR_TIME_SUNSET,
     LdDeviceCategory,
 )
-from .coordinator import LdCoordinator
+from .coordinator import LifedomusCoordinator
 from .data import LifedomusConfigEntry
 from .monitor import NotificationOutcome
 
@@ -54,6 +61,17 @@ TO_REDACT: Final[frozenset[str]] = frozenset(
 # would only mangle unrelated digits. The site key identifies a site of the
 # gateway, like room keys, and is kept readable.
 RAW_TEXT_REDACT: Final[tuple[str, ...]] = (CONF_HOST, CONF_USER_KEY, CONF_UUID)
+# The times and the position of the sun locate the home.
+_LOCATING_VARIABLES: Final = frozenset(
+    {
+        LD_SYSTEM_VAR_SOLAR_AZIMUTH,
+        LD_SYSTEM_VAR_SOLAR_ELEVATION,
+        LD_SYSTEM_VAR_TIME_SOLARNOON,
+        LD_SYSTEM_VAR_TIME_SUNLIGHT,
+        LD_SYSTEM_VAR_TIME_SUNRISE,
+        LD_SYSTEM_VAR_TIME_SUNSET,
+    }
+)
 
 
 @dataclass(slots=True)
@@ -162,9 +180,9 @@ def _unsupported_device_types(
 
 
 def _coordinator_diagnostics(
-    entry: LifedomusConfigEntry, coordinator: LdCoordinator[Any]
+    entry: LifedomusConfigEntry, coordinator: LifedomusCoordinator[Any]
 ) -> dict[str, Any]:
-    """Describe the refresh state of a coordinator and its parsed snapshots."""
+    """Describe the refresh state of a coordinator."""
     return {
         "last_update_success": coordinator.last_update_success,
         "last_exception": (
@@ -172,7 +190,6 @@ def _coordinator_diagnostics(
             if coordinator.last_exception is None
             else _redact_text(entry, str(coordinator.last_exception))
         ),
-        "devices": {key: asdict(device) for key, device in coordinator.data.items()},
     }
 
 
@@ -204,8 +221,19 @@ async def async_get_config_entry_diagnostics(
             "monitor_connected": runtime.monitor.is_connected,
         },
         "coordinators": {
-            coordinator.name: _coordinator_diagnostics(entry, coordinator)
+            coordinator.name: {
+                **_coordinator_diagnostics(entry, coordinator),
+                "devices": {
+                    key: asdict(device) for key, device in coordinator.data.items()
+                },
+            }
             for coordinator in runtime.coordinators
+        },
+        "system_variables": {
+            **_coordinator_diagnostics(entry, runtime.system_variables),
+            "values": async_redact_data(
+                runtime.system_variables.data, _LOCATING_VARIABLES
+            ),
         },
         "raw_devices_by_category": {
             category.name: text for category, text in raw_devices.items()

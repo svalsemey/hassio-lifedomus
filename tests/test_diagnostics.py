@@ -10,6 +10,7 @@ from custom_components.lifedomus.const import (
     LdDeviceCategory,
 )
 from freezegun.api import FrozenDateTimeFactory
+import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.diagnostics import (
     get_diagnostics_for_config_entry,
@@ -118,3 +119,26 @@ async def test_device_diagnostics(
     assert await get_diagnostics_for_device(
         hass, hass_client, init_integration, hub
     ) == await get_diagnostics_for_config_entry(hass, hass_client, init_integration)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_location_redacted(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test that the sun variables, which locate the home, are redacted."""
+    diagnostics = await get_diagnostics_for_config_entry(
+        hass, hass_client, init_integration
+    )
+
+    values = diagnostics["system_variables"]["values"]
+    assert {key for key, value in values.items() if value == REDACTED} == {
+        "CLSID-SYSTEM-SOLAR-AZIMUTH",
+        "CLSID-SYSTEM-SOLAR-ELEVATION",
+        "CLSID-SYSTEM-TIME-SOLARNOON",
+        "CLSID-SYSTEM-TIME-SUNLIGHT",
+        "CLSID-SYSTEM-TIME-SUNRISE",
+        "CLSID-SYSTEM-TIME-SUNSET",
+    }
+    assert values["CLSID-SYSTEM-YEAR"] == 2026

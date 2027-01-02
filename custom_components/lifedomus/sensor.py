@@ -199,9 +199,9 @@ class LifedomusEnergyMeterSensor(LifedomusEntity[LdEnergyMeter], SensorEntity):
 class LifedomusSystemVariableSensor(LifedomusSystemVariableEntity, SensorEntity):
     """Non-boolean system variable of the hub."""
 
-    def __init__(self, entry: LifedomusConfigEntry, variable_key: str) -> None:
+    def __init__(self, runtime: LifedomusRuntimeData, variable_key: str) -> None:
         """Initialize the entity and apply the configured classes and unit."""
-        super().__init__(entry, variable_key)
+        super().__init__(runtime, variable_key)
         config = self._config
         self._attr_device_class = SYSTEM_VARIABLE_DEVICE_CLASSES.get(config.value_type)
         if isinstance(config.sensor_class, SensorStateClass):
@@ -210,14 +210,11 @@ class LifedomusSystemVariableSensor(LifedomusSystemVariableEntity, SensorEntity)
 
     @override
     def _apply_value(self, value: SystemVariableValue) -> None:
-        """Keep the value only when it matches the declared type of the variable."""
+        """Accept a value of the declared type; anything else leaves the state unknown."""
         value_type = self._config.value_type
-        if value_type is int and isinstance(value, (int, float)):
-            self._attr_native_value = int(value)
-        elif value_type is float and isinstance(value, (int, float)):
-            self._attr_native_value = float(value)
-        elif isinstance(value, value_type):
-            self._attr_native_value = value
+        if value_type in (int, float) and isinstance(value, (int, float)):
+            value = value_type(value)
+        self._attr_native_value = value if isinstance(value, value_type) else None
 
 
 async def async_setup_entry(
@@ -254,7 +251,7 @@ async def async_setup_entry(
                 ),
             ),
             *(
-                LifedomusSystemVariableSensor(entry, variable_key)
+                LifedomusSystemVariableSensor(runtime, variable_key)
                 for variable_key, config in LD_CLSID_SYSTEM_VARIABLES.items()
                 if config.value_type is not bool
             ),

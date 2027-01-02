@@ -1,7 +1,7 @@
 """Tests for the Lifedomus integration setup."""
 
 from http import HTTPStatus
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from aiohttp import ClientError, ClientPayloadError
 from custom_components.lifedomus.const import (
@@ -15,6 +15,7 @@ from custom_components.lifedomus.const import (
     LD_PORT,
     MANUFACTURER,
     MODEL,
+    LdDeviceCategory,
 )
 from custom_components.lifedomus.discovery import LifedomusDiscoveredDevice
 from freezegun.api import FrozenDateTimeFactory
@@ -27,6 +28,7 @@ from homeassistant.config_entries import (
     SOURCE_REAUTH,
     ConfigEntryState,
 )
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     device_registry as dr,
@@ -226,6 +228,37 @@ async def test_recorded_gateway_back_refusing_password(
 
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
     assert not issue_registry.async_get_issue(DOMAIN, issue_id)
+
+
+@pytest.mark.parametrize("platforms", [[Platform.LIGHT]], ids=["no variable"])
+async def test_identity_issue_without_variable(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    tls: FakeTLS,
+    mock_config_entry: MockConfigEntry,
+    platforms: list[Platform],
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that the issue raised by the last category is not removed by an empty poll."""
+    gateway.load_devices()
+    # The sensors are polled last, after the push buttons.
+    gate = gateway.hold(
+        f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_REMOTE_CONTROL}"
+    )
+    mock_config_entry.add_to_hass(hass)
+    with patch("custom_components.lifedomus._PLATFORMS", platforms):
+        setup = hass.async_create_task(
+            hass.config_entries.async_setup(mock_config_entry.entry_id)
+        )
+        await gate.reached.wait()
+        tls.certificate = NEW_CERTIFICATE
+        gate.set()
+        await setup
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert issue_registry.async_get_issue(
+        DOMAIN, f"identity_changed_{mock_config_entry.entry_id}"
+    )
 
 
 async def test_identity_issue_removed_with_entry(
@@ -508,6 +541,32 @@ async def test_remove_config_entry_device(
     response = await client.remove_device(stale.id)
     assert response["success"]
     assert device_registry.async_get(stale.id) is None
+
+
+async def test_remove_device_of_unread_category(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    mock_config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Test that no device can be removed while a category cannot be read."""
+    assert await async_setup_component(hass, "config", {})
+    gateway.set(
+        f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_LIGHT}",
+        HTTPStatus.SERVICE_UNAVAILABLE,
+    )
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    light = device_registry.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id,
+        identifiers={(DOMAIN, "DEVC_00000000000000000000000000000000401")},
+    )
+
+    response = await (await hass_ws_client(hass)).remove_device(light.id)
+
+    assert not response["success"]
 
 
 async def test_background_discovery(

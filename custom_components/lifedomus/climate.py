@@ -40,7 +40,7 @@ State handling:
    may change without any command from Home Assistant.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 import html
 import re
@@ -61,7 +61,7 @@ from homeassistant.components.climate import (
     HVACMode,
 )
 from homeassistant.const import Platform, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -614,31 +614,28 @@ async def async_setup_entry(
     entry: LifedomusConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the Lifedomus climate platform from a config entry.
-
-    Heat demand indicators (CLSID-DEVC-A-CC15) are exposed by the binary_sensor
-    platform; any climate entity previously registered for them is removed from
-    the entity registry so no orphan remains after an upgrade.
-    """
+    """Set up the Lifedomus climate platform from a config entry."""
     runtime = entry.runtime_data
     registry = er.async_get(hass)
-    for device in runtime.climate.data.values():
-        if device.device_clsid == LD_DEVICE_TYPE_FLOOR_HEATING and (
-            entity_id := registry.async_get_entity_id(
-                Platform.CLIMATE, DOMAIN, device.device_key
-            )
+
+    @callback
+    def _async_entities_for(device: LdClimateDevice) -> Iterable[LifedomusClimate]:
+        """Return the thermostat of a device, none for a heat demand indicator.
+
+        Heat demand indicators (CLSID-DEVC-A-CC15) are exposed by the
+        binary_sensor platform; any climate entity previously registered for
+        them is removed so that no orphan remains after an upgrade.
+        """
+        if device.device_clsid != LD_DEVICE_TYPE_FLOOR_HEATING:
+            return (LifedomusClimate(runtime.climate, device, runtime),)
+        if entity_id := registry.async_get_entity_id(
+            Platform.CLIMATE, DOMAIN, device.device_key
         ):
             registry.async_remove(entity_id)
+        return ()
 
     async_add_entities(
         async_track_device_entities(
-            entry,
-            runtime.climate,
-            async_add_entities,
-            lambda device: (
-                ()
-                if device.device_clsid == LD_DEVICE_TYPE_FLOOR_HEATING
-                else (LifedomusClimate(runtime.climate, device, runtime),)
-            ),
+            entry, runtime.climate, async_add_entities, _async_entities_for
         )
     )

@@ -1,14 +1,13 @@
 """Base entities for the Lifedomus integration."""
 
+from abc import abstractmethod
 from collections.abc import Callable, Iterable
-import logging
 from typing import override
 
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -17,9 +16,8 @@ from .api import LifedomusApiError, SystemVariableValue
 from .const import DOMAIN, LD_CLSID_SYSTEM_VARIABLES
 from .coordinator import LdCoordinator, LdDeviceSnapshot
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
-from .helpers import build_device_info, system_variable_signal
-
-_LOGGER = logging.getLogger(__name__)
+from .helpers import build_device_info
+from .system_variable import LifedomusSystemVariableCoordinator
 
 
 class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TDev]]):
@@ -27,7 +25,7 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
 
     Subclasses exposing state copy the snapshot into entity attributes in
     _apply_device_snapshot(); they call it once at the end of their constructor
-    and it runs again on every coordinator update.
+    and it runs again on every new snapshot of their device.
     """
 
     _attr_has_entity_name = True
@@ -41,6 +39,8 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
         """Initialize the entity and link its device to the hub."""
         super().__init__(coordinator)
         self._device_key = device.device_key
+        # Snapshot held by the entity attributes, None when it must be restored.
+        self._applied_device: TDev | None = device
         self._attr_device_info = build_device_info(
             device, via_device_id=runtime.hub_device_id
         )
@@ -62,8 +62,13 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
     @callback
     @override
     def _handle_coordinator_update(self) -> None:
-        """Apply the latest snapshot and publish the state."""
-        if (device := self.device) is not None:
+        """Apply the snapshot of the device, if it is new, and publish the state.
+
+        The coordinator notifies the changes of every device of the category: a
+        snapshot already applied would undo the optimistic state of a command.
+        """
+        if (device := self.device) is not None and device is not self._applied_device:
+            self._applied_device = device
             self._apply_device_snapshot(device)
         super()._handle_coordinator_update()
 
@@ -76,13 +81,15 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
         confirmed snapshot is restored and the error is surfaced to the caller.
         """
         try:
-            await self.coordinator.api.async_execute_one_action(
-                target_key=self._device_key,
-                prop_clsid=prop_clsid,
-                action_clsid=action_clsid,
-                descriptor=descriptor,
-            )
+            with self.coordinator.async_command(self._device_key):
+                await self.coordinator.api.async_execute_one_action(
+                    target_key=self._device_key,
+                    prop_clsid=prop_clsid,
+                    action_clsid=action_clsid,
+                    descriptor=descriptor,
+                )
         except LifedomusApiError as err:
+            self._applied_device = None
             self._handle_coordinator_update()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
@@ -129,24 +136,21 @@ def async_track_device_entities[TDev: LdDeviceSnapshot](
     ]
 
 
-class LifedomusSystemVariableEntity(Entity):
-    """Hub system variable, fetched on demand and on push notifications.
+class LifedomusSystemVariableEntity(
+    CoordinatorEntity[LifedomusSystemVariableCoordinator]
+):
+    """Hub system variable, available while the gateway gives its value.
 
-    The push monitor only announces that a variable changed; the value is then
-    read through State/GetNewValue. Disabled entities are never added to Home
-    Assistant and therefore never subscribe to the signal.
+    Disabled entities are never added to Home Assistant, so the coordinator does
+    not read their variable.
     """
 
-    _attr_should_poll = False
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, entry: LifedomusConfigEntry, variable_key: str) -> None:
+    def __init__(self, runtime: LifedomusRuntimeData, variable_key: str) -> None:
         """Initialize the entity from the system variable configuration."""
-        runtime = entry.runtime_data
-        self._api = runtime.api
-        self._site_key = runtime.site_key
-        self._signal = system_variable_signal(entry.entry_id)
+        super().__init__(runtime.system_variables, context=variable_key)
         self._variable_key = variable_key
         self._config = LD_CLSID_SYSTEM_VARIABLES[variable_key]
 
@@ -155,33 +159,20 @@ class LifedomusSystemVariableEntity(Entity):
         self._attr_entity_registry_enabled_default = self._config.enabled
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, runtime.uuid)})
 
+    @property
     @override
-    async def async_added_to_hass(self) -> None:
-        """Subscribe to push notifications and schedule the initial fetch."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            async_dispatcher_connect(self.hass, self._signal, self._async_handle_push)
-        )
-        self.async_schedule_update_ha_state(force_refresh=True)
+    def available(self) -> bool:
+        """Return False when the last poll failed or did not give the variable."""
+        return super().available and self._variable_key in self.coordinator.data
 
     @callback
-    def _async_handle_push(self, variable_key: str) -> None:
-        """Refresh the value when the notification targets this variable."""
-        if variable_key == self._variable_key:
-            self.async_schedule_update_ha_state(force_refresh=True)
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Apply the latest value and publish the state."""
+        if self._variable_key in self.coordinator.data:
+            self._apply_value(self.coordinator.data[self._variable_key])
+        super()._handle_coordinator_update()
 
-    async def async_update(self) -> None:
-        """Fetch the current value from the gateway."""
-        try:
-            value = await self._api.async_get_system_variable(
-                site_key=self._site_key, variable_key=self._variable_key
-            )
-        except LifedomusApiError as err:
-            _LOGGER.warning(
-                "Failed to fetch system variable %s: %s", self._variable_key, err
-            )
-            return
-        self._apply_value(value)
-
+    @abstractmethod
     def _apply_value(self, value: SystemVariableValue) -> None:
-        """Store the fetched value in the entity attributes."""
+        """Store the value in the entity attributes, None when it is unusable."""

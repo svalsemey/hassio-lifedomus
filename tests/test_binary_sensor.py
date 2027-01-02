@@ -19,7 +19,13 @@ from pytest_homeassistant.common import (
 )
 from syrupy.assertion import SnapshotAssertion
 
-from homeassistant.const import EVENT_STATE_CHANGED, STATE_OFF, STATE_ON, Platform
+from homeassistant.const import (
+    EVENT_STATE_CHANGED,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNKNOWN,
+    Platform,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -28,6 +34,7 @@ from .conftest import ENTRY_DATA, FakeGateway
 BATTERY = "binary_sensor.alarm_panel_battery_status"
 POWER = "binary_sensor.alarm_panel_power"
 UNACKNOWLEDGED = "binary_sensor.alarm_panel_unacknowledged_events"
+INTERNET = "binary_sensor.lifedomus_internet_access"
 DETECTORS = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_DETECTOR}"
 ALARMS = f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.SURVEILLANCE_PROTECTION}"
 FAULTS = "Mobile/GetAlarmFaultObjectList"
@@ -199,3 +206,20 @@ async def test_details_without_alarm_code(
     assert hass.states.get(BATTERY).attributes["items"] == []
     assert not gateway.requests(FAULTS)
     assert not gateway.requests(HISTORY)
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_system_variable_without_value(
+    hass: HomeAssistant, gateway: FakeGateway, freezer: FrozenDateTimeFactory
+) -> None:
+    """Test that the Internet access is unknown once its value is unusable."""
+    assert hass.states.get(INTERNET).state == STATE_ON
+    gateway.set(
+        "State/GetNewValue/CLSID-SYSTEM-WEB", "<return><type>BOOLEAN</type></return>"
+    )
+
+    freezer.tick(timedelta(seconds=LD_POLL_INTERVAL_S))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(INTERNET).state == STATE_UNKNOWN

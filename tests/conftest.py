@@ -7,7 +7,7 @@ import hashlib
 from http import HTTPStatus
 import re
 from ssl import SSLContext
-from typing import Any, override
+from typing import Any, Literal, override
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiohttp import Fingerprint, ServerFingerprintMismatch
@@ -121,6 +121,22 @@ DEVICE_FIXTURES = {
 }
 
 
+class Gate(asyncio.Event):
+    """Event holding back the responses of an endpoint until it is set."""
+
+    def __init__(self) -> None:
+        """Initialize a closed gate."""
+        super().__init__()
+        # Set once a request waits at the gate.
+        self.reached = asyncio.Event()
+
+    @override
+    async def wait(self) -> Literal[True]:
+        """Wait for the gate to open."""
+        self.reached.set()
+        return await super().wait()
+
+
 def soap_envelope(returns: str) -> str:
     """Wrap <return> elements in the SOAP envelope sent by the gateway."""
     return (
@@ -190,7 +206,6 @@ class FakeGateway:
             "User/Login": f"<return>{SESSION_KEY}</return>",
             "SecureConnect": HTTPStatus.NOT_FOUND,
         }
-        # Events holding back the responses of an endpoint until they are set.
         self.gates: dict[str, asyncio.Event] = {}
         self._mock = aioclient_mock
         endpoint = re.compile(r"^https://[^/]+:8443/")
@@ -214,6 +229,11 @@ class FakeGateway:
     def set(self, key: str, response: GatewayResponse) -> None:
         """Set the response of an endpoint."""
         self.responses[key] = response
+
+    def hold(self, key: str) -> Gate:
+        """Hold back the responses of an endpoint until the returned gate is set."""
+        gate = self.gates[key] = Gate()
+        return gate
 
     def actions(self) -> list[tuple[str, str, str, str | None]]:
         """Return the target, property, action and descriptor of each executed action."""
@@ -254,11 +274,12 @@ class FakeGateway:
     ) -> AiohttpClientMockResponse:
         """Answer a request from the canned responses."""
         key = url.path.removeprefix("/DomoBox/").strip("/")
-        if (gate := self.gates.get(key)) is not None:
-            await gate.wait()
         keys = [key]
         if (match := _DISCRIMINATOR_PATTERN.search(data or "")) is not None:
             keys.insert(0, f"{key}/{match.group(2)}")
+        for name in keys:
+            if (gate := self.gates.get(name)) is not None:
+                await gate.wait()
         response = next(
             (
                 self.responses[candidate]
