@@ -484,7 +484,6 @@
       'certificate_fingerprint': '**REDACTED**',
       'host': '**REDACTED**',
       'label': 'Home',
-      'name': 'Home',
       'password': '**REDACTED**',
       'site_key': 'SITE_00000000000000000000000000000000001',
       'user_key': '**REDACTED**',

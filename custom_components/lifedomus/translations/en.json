@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Discover Lifedomus gateways",
-        "description": "Select a gateway or choose to enter a host manually.",
+        "title": "Choose your gateway",
+        "description": "Choose a gateway found on your network, or enter its address yourself.",
         "data": {
           "host": "Gateway"
         },
         "data_description": {
-          "host": "Gateway found on the local network, or the manual entry option."
+          "host": "If your gateway is not in the list, choose to enter its address."
         }
       },
       "gateway_manual": {
-        "title": "Manual host entry",
-        "description": "Enter the host (IP address or hostname) of your Lifedomus gateway.",
+        "title": "Enter the address of your gateway",
+        "description": "Enter the address of your Lifedomus gateway on your home network.",
         "data": {
-          "host": "Host"
+          "host": "Address"
         },
         "data_description": {
-          "host": "IP address or hostname of the gateway; port 8443 is used."
+          "host": "IP address or name of the gateway, for example 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Lifedomus gateway discovered",
-        "description": "Do you want to set up the gateway {name} ({host})? You will then select a site and a user."
+        "title": "Lifedomus gateway found",
+        "description": "Do you want to add the gateway {name} ({host})?\n\nYou will then choose a site and a user, and enter the password of this user."
       },
       "site_select": {
-        "title": "Select a site",
-        "description": "Choose the site to configure on this gateway.",
+        "title": "Choose a site",
+        "description": "Choose the site to add to Home Assistant.",
         "data": {
           "site_key": "Site"
         },
         "data_description": {
-          "site_key": "Installation configured on the gateway; each site becomes one entry."
+          "site_key": "A site is a home set up on the gateway. Each one is added separately."
         }
       },
       "user_select": {
-        "title": "Select a user",
-        "description": "Choose the user for this site.",
+        "title": "Choose a user",
+        "description": "Choose the Lifedomus user for Home Assistant.",
         "data": {
           "user_key": "User"
         },
         "data_description": {
-          "user_key": "Gateway user whose rights Home Assistant will use."
+          "user_key": "Home Assistant will have the same rights as this user."
         }
       },
       "password": {
-        "title": "Authentication",
-        "description": "Enter the password for the selected user.",
+        "title": "Enter the password",
+        "description": "Enter the Lifedomus password of this user: **{user}**",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "Password of the user as defined in the Lifedomus configuration."
+          "password": "Home Assistant keeps this password to connect to the gateway."
         }
       },
       "alarm_code": {
-        "title": "Alarm panel detected",
-        "description": "An alarm panel was detected on this site. Enter the 6-digit access code now, or leave the field empty to skip. During reconfiguration, you can also clear the stored code.",
+        "title": "Alarm code",
+        "description": "Enter the 6-digit code of your alarm to control it from Home Assistant.\n\nLeave the field empty if you have no alarm, or to keep the code already saved. Without a code, the alarm buttons and the zone switches are unavailable.",
         "data": {
           "alarm_code": "Alarm code",
-          "clear_alarm_code": "Clear stored alarm code"
+          "clear_alarm_code": "Delete the saved code"
         },
         "data_description": {
-          "alarm_code": "6-digit code granting user access to the panel; required for arming, stopping, acknowledging events and switching zones.",
-          "clear_alarm_code": "Forget the stored code; alarm actions become unavailable."
+          "alarm_code": "Anyone who can use Home Assistant will be able to disarm the alarm.",
+          "clear_alarm_code": "The alarm buttons and the zone switches will be unavailable."
         }
       },
       "reauth_confirm": {
-        "title": "Reauthenticate",
-        "description": "The gateway at {host} rejected the stored password. Enter the current password of the configured user.",
+        "title": "Enter the new password",
+        "description": "The gateway at {host} refused the saved password.\n\nEnter the current Lifedomus password of this user: **{user}**",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "Current password of the user configured for this entry."
+          "password": "It replaces the saved password."
         }
       },
       "reconfigure": {
-        "title": "Reconfigure the gateway",
-        "description": "Enter the current host (IP address or hostname) of the gateway. The alarm code can be reviewed afterwards.",
+        "title": "Change the settings of the gateway",
+        "description": "Check the address of your gateway. If you have an alarm, you can then change its code.\n\nIf the gateway was replaced, first restore your backup on the new one.",
         "data": {
-          "host": "Host"
+          "host": "Address"
         },
         "data_description": {
-          "host": "If the gateway was replaced, first restore your backup on the new one."
+          "host": "IP address or name of the gateway, for example 192.168.1.20."
         }
       },
       "identity": {
         "title": "The gateway has changed",
-        "description": "The gateway at {host} does not present the identity recorded for this entry. Your password is only sent to it if you continue.\n\nContinue only if the gateway was reset, updated or replaced. Otherwise, close this dialog and check the host.\n\n- Certificate: `{certificate}`\n- SSH key: `{ssh_host_key}`"
+        "description": "The gateway at {host} is not the one Home Assistant knows. Your password is only sent to it if you continue.\n\nContinue only if the gateway was reset, updated or replaced. Otherwise, close this dialog and check the address.\n\n- Certificate: `{certificate}`\n- SSH key: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Alarm code was denied by the gateway.",
-      "cannot_connect": "Failed to connect to the gateway.",
-      "invalid_alarm_code": "Invalid alarm code (6 digits required).",
-      "invalid_auth": "Invalid authentication.",
-      "no_site_configured": "No site configured on this gateway.",
-      "invalid_response": "The gateway answered the {request} request with a response the integration cannot read.",
-      "request_timeout": "The gateway accepted the connection but did not answer the {request} request within {timeout} seconds.",
-      "identity_changed": "The gateway at {host} presents another identity than the one recorded. If it was reset, updated or replaced, accept the new one in Settings > System > Repairs."
+      "alarm_code_denied": "The gateway refused this alarm code. Check it, then try again.",
+      "cannot_connect": "The gateway cannot be reached. Check its address, and that it is turned on and connected to your network.",
+      "invalid_alarm_code": "The alarm code must have 6 digits.",
+      "invalid_auth": "The gateway refused this password. Check it, then try again.",
+      "no_site_configured": "This gateway has no site yet. Restore your backup on it, or set up your home in Lifedomus, then try again.",
+      "invalid_response": "The gateway sent an answer that Home Assistant cannot use. Check its address, then try again. If the problem continues, restart the gateway. (Request: {request})",
+      "request_timeout": "The gateway did not answer within {timeout} seconds. Try again. If the problem continues, restart the gateway. (Request: {request})",
+      "identity_changed": "The gateway at {host} is not the one Home Assistant knows. If it was reset, updated or replaced, accept the new one in Settings > System > Repairs."
     },
     "abort": {
-      "already_configured": "This site is already configured. If its gateway was replaced, reconfigure the existing entry instead.",
-      "already_in_progress": "A configuration of this gateway is already in progress.",
-      "cannot_connect": "Failed to connect to the gateway.",
-      "no_user_configured": "No user configured on this site.",
-      "reauth_successful": "Reauthentication completed.",
-      "reconfigure_successful": "Reconfiguration completed. The entry was updated.",
-      "site_in_use": "Another entry already uses this site on the new gateway.\n\nDelete that other entry, then reconfigure this one again.",
-      "unique_id_mismatch": "The gateway at this host does not hold the site and user of this entry.\n\nCheck the host. If the gateway was replaced, first restore your backup on the new one.\n\nWithout a backup, or if the user was deleted, delete this entry and add the gateway again."
+      "already_configured": "This site is already in Home Assistant.\n\nIf its gateway was replaced, use **Reconfigure** on the existing Lifedomus entry instead.",
+      "already_in_progress": "This gateway is already being added.",
+      "cannot_connect": "The gateway cannot be reached. Check that it is turned on and connected to your network, then try again.",
+      "no_user_configured": "This site has no user. Create one in Lifedomus, then try again.",
+      "reauth_successful": "The new password is saved.",
+      "reconfigure_successful": "Your changes are saved.",
+      "site_in_use": "This site is already in Home Assistant with the new gateway, in another Lifedomus entry.\n\nDelete this other entry, then start again.",
+      "unique_id_mismatch": "The gateway at this address does not have the site and the user saved in Home Assistant.\n\nCheck the address. If the gateway was replaced, first restore your backup on the new one.\n\nWithout a backup, or if the user was deleted, delete this Lifedomus entry and add the gateway again."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Failed to execute {action} on {entity}: {error}"
+    "cannot_connect": {
+      "message": "The gateway at {host} cannot be reached. Check that it is turned on and connected to your network."
     },
     "identity_changed": {
-      "message": "The gateway at {host} presents another identity than the one recorded. If it was reset, updated or replaced, accept the new one in Settings > System > Repairs."
+      "message": "The gateway at {host} is not the one Home Assistant knows. If it was reset, updated or replaced, accept the new one in Settings > System > Repairs."
+    },
+    "invalid_auth": {
+      "message": "The gateway at {host} refused the saved password. Enter the current one in Settings > Devices & services > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "The gateway at {host} sent an answer that Home Assistant cannot use. If the problem continues, restart the gateway. (Request: {request})"
+    },
+    "request_timeout": {
+      "message": "The gateway at {host} did not answer within {timeout} seconds. If the problem continues, restart the gateway. (Request: {request})"
     },
     "setpoint_unknown": {
       "message": "{entity} cannot be turned on because the last temperature set is unknown. Set a temperature, for example in the Lifedomus app, to turn it on."
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Enter host manually"
+        "manual": "Enter the address"
       }
     }
   }

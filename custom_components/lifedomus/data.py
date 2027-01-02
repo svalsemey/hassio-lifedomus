@@ -31,7 +31,8 @@ class LifedomusRuntimeData:
 
     api: LifedomusApi
     uuid: str
-    version: str
+    # None when the gateway does not give it.
+    version: str | None
     hub_device_id: str
     alarm_code: str
     monitor: LifedomusMonitor

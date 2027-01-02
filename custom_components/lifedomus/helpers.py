@@ -1,13 +1,29 @@
 """Helper functions for the Lifedomus integration."""
 
+from contextlib import suppress
 from typing import TypedDict
 from xml.etree.ElementTree import Element
 
+from yarl import URL
+
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.util.network import is_ip_address
 
 from .api import LifedomusApi
 from .const import DOMAIN, LD_CLSID_DEVICE_CATEGORIES, MANUFACTURER
 from .coordinator import LdDeviceSnapshot
+
+
+def host_of(address: str) -> str:
+    """Return the host of an address, which may have a scheme, a port or a path.
+
+    An address that cannot be read is returned unchanged.
+    """
+    if not is_ip_address(address):
+        # yarl raises an IndexError for brackets followed by an empty host.
+        with suppress(IndexError, ValueError):
+            return URL(address if "://" in address else f"//{address}").host or address
+    return address
 
 
 class LdDeviceIdentity(TypedDict):

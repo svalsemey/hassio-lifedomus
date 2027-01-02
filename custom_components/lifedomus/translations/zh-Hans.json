@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "发现 Lifedomus 网关",
-        "description": "选择一个网关，或手动输入主机。",
+        "title": "选择您的网关",
+        "description": "选择在您的网络中找到的网关，或自行输入网关的地址。",
         "data": {
           "host": "网关"
         },
         "data_description": {
-          "host": "在本地网络中找到的网关，或手动输入选项。"
+          "host": "如果列表中没有您的网关，请选择“输入地址”。"
         }
       },
       "gateway_manual": {
-        "title": "手动输入主机",
-        "description": "输入 Lifedomus 网关的主机（IP 地址或主机名）。",
+        "title": "输入网关的地址",
+        "description": "请输入 Lifedomus 网关在您家庭网络中的地址。",
         "data": {
-          "host": "主机"
+          "host": "地址"
         },
         "data_description": {
-          "host": "网关的 IP 地址或主机名；使用端口 8443。"
+          "host": "网关的 IP 地址或名称，例如 192.168.1.20。"
         }
       },
       "discovery_confirm": {
-        "title": "发现 Lifedomus 网关",
-        "description": "是否设置网关 {name} ({host})？接下来您将选择站点和用户。"
+        "title": "已找到 Lifedomus 网关",
+        "description": "是否添加网关 {name} ({host})？\n\n接下来，您将选择场所和用户，并输入该用户的密码。"
       },
       "site_select": {
-        "title": "选择站点",
-        "description": "选择要在此网关上配置的站点。",
+        "title": "选择场所",
+        "description": "选择要添加到 Home Assistant 的场所。",
         "data": {
-          "site_key": "站点"
+          "site_key": "场所"
         },
         "data_description": {
-          "site_key": "在网关上配置的安装；每个站点将成为一个条目。"
+          "site_key": "场所是指在网关上设置好的一处住宅。每个场所需要单独添加。"
         }
       },
       "user_select": {
         "title": "选择用户",
-        "description": "为此站点选择用户。",
+        "description": "选择供 Home Assistant 使用的 Lifedomus 用户。",
         "data": {
           "user_key": "用户"
         },
         "data_description": {
-          "user_key": "Home Assistant 将使用其权限的网关用户。"
+          "user_key": "Home Assistant 将拥有与此用户相同的权限。"
         }
       },
       "password": {
-        "title": "身份验证",
-        "description": "输入所选用户的密码。",
+        "title": "输入密码",
+        "description": "请输入以下用户的 Lifedomus 密码：**{user}**",
         "data": {
           "password": "密码"
         },
         "data_description": {
-          "password": "用户的密码，与 Lifedomus 配置中定义的一致。"
+          "password": "Home Assistant 会保存此密码，用于连接网关。"
         }
       },
       "alarm_code": {
-        "title": "检测到报警面板",
-        "description": "在此站点检测到报警面板。现在输入 6 位访问代码，或留空以跳过。在重新配置期间，您也可以清除已保存的代码。",
+        "title": "报警代码",
+        "description": "请输入报警系统的 6 位代码，以便从 Home Assistant 控制报警系统。\n\n如果您没有报警系统，或想保留已保存的代码，请将此字段留空。没有代码时，报警按钮和区域开关不可用。",
         "data": {
           "alarm_code": "报警代码",
-          "clear_alarm_code": "清除已保存的报警代码"
+          "clear_alarm_code": "删除已保存的代码"
         },
         "data_description": {
-          "alarm_code": "授予用户访问面板权限的 6 位代码；启用、停止、确认事件和切换区域时需要。",
-          "clear_alarm_code": "忘记已保存的代码；报警操作将不可用。"
+          "alarm_code": "任何能使用 Home Assistant 的人都可以关闭报警系统。",
+          "clear_alarm_code": "报警按钮和区域开关将不可用。"
         }
       },
       "reauth_confirm": {
-        "title": "重新验证身份",
-        "description": "位于 {host} 的网关拒绝了已保存的密码。请输入已配置用户的当前密码。",
+        "title": "输入新密码",
+        "description": "位于 {host} 的网关拒绝了已保存的密码。\n\n请输入以下用户当前的 Lifedomus 密码：**{user}**",
         "data": {
           "password": "密码"
         },
         "data_description": {
-          "password": "为此条目配置的用户的当前密码。"
+          "password": "它将替换已保存的密码。"
         }
       },
       "reconfigure": {
-        "title": "重新配置网关",
-        "description": "输入网关当前的主机（IP 地址或主机名）。报警代码可在之后查看。",
+        "title": "更改网关的设置",
+        "description": "请检查网关的地址。如果您有报警系统，之后可以更改报警代码。\n\n如果网关已更换，请先在新网关上恢复您的备份。",
         "data": {
-          "host": "主机"
+          "host": "地址"
         },
         "data_description": {
-          "host": "如果网关已更换，请先在新网关上恢复您的备份。"
+          "host": "网关的 IP 地址或名称，例如 192.168.1.20。"
         }
       },
       "identity": {
         "title": "网关已发生变化",
-        "description": "位于 {host} 的网关提供的身份与为此条目记录的不同。只有在您选择继续后，您的密码才会发送给该网关。\n\n请仅在网关已被重置、更新或更换时继续。否则，请关闭此对话框并检查主机。\n\n- 证书：`{certificate}`\n- SSH 密钥：`{ssh_host_key}`"
+        "description": "位于 {host} 的网关不是 Home Assistant 已知的网关。只有在您选择继续后，您的密码才会发送给该网关。\n\n请仅在网关已被重置、更新或更换时继续。否则，请关闭此对话框并检查地址。\n\n- 证书：`{certificate}`\n- SSH 密钥：`{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "报警代码被网关拒绝。",
-      "cannot_connect": "无法连接到网关。",
-      "invalid_alarm_code": "无效的报警代码（需要 6 位数字）。",
-      "invalid_auth": "无效的身份验证。",
-      "no_site_configured": "此网关上未配置任何站点。",
-      "invalid_response": "网关对 {request} 请求返回了集成无法读取的响应。",
-      "request_timeout": "网关已接受连接，但未在 {timeout} 秒内响应 {request} 请求。",
-      "identity_changed": "位于 {host} 的网关提供的身份与记录的不同。如果网关已被重置、更新或更换，请在 设置 > 系统 > 修复 中接受新身份。"
+      "alarm_code_denied": "网关拒绝了此报警代码。请检查代码，然后重试。",
+      "cannot_connect": "无法连接到网关。请检查网关的地址，并确认网关已开机且已连接到您的网络。",
+      "invalid_alarm_code": "报警代码必须是 6 位数字。",
+      "invalid_auth": "网关拒绝了此密码。请检查密码，然后重试。",
+      "no_site_configured": "此网关上还没有设置场所。请在此网关上恢复您的备份，或在 Lifedomus 中设置您的住宅，然后重试。",
+      "invalid_response": "网关发送了 Home Assistant 无法使用的响应。请检查网关的地址，然后重试。如果问题仍然存在，请重新启动网关。（请求：{request}）",
+      "request_timeout": "网关未在 {timeout} 秒内响应。请重试。如果问题仍然存在，请重新启动网关。（请求：{request}）",
+      "identity_changed": "位于 {host} 的网关不是 Home Assistant 已知的网关。如果网关已被重置、更新或更换，请在 设置 > 系统 > 修复 中接受新网关。"
     },
     "abort": {
-      "already_configured": "此站点已配置。如果其网关已更换，请改为重新配置现有条目。",
-      "already_in_progress": "此网关的配置已在进行中。",
-      "cannot_connect": "无法连接到网关。",
-      "no_user_configured": "此站点未配置任何用户。",
-      "reauth_successful": "重新验证身份已完成。",
-      "reconfigure_successful": "重新配置完成。条目已更新。",
-      "site_in_use": "另一个条目已在使用新网关上的此站点。\n\n请删除那个条目，然后再次重新配置此条目。",
-      "unique_id_mismatch": "此主机上的网关不包含此条目的站点和用户。\n\n请检查主机。如果网关已更换，请先在新网关上恢复您的备份。\n\n如果没有备份，或者用户已被删除，请删除此条目并重新添加网关。"
+      "already_configured": "此场所已添加到 Home Assistant。\n\n如果其网关已更换，请改为在现有的 Lifedomus 条目上使用**重新配置**。",
+      "already_in_progress": "此网关已在添加过程中。",
+      "cannot_connect": "无法连接到网关。请确认网关已开机且已连接到您的网络，然后重试。",
+      "no_user_configured": "此场所没有用户。请先在 Lifedomus 中创建一个用户，然后重试。",
+      "reauth_successful": "新密码已保存。",
+      "reconfigure_successful": "您的更改已保存。",
+      "site_in_use": "此场所已随新网关添加到 Home Assistant，位于另一个 Lifedomus 条目中。\n\n请删除那个条目，然后重新开始。",
+      "unique_id_mismatch": "此地址的网关上没有 Home Assistant 中保存的场所和用户。\n\n请检查地址。如果网关已更换，请先在新网关上恢复您的备份。\n\n如果没有备份，或者用户已被删除，请删除此 Lifedomus 条目并重新添加网关。"
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "无法在 {entity} 上执行 {action}：{error}"
+    "cannot_connect": {
+      "message": "无法连接到位于 {host} 的网关。请确认网关已开机且已连接到您的网络。"
     },
     "identity_changed": {
-      "message": "位于 {host} 的网关提供的身份与记录的不同。如果网关已被重置、更新或更换，请在 设置 > 系统 > 修复 中接受新身份。"
+      "message": "位于 {host} 的网关不是 Home Assistant 已知的网关。如果网关已被重置、更新或更换，请在 设置 > 系统 > 修复 中接受新网关。"
+    },
+    "invalid_auth": {
+      "message": "位于 {host} 的网关拒绝了已保存的密码。请在 设置 > 设备与服务 > Lifedomus 中输入当前密码。"
+    },
+    "invalid_response": {
+      "message": "位于 {host} 的网关发送了 Home Assistant 无法使用的响应。如果问题仍然存在，请重新启动网关。（请求：{request}）"
+    },
+    "request_timeout": {
+      "message": "位于 {host} 的网关未在 {timeout} 秒内响应。如果问题仍然存在，请重新启动网关。（请求：{request}）"
     },
     "setpoint_unknown": {
       "message": "无法开启 {entity}，因为上次设置的温度未知。请设置温度（例如在 Lifedomus 应用中）以将其开启。"
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "无法连接到网关。请确保其已开机且可访问，然后重试。",
-          "other_installation": "此网关不包含此条目的站点和用户。\n\n如果您的网关已更换为此网关，请在此网关上恢复您的备份，然后重试。如果没有备份，请删除此条目并重新添加网关。\n\n否则，请保持此网关不变，并使用您自己网关的地址重新配置此条目。"
+          "other_installation": "此网关不包含此条目的场所和用户。\n\n如果您的网关已更换为此网关，请在此网关上恢复您的备份，然后重试。如果没有备份，请删除此条目并重新添加网关。\n\n否则，请保持此网关不变，并使用您自己网关的地址重新配置此条目。"
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "手动输入主机"
+        "manual": "输入地址"
       }
     }
   }

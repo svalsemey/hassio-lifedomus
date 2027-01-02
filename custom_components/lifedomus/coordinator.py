@@ -26,7 +26,8 @@ from .api import (
     LifedomusAuthError,
     LifedomusIdentityError,
 )
-from .const import LD_POLL_INTERVAL_S
+from .const import CONF_HOST, LD_POLL_INTERVAL_S
+from .failures import failure_translation
 from .repairs import (
     LifedomusIdentityIssue,
     async_create_identity_issue,
@@ -124,14 +125,20 @@ class LifedomusCoordinator[TItem](DataUpdateCoordinator[dict[str, TItem]], ABC):
         try:
             items = await self._async_poll()
         except LifedomusAuthError as err:
-            raise ConfigEntryAuthFailed(err) from err
+            raise ConfigEntryAuthFailed(
+                **failure_translation(err, self.config_entry.data[CONF_HOST])
+            ) from err
         except LifedomusIdentityError as err:
             async_create_identity_issue(
                 self.hass, self.config_entry, LifedomusIdentityIssue.CERTIFICATE
             )
-            raise UpdateFailed("Identity of the gateway changed") from err
+            raise UpdateFailed(
+                **failure_translation(err, self.config_entry.data[CONF_HOST])
+            ) from err
         except LifedomusApiError as err:
-            raise UpdateFailed(err) from err
+            raise UpdateFailed(
+                **failure_translation(err, self.config_entry.data[CONF_HOST])
+            ) from err
         async_delete_identity_issue(
             self.hass, self.config_entry, LifedomusIdentityIssue.CERTIFICATE
         )

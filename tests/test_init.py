@@ -8,6 +8,7 @@ from custom_components.lifedomus.const import (
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOST,
     CONF_NAME,
+    CONF_PASSWORD,
     CONF_SITE_KEY,
     CONF_UUID,
     DISCOVERY_INTERVAL,
@@ -29,7 +30,8 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN, HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -48,7 +50,10 @@ from .conftest import (
     NEW_UUID,
     OTHER_HOST,
     OTHER_SITE_KEY,
+    OTHER_USER,
+    PASSWORD,
     SITE_KEY,
+    SITE_LABEL,
     UUID,
     VERSION,
     BrokenBody,
@@ -483,6 +488,36 @@ async def test_setup_authentication_failed(
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
+async def test_setup_user_deleted(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    mock_config_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test that the user is told when the gateway no longer has the one of the entry."""
+    gateway.set("User/Login", "")
+    gateway.set("User/GetNameList", OTHER_USER)
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    [flow] = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["step_id"] == "reauth_confirm"
+    assert issue_registry.async_get_issue(
+        HOMEASSISTANT_DOMAIN,
+        f"config_entry_reauth_{DOMAIN}_{mock_config_entry.entry_id}",
+    )
+
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {CONF_PASSWORD: PASSWORD}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "unique_id_mismatch"
+
+
 @pytest.mark.parametrize(
     "response",
     [
@@ -491,26 +526,113 @@ async def test_setup_authentication_failed(
         pytest.param(BrokenBody(TimeoutError()), id="stalled body"),
     ],
 )
-async def test_setup_unknown_version_and_title(
+async def test_setup_unknown_version(
     hass: HomeAssistant,
     gateway: FakeGateway,
+    mock_config_entry: MockConfigEntry,
     device_registry: dr.DeviceRegistry,
     response: GatewayResponse,
 ) -> None:
-    """Test the setup when the version is unavailable and the site was renamed."""
+    """Test that the gateway keeps its last known version when it does not give it."""
     gateway.set("CoreServices/GetVersion", response)
+    mock_config_entry.add_to_hass(hass)
+    device_registry.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id,
+        identifiers={(DOMAIN, UUID)},
+        sw_version=VERSION,
+        hw_version=UUID,
+    )
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    hub = device_registry.async_get_device_by_identifier(
+        (DOMAIN, UUID), mock_config_entry.entry_id
+    )
+    assert hub is not None
+    assert (hub.sw_version, hub.hw_version) == (VERSION, None)
+
+
+async def test_setup_keeps_title(hass: HomeAssistant, gateway: FakeGateway) -> None:
+    """Test that the name given to the entry by the user is kept."""
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Old name", data=ENTRY_DATA | {CONF_NAME: "New name"}
+        domain=DOMAIN, title="My home", data=ENTRY_DATA | {CONF_NAME: SITE_LABEL}
     )
     entry.add_to_hass(hass)
 
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert entry.title == "New name"
-    hub = device_registry.async_get_device_by_identifier((DOMAIN, UUID), entry.entry_id)
-    assert hub is not None
-    assert hub.sw_version == "Unknown"
+    assert entry.title == "My home"
+
+
+async def test_setup_address_cleaned(hass: HomeAssistant, gateway: FakeGateway) -> None:
+    """Test that only the host of a pasted address is kept."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA | {CONF_HOST: f"{HOST}/"}, title=SITE_LABEL
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data == ENTRY_DATA
+
+
+@pytest.mark.parametrize(
+    ("key", "response", "reason"),
+    [
+        pytest.param(
+            "Account/GetUUID",
+            ClientError(),
+            f"The gateway at {HOST} cannot be reached",
+            id="unreachable",
+        ),
+        pytest.param(
+            "Account/GetUUID",
+            TimeoutError(),
+            f"The gateway at {HOST} did not answer within 10 seconds",
+            id="no answer",
+        ),
+        pytest.param(
+            "User/Login",
+            HTTPStatus.BAD_GATEWAY,
+            f"The gateway at {HOST} sent an answer that Home Assistant cannot use",
+            id="unusable answer",
+        ),
+        pytest.param(
+            "User/Login",
+            "",
+            f"The gateway at {HOST} refused the saved password",
+            id="refused password",
+        ),
+        pytest.param(
+            "Mobile/GetDevicesFromCatg",
+            HTTPStatus.BAD_GATEWAY,
+            f"The gateway at {HOST} sent an answer that Home Assistant cannot use",
+            id="no device category",
+        ),
+    ],
+)
+async def test_setup_failure_reason(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    mock_config_entry: MockConfigEntry,
+    key: str,
+    response: GatewayResponse,
+    reason: str,
+) -> None:
+    """Test that a failed setup tells the user its cause."""
+    gateway.set(key, response)
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.reason is not None
+    assert mock_config_entry.reason.startswith(reason)
+    assert mock_config_entry.error_reason_translation_key is not None
 
 
 async def test_remove_config_entry_device(

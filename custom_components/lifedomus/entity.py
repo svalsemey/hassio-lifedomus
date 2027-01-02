@@ -2,6 +2,7 @@
 
 from abc import abstractmethod
 from collections.abc import Callable, Iterable
+import logging
 from typing import override
 
 from homeassistant.const import EntityCategory
@@ -12,12 +13,21 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import LifedomusApiError, SystemVariableValue
-from .const import DOMAIN, LD_CLSID_SYSTEM_VARIABLES
+from .api import (
+    LifedomusApiError,
+    LifedomusAuthError,
+    LifedomusIdentityError,
+    SystemVariableValue,
+)
+from .const import CONF_HOST, DOMAIN, LD_CLSID_SYSTEM_VARIABLES
 from .coordinator import LdCoordinator, LdDeviceSnapshot
 from .data import LifedomusConfigEntry, LifedomusRuntimeData
+from .failures import failure_translation
 from .helpers import build_device_info
+from .repairs import LifedomusIdentityIssue, async_create_identity_issue
 from .system_variable import LifedomusSystemVariableCoordinator
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TDev]]):
@@ -100,14 +110,19 @@ class LifedomusEntity[TDev: LdDeviceSnapshot](CoordinatorEntity[LdCoordinator[TD
                     descriptor=descriptor,
                 )
         except LifedomusApiError as err:
+            _LOGGER.debug("Action %s failed on %s", action_clsid, self.entity_id)
+            entry = self.coordinator.config_entry
+            # The message sends the user to the repair or to the password request,
+            # which no poll creates when polling is disabled for the entry.
+            match err:
+                case LifedomusIdentityError():
+                    async_create_identity_issue(
+                        self.hass, entry, LifedomusIdentityIssue.CERTIFICATE
+                    )
+                case LifedomusAuthError():
+                    entry.async_start_reauth(self.hass)
             raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="action_failed",
-                translation_placeholders={
-                    "action": action_clsid,
-                    "entity": self.entity_id,
-                    "error": str(err),
-                },
+                **failure_translation(err, entry.data[CONF_HOST])
             ) from err
 
 

@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Zaznaj prehode Lifedomus",
-        "description": "Izberite prehod ali ročno vnesite gostitelja.",
+        "title": "Izberite svoj prehod",
+        "description": "Izberite prehod, najden v vašem omrežju, ali ročno vnesite naslov svojega prehoda.",
         "data": {
           "host": "Prehod"
         },
         "data_description": {
-          "host": "Prehod, najden v lokalnem omrežju, ali možnost ročnega vnosa."
+          "host": "Če vašega prehoda ni na seznamu, izberite ročni vnos naslova."
         }
       },
       "gateway_manual": {
-        "title": "Ročni vnos gostitelja",
-        "description": "Vnesite gostitelja (IP naslov ali ime gostitelja) za prehod Lifedomus.",
+        "title": "Vnesite naslov svojega prehoda",
+        "description": "Vnesite naslov svojega prehoda Lifedomus v domačem omrežju.",
         "data": {
-          "host": "Gostitelj"
+          "host": "Naslov"
         },
         "data_description": {
-          "host": "IP naslov ali ime gostitelja prehoda; uporabljajo se vrata 8443."
+          "host": "IP naslov ali ime prehoda, na primer 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Zaznan prehod Lifedomus",
-        "description": "Ali želite nastaviti prehod {name} ({host})? Nato boste izbrali mesto in uporabnika."
+        "title": "Najden prehod Lifedomus",
+        "description": "Ali želite dodati prehod {name} ({host})?\n\nNato boste izbrali lokacijo in uporabnika ter vnesli geslo tega uporabnika."
       },
       "site_select": {
-        "title": "Izberite mesto",
-        "description": "Izberite mesto za konfiguracijo na tem prehodu.",
+        "title": "Izberite lokacijo",
+        "description": "Izberite lokacijo, ki jo želite dodati v Home Assistant.",
         "data": {
-          "site_key": "Mesto"
+          "site_key": "Lokacija"
         },
         "data_description": {
-          "site_key": "Namestitev, konfigurirana na prehodu; vsako mesto postane en vnos."
+          "site_key": "Lokacija je hiša ali stanovanje, nastavljeno na prehodu. Vsaka lokacija se doda posebej."
         }
       },
       "user_select": {
         "title": "Izberite uporabnika",
-        "description": "Izberite uporabnika za to mesto.",
+        "description": "Izberite uporabnika Lifedomus za Home Assistant.",
         "data": {
           "user_key": "Uporabnik"
         },
         "data_description": {
-          "user_key": "Uporabnik prehoda, katerega pravice bo uporabljal Home Assistant."
+          "user_key": "Home Assistant bo imel enake pravice kot ta uporabnik."
         }
       },
       "password": {
-        "title": "Avtentikacija",
-        "description": "Vnesite geslo izbranega uporabnika.",
+        "title": "Vnesite geslo",
+        "description": "Vnesite geslo Lifedomus tega uporabnika: **{user}**",
         "data": {
           "password": "Geslo"
         },
         "data_description": {
-          "password": "Geslo uporabnika, kot je določeno v konfiguraciji Lifedomus."
+          "password": "Home Assistant shrani to geslo, da se lahko povezuje s prehodom."
         }
       },
       "alarm_code": {
-        "title": "Zaznan alarmni panel",
-        "description": "Na tem mestu je bil zaznan alarmni panel. Zdaj vnesite 6-mestno dostopno kodo ali pustite polje prazno za preskok. Med ponovnim konfiguriranjem lahko izbrišete tudi shranjeno kodo.",
+        "title": "Alarmna koda",
+        "description": "Vnesite 6-mestno kodo svojega alarma, da ga boste lahko upravljali iz Home Assistanta.\n\nPolje pustite prazno, če nimate alarma ali če želite ohraniti že shranjeno kodo. Brez kode gumbi alarma in stikala con niso na voljo.",
         "data": {
           "alarm_code": "Alarmna koda",
-          "clear_alarm_code": "Izbriši shranjeno alarmno kodo"
+          "clear_alarm_code": "Izbriši shranjeno kodo"
         },
         "data_description": {
-          "alarm_code": "6-mestna koda, ki uporabniku omogoča dostop do panela; potrebna za aktivacijo, ustavitev, potrjevanje dogodkov in preklapljanje con.",
-          "clear_alarm_code": "Pozabi shranjeno kodo; alarmna dejanja ne bodo več na voljo."
+          "alarm_code": "Vsak, ki lahko uporablja Home Assistant, bo lahko izklopil alarm.",
+          "clear_alarm_code": "Gumbi alarma in stikala con ne bodo na voljo."
         }
       },
       "reauth_confirm": {
-        "title": "Ponovna avtentikacija",
-        "description": "Prehod na {host} je zavrnil shranjeno geslo. Vnesite trenutno geslo konfiguriranega uporabnika.",
+        "title": "Vnesite novo geslo",
+        "description": "Prehod na naslovu {host} je zavrnil shranjeno geslo.\n\nVnesite trenutno geslo Lifedomus tega uporabnika: **{user}**",
         "data": {
           "password": "Geslo"
         },
         "data_description": {
-          "password": "Trenutno geslo uporabnika, konfiguriranega za ta vnos."
+          "password": "Shranjeno geslo bo zamenjano z novim."
         }
       },
       "reconfigure": {
-        "title": "Ponovno konfiguriraj prehod",
-        "description": "Vnesite trenutnega gostitelja (IP naslov ali ime gostitelja) prehoda. Nato lahko pregledate alarmno kodo.",
+        "title": "Spremenite nastavitve prehoda",
+        "description": "Preverite naslov svojega prehoda. Če imate alarm, lahko nato spremenite njegovo kodo.\n\nČe je bil prehod zamenjan, najprej na novem obnovite svojo varnostno kopijo.",
         "data": {
-          "host": "Gostitelj"
+          "host": "Naslov"
         },
         "data_description": {
-          "host": "Če je bil prehod zamenjan, najprej obnovite svojo varnostno kopijo na novem prehodu."
+          "host": "IP naslov ali ime prehoda, na primer 192.168.1.20."
         }
       },
       "identity": {
         "title": "Prehod se je spremenil",
-        "description": "Prehod na naslovu {host} se ne predstavlja z identiteto, shranjeno za ta vnos. Vaše geslo bo temu prehodu poslano le, če nadaljujete.\n\nNadaljujte le, če je bil prehod ponastavljen, posodobljen ali zamenjan. V nasprotnem primeru zaprite to okno in preverite gostitelja.\n\n- Potrdilo: `{certificate}`\n- Ključ SSH: `{ssh_host_key}`"
+        "description": "Prehod na naslovu {host} ni tisti, ki ga Home Assistant pozna. Vaše geslo mu bo poslano le, če nadaljujete.\n\nNadaljujte le, če je bil prehod ponastavljen, posodobljen ali zamenjan. V nasprotnem primeru zaprite to okno in preverite naslov.\n\n- Potrdilo: `{certificate}`\n- Ključ SSH: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Alarmna koda je bila zavrnjena s strani prehoda.",
-      "cannot_connect": "Povezava s prehodom ni uspela.",
-      "invalid_alarm_code": "Neveljavna alarmna koda (zahtevano 6 številk).",
-      "invalid_auth": "Neveljavna avtentikacija.",
-      "no_site_configured": "Na tem prehodu ni konfiguriranega mesta.",
-      "invalid_response": "Prehod je na zahtevo {request} odgovoril z odgovorom, ki ga integracija ne zna prebrati.",
-      "request_timeout": "Prehod je sprejel povezavo, vendar na zahtevo {request} ni odgovoril v {timeout} s.",
-      "identity_changed": "Prehod na naslovu {host} predstavlja drugačno identiteto od shranjene. Če je bil prehod ponastavljen, posodobljen ali zamenjan, sprejmite novo identiteto v meniju Nastavitve > Sistem > Popravila."
+      "alarm_code_denied": "Prehod je zavrnil to alarmno kodo. Preverite jo in poskusite znova.",
+      "cannot_connect": "Povezava s prehodom ni mogoča. Preverite njegov naslov ter ali je vklopljen in povezan z vašim omrežjem.",
+      "invalid_alarm_code": "Alarmna koda mora imeti 6 številk.",
+      "invalid_auth": "Prehod je zavrnil to geslo. Preverite ga in poskusite znova.",
+      "no_site_configured": "Na tem prehodu še ni nobene lokacije. Na njem obnovite svojo varnostno kopijo ali nastavite svoj dom v Lifedomusu, nato poskusite znova.",
+      "invalid_response": "Prehod je poslal odgovor, ki ga Home Assistant ne more uporabiti. Preverite naslov prehoda in poskusite znova. Če težave s tem ne odpravite, znova zaženite prehod. (Zahteva: {request})",
+      "request_timeout": "Prehod ni odgovoril v {timeout} s. Poskusite znova. Če težave s tem ne odpravite, znova zaženite prehod. (Zahteva: {request})",
+      "identity_changed": "Prehod na naslovu {host} ni tisti, ki ga Home Assistant pozna. Če je bil ponastavljen, posodobljen ali zamenjan, sprejmite novega v meniju Nastavitve > Sistem > Popravila."
     },
     "abort": {
-      "already_configured": "To mesto je že konfigurirano. Če je bil njegov prehod zamenjan, raje ponovno konfigurirajte obstoječi vnos.",
-      "already_in_progress": "Konfiguracija tega prehoda že poteka.",
-      "cannot_connect": "Povezava s prehodom ni uspela.",
-      "no_user_configured": "Za to mesto ni konfiguriran uporabnik.",
-      "reauth_successful": "Ponovna avtentikacija končana.",
-      "reconfigure_successful": "Ponovna konfiguracija končana. Vnos je bil posodobljen.",
-      "site_in_use": "Drug vnos že uporablja to mesto na novem prehodu.\n\nIzbrišite tisti drugi vnos, nato znova zaženite ponovno konfiguracijo tega vnosa.",
-      "unique_id_mismatch": "Prehod na naslovu tega gostitelja ne vsebuje mesta in uporabnika tega vnosa.\n\nPreverite gostitelja. Če je bil prehod zamenjan, najprej obnovite svojo varnostno kopijo na novem prehodu.\n\nČe varnostne kopije nimate ali če je bil uporabnik izbrisan, izbrišite ta vnos in znova dodajte prehod."
+      "already_configured": "Ta lokacija je že v Home Assistantu.\n\nČe je bil njen prehod zamenjan, raje uporabite možnost **Rekonfiguriraj** pri obstoječem vnosu Lifedomus.",
+      "already_in_progress": "Ta prehod se že dodaja.",
+      "cannot_connect": "Povezava s prehodom ni mogoča. Preverite, ali je vklopljen in povezan z vašim omrežjem, nato poskusite znova.",
+      "no_user_configured": "Ta lokacija nima nobenega uporabnika. Ustvarite uporabnika v Lifedomusu, nato poskusite znova.",
+      "reauth_successful": "Novo geslo je shranjeno.",
+      "reconfigure_successful": "Vaše spremembe so shranjene.",
+      "site_in_use": "Ta lokacija je že v Home Assistantu z novim prehodom, in sicer v drugem vnosu Lifedomus.\n\nIzbrišite tisti drugi vnos, nato začnite znova.",
+      "unique_id_mismatch": "Na prehodu na tem naslovu ni lokacije in uporabnika, ki sta shranjena v Home Assistantu.\n\nPreverite naslov. Če je bil prehod zamenjan, najprej na novem obnovite svojo varnostno kopijo.\n\nČe varnostne kopije nimate ali če je bil uporabnik izbrisan, izbrišite ta vnos Lifedomus in znova dodajte prehod."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Ni bilo mogoče izvesti {action} na {entity}: {error}"
+    "cannot_connect": {
+      "message": "Povezava s prehodom na naslovu {host} ni mogoča. Preverite, ali je vklopljen in povezan z vašim omrežjem."
     },
     "identity_changed": {
-      "message": "Prehod na naslovu {host} predstavlja drugačno identiteto od shranjene. Če je bil prehod ponastavljen, posodobljen ali zamenjan, sprejmite novo identiteto v meniju Nastavitve > Sistem > Popravila."
+      "message": "Prehod na naslovu {host} ni tisti, ki ga Home Assistant pozna. Če je bil ponastavljen, posodobljen ali zamenjan, sprejmite novega v meniju Nastavitve > Sistem > Popravila."
+    },
+    "invalid_auth": {
+      "message": "Prehod na naslovu {host} je zavrnil shranjeno geslo. Vnesite trenutno geslo v meniju Nastavitve > Naprave in servisi > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "Prehod na naslovu {host} je poslal odgovor, ki ga Home Assistant ne more uporabiti. Če se težava nadaljuje, znova zaženite prehod. (Zahteva: {request})"
+    },
+    "request_timeout": {
+      "message": "Prehod na naslovu {host} ni odgovoril v {timeout} s. Če se težava nadaljuje, znova zaženite prehod. (Zahteva: {request})"
     },
     "setpoint_unknown": {
       "message": "Ni mogoče vklopiti {entity}, ker zadnja nastavljena temperatura ni znana. Za vklop nastavite temperaturo, na primer v aplikaciji Lifedomus."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Povezava s prehodom ni uspela. Prepričajte se, da je vklopljen in dosegljiv, nato poskusite znova.",
-          "other_installation": "Ta prehod ne vsebuje mesta in uporabnika tega vnosa.\n\nČe ta prehod nadomešča vašega, na njem obnovite svojo varnostno kopijo, nato poskusite znova. Če varnostne kopije nimate, izbrišite ta vnos in znova dodajte prehod.\n\nV nasprotnem primeru pustite ta prehod nespremenjen in ponovno konfigurirajte ta vnos z naslovom svojega prehoda."
+          "other_installation": "Ta prehod ne vsebuje lokacije in uporabnika tega vnosa.\n\nČe ta prehod nadomešča vašega, na njem obnovite svojo varnostno kopijo, nato poskusite znova. Če varnostne kopije nimate, izbrišite ta vnos in znova dodajte prehod.\n\nV nasprotnem primeru pustite ta prehod nespremenjen in rekonfigurirajte ta vnos z naslovom svojega prehoda."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Ročno vnesite gostitelja"
+        "manual": "Vnesite naslov"
       }
     }
   }

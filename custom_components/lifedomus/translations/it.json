@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Rileva gateway Lifedomus",
-        "description": "Seleziona un gateway o inserisci manualmente un host.",
+        "title": "Scegli il tuo gateway",
+        "description": "Scegli un gateway trovato nella tua rete oppure inserisci manualmente l'indirizzo.",
         "data": {
           "host": "Gateway"
         },
         "data_description": {
-          "host": "Gateway trovato nella rete locale, oppure opzione di inserimento manuale."
+          "host": "Se il tuo gateway non è nell'elenco, scegli di inserirne l'indirizzo."
         }
       },
       "gateway_manual": {
-        "title": "Inserimento manuale host",
-        "description": "Inserisci l'host (indirizzo IP o nome host) del tuo gateway Lifedomus.",
+        "title": "Inserisci l'indirizzo del tuo gateway",
+        "description": "Inserisci l'indirizzo del tuo gateway Lifedomus nella rete di casa.",
         "data": {
-          "host": "Host"
+          "host": "Indirizzo"
         },
         "data_description": {
-          "host": "Indirizzo IP o nome host del gateway; viene utilizzata la porta 8443."
+          "host": "Indirizzo IP o nome del gateway, ad esempio 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Gateway Lifedomus rilevato",
-        "description": "Vuoi configurare il gateway {name} ({host})? Sceglierai poi un sito e un utente."
+        "title": "Gateway Lifedomus trovato",
+        "description": "Vuoi aggiungere il gateway {name} ({host})?\n\nPoi sceglierai un impianto e un utente e inserirai la password di questo utente."
       },
       "site_select": {
-        "title": "Seleziona un sito",
-        "description": "Scegli il sito da configurare su questo gateway.",
+        "title": "Scegli un impianto",
+        "description": "Scegli l'impianto da aggiungere a Home Assistant.",
         "data": {
-          "site_key": "Sito"
+          "site_key": "Impianto"
         },
         "data_description": {
-          "site_key": "Installazione configurata sul gateway; ogni sito diventa una voce."
+          "site_key": "Un impianto corrisponde a un'abitazione configurata sul gateway. Ogni impianto si aggiunge separatamente."
         }
       },
       "user_select": {
-        "title": "Seleziona un utente",
-        "description": "Scegli l'utente per questo sito.",
+        "title": "Scegli un utente",
+        "description": "Scegli l'utente Lifedomus che Home Assistant userà.",
         "data": {
           "user_key": "Utente"
         },
         "data_description": {
-          "user_key": "Utente del gateway di cui Home Assistant utilizzerà i permessi."
+          "user_key": "Home Assistant avrà gli stessi permessi di questo utente."
         }
       },
       "password": {
-        "title": "Autenticazione",
-        "description": "Inserisci la password per l'utente selezionato.",
+        "title": "Inserisci la password",
+        "description": "Inserisci la password Lifedomus di questo utente: **{user}**",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "Password dell'utente come definita nella configurazione di Lifedomus."
+          "password": "Home Assistant conserva questa password per collegarsi al gateway."
         }
       },
       "alarm_code": {
-        "title": "Pannello d'allarme rilevato",
-        "description": "È stato rilevato un pannello d'allarme in questo sito. Inserisci ora il codice di accesso a 6 cifre oppure lascia il campo vuoto per saltare. Durante la riconfigurazione puoi anche cancellare il codice salvato.",
+        "title": "Codice allarme",
+        "description": "Inserisci il codice a 6 cifre del tuo allarme per controllarlo da Home Assistant.\n\nLascia il campo vuoto se non hai un allarme o se vuoi mantenere il codice già salvato. Senza codice, i pulsanti dell'allarme e gli interruttori delle zone non sono disponibili.",
         "data": {
           "alarm_code": "Codice allarme",
-          "clear_alarm_code": "Cancella codice allarme salvato"
+          "clear_alarm_code": "Elimina il codice salvato"
         },
         "data_description": {
-          "alarm_code": "Codice a 6 cifre che garantisce all'utente l'accesso al pannello; necessario per attivare, arrestare, confermare gli eventi e commutare le zone.",
-          "clear_alarm_code": "Dimentica il codice salvato; le azioni di allarme non saranno più disponibili."
+          "alarm_code": "Chiunque possa usare Home Assistant potrà disattivare l'allarme.",
+          "clear_alarm_code": "I pulsanti dell'allarme e gli interruttori delle zone non saranno più disponibili."
         }
       },
       "reauth_confirm": {
-        "title": "Riautenticazione",
-        "description": "Il gateway all'indirizzo {host} ha rifiutato la password salvata. Inserisci la password attuale dell'utente configurato.",
+        "title": "Inserisci la nuova password",
+        "description": "Il gateway all'indirizzo {host} ha rifiutato la password salvata.\n\nInserisci la password Lifedomus attuale di questo utente: **{user}**",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "Password attuale dell'utente configurato per questa voce."
+          "password": "Sostituisce la password salvata."
         }
       },
       "reconfigure": {
-        "title": "Riconfigura il gateway",
-        "description": "Inserisci l'host attuale (indirizzo IP o nome host) del gateway. Il codice allarme potrà essere rivisto in seguito.",
+        "title": "Modifica le impostazioni del gateway",
+        "description": "Controlla l'indirizzo del tuo gateway. Se hai un allarme, potrai poi modificarne il codice.\n\nSe il gateway è stato sostituito, ripristina prima il tuo backup su quello nuovo.",
         "data": {
-          "host": "Host"
+          "host": "Indirizzo"
         },
         "data_description": {
-          "host": "Se il gateway è stato sostituito, ripristina prima il tuo backup su quello nuovo."
+          "host": "Indirizzo IP o nome del gateway, ad esempio 192.168.1.20."
         }
       },
       "identity": {
         "title": "Il gateway è cambiato",
-        "description": "Il gateway all'indirizzo {host} non presenta l'identità registrata per questa voce. La tua password viene inviata al gateway solo se continui.\n\nContinua solo se il gateway è stato reimpostato, aggiornato o sostituito. Altrimenti, chiudi questa finestra e controlla l'host.\n\n- Certificato: `{certificate}`\n- Chiave SSH: `{ssh_host_key}`"
+        "description": "Il gateway all'indirizzo {host} non è quello che Home Assistant conosce. La tua password gli viene inviata solo se continui.\n\nContinua solo se il gateway è stato reimpostato, aggiornato o sostituito. Altrimenti, chiudi questa finestra e controlla l'indirizzo.\n\n- Certificato: `{certificate}`\n- Chiave SSH: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Il codice allarme è stato rifiutato dal gateway.",
-      "cannot_connect": "Connessione al gateway non riuscita.",
-      "invalid_alarm_code": "Codice allarme non valido (richieste 6 cifre).",
-      "invalid_auth": "Autenticazione non valida.",
-      "no_site_configured": "Nessun sito configurato su questo gateway.",
-      "invalid_response": "Il gateway ha risposto alla richiesta {request} con una risposta che l'integrazione non è in grado di leggere.",
-      "request_timeout": "Il gateway ha accettato la connessione ma non ha risposto alla richiesta {request} entro {timeout} secondi.",
-      "identity_changed": "Il gateway all'indirizzo {host} presenta un'identità diversa da quella registrata. Se il gateway è stato reimpostato, aggiornato o sostituito, accetta la nuova identità in Impostazioni > Sistema > Riparazioni."
+      "alarm_code_denied": "Il gateway ha rifiutato questo codice allarme. Controllalo, quindi riprova.",
+      "cannot_connect": "Il gateway non è raggiungibile. Controlla che l'indirizzo sia corretto e che il gateway sia acceso e collegato alla tua rete.",
+      "invalid_alarm_code": "Il codice allarme deve avere 6 cifre.",
+      "invalid_auth": "Il gateway ha rifiutato questa password. Controllala, quindi riprova.",
+      "no_site_configured": "Questo gateway non ha ancora nessun impianto. Ripristina il tuo backup sul gateway oppure configura la tua abitazione in Lifedomus, quindi riprova.",
+      "invalid_response": "Il gateway ha inviato una risposta che Home Assistant non può utilizzare. Controlla l'indirizzo del gateway, quindi riprova. Se il problema continua, riavvia il gateway. (Richiesta: {request})",
+      "request_timeout": "Il gateway non ha risposto entro {timeout} secondi. Riprova. Se il problema continua, riavvia il gateway. (Richiesta: {request})",
+      "identity_changed": "Il gateway all'indirizzo {host} non è quello che Home Assistant conosce. Se è stato reimpostato, aggiornato o sostituito, accetta quello nuovo in Impostazioni > Sistema > Riparazioni."
     },
     "abort": {
-      "already_configured": "Questo sito è già configurato. Se il suo gateway è stato sostituito, riconfigura invece la voce esistente.",
-      "already_in_progress": "Una configurazione di questo gateway è già in corso.",
-      "cannot_connect": "Connessione al gateway non riuscita.",
-      "no_user_configured": "Nessun utente configurato per questo sito.",
-      "reauth_successful": "Riautenticazione completata.",
-      "reconfigure_successful": "Riconfigurazione completata. La voce è stata aggiornata.",
-      "site_in_use": "Un'altra voce utilizza già questo sito sul nuovo gateway.\n\nElimina l'altra voce, quindi riconfigura di nuovo questa.",
-      "unique_id_mismatch": "Il gateway a cui porta questo host non contiene il sito e l'utente di questa voce.\n\nControlla l'host. Se il gateway è stato sostituito, ripristina prima il tuo backup su quello nuovo.\n\nSe non hai un backup, o se l'utente è stato eliminato, elimina questa voce e aggiungi di nuovo il gateway."
+      "already_configured": "Questo impianto è già in Home Assistant.\n\nSe il suo gateway è stato sostituito, usa invece **Riconfigura** sulla voce Lifedomus esistente.",
+      "already_in_progress": "L'aggiunta di questo gateway è già in corso.",
+      "cannot_connect": "Il gateway non è raggiungibile. Controlla che sia acceso e collegato alla tua rete, quindi riprova.",
+      "no_user_configured": "Questo impianto non ha nessun utente. Creane uno in Lifedomus, quindi riprova.",
+      "reauth_successful": "La nuova password è stata salvata.",
+      "reconfigure_successful": "Le modifiche sono state salvate.",
+      "site_in_use": "Questo impianto è già in Home Assistant con il nuovo gateway, in un'altra voce Lifedomus.\n\nElimina l'altra voce, quindi ricomincia.",
+      "unique_id_mismatch": "Il gateway a questo indirizzo non ha l'impianto e l'utente salvati in Home Assistant.\n\nControlla l'indirizzo. Se il gateway è stato sostituito, ripristina prima il tuo backup su quello nuovo.\n\nSe non hai un backup, o se l'utente è stato eliminato, elimina questa voce Lifedomus e aggiungi di nuovo il gateway."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Impossibile eseguire {action} su {entity}: {error}"
+    "cannot_connect": {
+      "message": "Il gateway all'indirizzo {host} non è raggiungibile. Controlla che sia acceso e collegato alla tua rete."
     },
     "identity_changed": {
-      "message": "Il gateway all'indirizzo {host} presenta un'identità diversa da quella registrata. Se il gateway è stato reimpostato, aggiornato o sostituito, accetta la nuova identità in Impostazioni > Sistema > Riparazioni."
+      "message": "Il gateway all'indirizzo {host} non è quello che Home Assistant conosce. Se è stato reimpostato, aggiornato o sostituito, accetta quello nuovo in Impostazioni > Sistema > Riparazioni."
+    },
+    "invalid_auth": {
+      "message": "Il gateway all'indirizzo {host} ha rifiutato la password salvata. Inserisci quella attuale in Impostazioni > Dispositivi e servizi > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "Il gateway all'indirizzo {host} ha inviato una risposta che Home Assistant non può utilizzare. Se il problema continua, riavvia il gateway. (Richiesta: {request})"
+    },
+    "request_timeout": {
+      "message": "Il gateway all'indirizzo {host} non ha risposto entro {timeout} secondi. Se il problema continua, riavvia il gateway. (Richiesta: {request})"
     },
     "setpoint_unknown": {
       "message": "Impossibile accendere {entity} perché l'ultima temperatura impostata è sconosciuta. Imposta una temperatura, ad esempio nell'app Lifedomus, per accenderlo."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Connessione al gateway non riuscita. Assicurati che sia acceso e raggiungibile, quindi riprova.",
-          "other_installation": "Questo gateway non contiene il sito e l'utente di questa voce.\n\nSe sostituisce il tuo gateway, ripristina il tuo backup su questo gateway, quindi riprova. Se non hai un backup, elimina questa voce e aggiungi di nuovo il gateway.\n\nAltrimenti, non modificare questo gateway e riconfigura questa voce con l'indirizzo del tuo gateway."
+          "other_installation": "Questo gateway non contiene l'impianto e l'utente di questa voce.\n\nSe sostituisce il tuo gateway, ripristina il tuo backup su questo gateway, quindi riprova. Se non hai un backup, elimina questa voce e aggiungi di nuovo il gateway.\n\nAltrimenti, non modificare questo gateway e riconfigura questa voce con l'indirizzo del tuo gateway."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Inserisci l'host manualmente"
+        "manual": "Inserisci l'indirizzo"
       }
     }
   }

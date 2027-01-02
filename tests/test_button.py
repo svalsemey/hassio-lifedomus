@@ -34,13 +34,16 @@ async def test_entities(
 @pytest.mark.parametrize(
     "gateway_overrides",
     [
-        {
-            f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_REMOTE_CONTROL}": (
-                load_fixture("devices_push_button.xml").replace(
-                    "DEVC_00000000000000000000000000000000501", "DEVC_501"
+        pytest.param(
+            {
+                f"Mobile/GetDevicesFromCatg/{LdDeviceCategory.ACTUATOR_REMOTE_CONTROL}": (
+                    load_fixture("devices_push_button.xml").replace(
+                        "DEVC_00000000000000000000000000000000501", "DEVC_501"
+                    )
                 )
-            )
-        }
+            },
+            id="malformed key",
+        )
     ],
 )
 @pytest.mark.usefixtures("init_integration")
@@ -54,7 +57,7 @@ async def test_invalid_device_key(hass: HomeAssistant, gateway: FakeGateway) -> 
             blocking=True,
         )
 
-    assert err.value.translation_key == "action_failed"
+    assert err.value.translation_key == "invalid_response"
     assert not gateway.actions()
 
 

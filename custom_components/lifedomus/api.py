@@ -246,8 +246,10 @@ class LifedomusApi:
     def _ensure_valid_device_key(self, value: str) -> str:
         """Validate and return a device/target key in the expected format."""
         if not value or not PATTERN_DEVICE_KEY.fullmatch(value):
-            raise LifedomusApiError(
-                "Invalid device_key/target_key format; expected pattern '^DEVC_[0-9]{35}$'"
+            # The keys are those of the devices listed by the gateway.
+            raise LifedomusResponseError(
+                "Invalid device_key/target_key format; expected pattern '^DEVC_[0-9]{35}$'",
+                request="Mobile/GetDevicesFromCatg",
             )
         return value
 
@@ -308,8 +310,9 @@ class LifedomusApi:
 
             site_key = self.txt(tag="site_key", parent=ret)
             if not site_key or not PATTERN_SITE_KEY.fullmatch(site_key):
-                raise LifedomusApiError(
-                    "Invalid site_key format; expected pattern '^SITE_[0-9]{35}$'"
+                raise LifedomusResponseError(
+                    "Invalid site_key format; expected pattern '^SITE_[0-9]{35}$'",
+                    request="Site/GetNameList",
                 )
             label = self.txt(tag="label", parent=ret)
 
@@ -348,8 +351,9 @@ class LifedomusApi:
 
             # Validate user_key only during parsing of User/GetNameList.
             if not user_key or not PATTERN_USER_KEY.fullmatch(user_key):
-                raise LifedomusApiError(
-                    "Invalid user_key format; expected pattern '^USER_[0-9]{35}$'"
+                raise LifedomusResponseError(
+                    "Invalid user_key format; expected pattern '^USER_[0-9]{35}$'",
+                    request="User/GetNameList",
                 )
 
             if nickname:
@@ -364,13 +368,20 @@ class LifedomusApi:
         users.sort(key=lambda u: u.order_view)
         return users
 
-    async def async_has_user(self, site_key: str, user_key: str) -> bool:
-        """Return whether the gateway holds a user of a site, without logging in."""
-        return any(
-            site.site_key == site_key for site in await self.async_get_site_list()
-        ) and any(
-            user.user_key == user_key
-            for user in await self.async_get_user_list(site_key)
+    async def async_get_user(self, site_key: str, user_key: str) -> UserInfo | None:
+        """Return a user of a site, None if the gateway does not hold both.
+
+        The lists are given without logging in.
+        """
+        if all(site.site_key != site_key for site in await self.async_get_site_list()):
+            return None
+        return next(
+            (
+                user
+                for user in await self.async_get_user_list(site_key)
+                if user.user_key == user_key
+            ),
+            None,
         )
 
     def set_auth_context(self, *, site_key: str, user_key: str, password: str) -> None:
@@ -392,12 +403,13 @@ class LifedomusApi:
             session_key: The raw session key returned by the gateway.
 
         Raises:
-            LifedomusApiError: If the provided key does not match the expected format.
+            LifedomusResponseError: If the key does not match the expected format.
         """
         cleaned_key = session_key.strip()
         if not PATTERN_SESSION_KEY.fullmatch(cleaned_key):
-            raise LifedomusApiError(
-                "Invalid session_key format; expected '^[a-z0-9]{40}$'"
+            raise LifedomusResponseError(
+                "Invalid session_key format; expected '^[a-z0-9]{40}$'",
+                request="User/Login",
             )
         self._session_key = cleaned_key
 
@@ -461,8 +473,9 @@ class LifedomusApi:
                 _, writer = await asyncio.open_connection(
                     self._host, LD_PORT, ssl=get_default_no_verify_context()
                 )
-        except (OSError, UnicodeError) as err:
-            # A host that cannot be a name, such as "192.168.1..20", is not encoded.
+        except (OSError, ValueError) as err:
+            # An empty host is refused, and one that cannot be a name, such as
+            # "192.168.1..20", is not encoded.
             raise LifedomusApiError(
                 f"Cannot read the certificate of {self._host}: {err}"
             ) from err

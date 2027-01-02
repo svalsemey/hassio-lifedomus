@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Etsi Lifedomus-yhdyskäytäviä",
-        "description": "Valitse yhdyskäytävä tai syötä isäntä manuaalisesti.",
+        "title": "Valitse yhdyskäytävä",
+        "description": "Valitse verkostasi löytynyt yhdyskäytävä tai anna osoite itse.",
         "data": {
           "host": "Yhdyskäytävä"
         },
         "data_description": {
-          "host": "Paikallisverkosta löydetty yhdyskäytävä tai manuaalisen syötön vaihtoehto."
+          "host": "Jos yhdyskäytäväsi ei ole luettelossa, valitse ”Anna osoite”."
         }
       },
       "gateway_manual": {
-        "title": "Isännän manuaalinen syöttö",
-        "description": "Anna Lifedomus-yhdyskäytävän isäntä (IP-osoite tai isäntänimi).",
+        "title": "Anna yhdyskäytäväsi osoite",
+        "description": "Anna Lifedomus-yhdyskäytäväsi osoite kotiverkossasi.",
         "data": {
-          "host": "Isäntä"
+          "host": "Osoite"
         },
         "data_description": {
-          "host": "Yhdyskäytävän IP-osoite tai isäntänimi; käytetään porttia 8443."
+          "host": "Yhdyskäytävän IP-osoite tai nimi, esimerkiksi 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Lifedomus-yhdyskäytävä löydetty",
-        "description": "Haluatko määrittää yhdyskäytävän {name} ({host})? Valitset seuraavaksi sivuston ja käyttäjän."
+        "title": "Lifedomus-yhdyskäytävä löytyi",
+        "description": "Haluatko lisätä yhdyskäytävän {name} ({host})?\n\nSeuraavaksi valitset kohteen ja käyttäjän ja annat tämän käyttäjän salasanan."
       },
       "site_select": {
-        "title": "Valitse sivusto",
-        "description": "Valitse sivusto, joka halutaan määrittää tässä yhdyskäytävässä.",
+        "title": "Valitse kohde",
+        "description": "Valitse kohde, jonka haluat lisätä Home Assistantiin.",
         "data": {
-          "site_key": "Sivusto"
+          "site_key": "Kohde"
         },
         "data_description": {
-          "site_key": "Yhdyskäytävässä määritetty asennus; jokaisesta sivustosta tulee yksi tietue."
+          "site_key": "Kohde on yhdyskäytävään määritetty koti. Jokainen kohde lisätään erikseen."
         }
       },
       "user_select": {
         "title": "Valitse käyttäjä",
-        "description": "Valitse tämän sivuston käyttäjä.",
+        "description": "Valitse Lifedomus-käyttäjä Home Assistantia varten.",
         "data": {
           "user_key": "Käyttäjä"
         },
         "data_description": {
-          "user_key": "Yhdyskäytävän käyttäjä, jonka oikeuksia Home Assistant käyttää."
+          "user_key": "Home Assistant saa samat oikeudet kuin tämä käyttäjä."
         }
       },
       "password": {
-        "title": "Todennus",
-        "description": "Anna valitun käyttäjän salasana.",
+        "title": "Anna salasana",
+        "description": "Anna tämän käyttäjän Lifedomus-salasana: **{user}**",
         "data": {
           "password": "Salasana"
         },
         "data_description": {
-          "password": "Käyttäjän salasana Lifedomus-määrityksissä määritetyn mukaisesti."
+          "password": "Home Assistant säilyttää tämän salasanan, jotta se voi muodostaa yhteyden yhdyskäytävään."
         }
       },
       "alarm_code": {
-        "title": "Hälytyspaneeli havaittu",
-        "description": "Tällä sivustolla havaittiin hälytyspaneeli. Anna 6-numeroinen pääsykoodi nyt tai jätä kenttä tyhjäksi ohittaaksesi. Uudelleenkonfiguroinnin aikana voit myös tyhjentää tallennetun koodin.",
+        "title": "Hälytyskoodi",
+        "description": "Anna hälytysjärjestelmäsi 6-numeroinen koodi, jotta voit ohjata järjestelmää Home Assistantista.\n\nJätä kenttä tyhjäksi, jos sinulla ei ole hälytysjärjestelmää tai jos haluat säilyttää aiemmin tallennetun koodin. Ilman koodia hälytyspainikkeet ja vyöhykekytkimet eivät ole käytettävissä.",
         "data": {
           "alarm_code": "Hälytyskoodi",
-          "clear_alarm_code": "Tyhjennä tallennettu hälytyskoodi"
+          "clear_alarm_code": "Poista tallennettu koodi"
         },
         "data_description": {
-          "alarm_code": "6-numeroinen koodi, joka antaa käyttäjälle pääsyn paneeliin; vaaditaan aktivointiin, pysäyttämiseen, tapahtumien kuittaamiseen ja vyöhykkeiden vaihtamiseen.",
-          "clear_alarm_code": "Unohda tallennettu koodi; hälytystoiminnot eivät ole sen jälkeen käytettävissä."
+          "alarm_code": "Kaikki, jotka voivat käyttää Home Assistantia, voivat kytkeä hälytysjärjestelmän pois päältä.",
+          "clear_alarm_code": "Hälytyspainikkeet ja vyöhykekytkimet eivät ole enää käytettävissä."
         }
       },
       "reauth_confirm": {
-        "title": "Todenna uudelleen",
-        "description": "Osoitteessa {host} oleva yhdyskäytävä hylkäsi tallennetun salasanan. Anna määritetyn käyttäjän nykyinen salasana.",
+        "title": "Anna uusi salasana",
+        "description": "Osoitteessa {host} oleva yhdyskäytävä hylkäsi tallennetun salasanan.\n\nAnna tämän käyttäjän nykyinen Lifedomus-salasana: **{user}**",
         "data": {
           "password": "Salasana"
         },
         "data_description": {
-          "password": "Tälle tietueelle määritetyn käyttäjän nykyinen salasana."
+          "password": "Se korvaa tallennetun salasanan."
         }
       },
       "reconfigure": {
-        "title": "Määritä yhdyskäytävä uudelleen",
-        "description": "Anna yhdyskäytävän nykyinen isäntä (IP-osoite tai isäntänimi). Hälytyskoodi voidaan tarkistaa sen jälkeen.",
+        "title": "Muuta yhdyskäytävän asetuksia",
+        "description": "Tarkista yhdyskäytäväsi osoite. Jos sinulla on hälytysjärjestelmä, voit sen jälkeen vaihtaa hälytyskoodin.\n\nJos yhdyskäytävä on vaihdettu, palauta ensin varmuuskopiosi uuteen yhdyskäytävään.",
         "data": {
-          "host": "Isäntä"
+          "host": "Osoite"
         },
         "data_description": {
-          "host": "Jos yhdyskäytävä on vaihdettu, palauta ensin varmuuskopiosi uuteen yhdyskäytävään."
+          "host": "Yhdyskäytävän IP-osoite tai nimi, esimerkiksi 192.168.1.20."
         }
       },
       "identity": {
         "title": "Yhdyskäytävä on muuttunut",
-        "description": "Osoitteessa {host} oleva yhdyskäytävä ei esitä tälle tietueelle tallennettua identiteettiä. Salasanasi lähetetään yhdyskäytävälle vain, jos jatkat.\n\nJatka vain, jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu. Muussa tapauksessa sulje tämä ikkuna ja tarkista isäntä.\n\n- Varmenne: `{certificate}`\n- SSH-avain: `{ssh_host_key}`"
+        "description": "Osoitteessa {host} oleva yhdyskäytävä ei ole se, jonka Home Assistant tuntee. Salasanasi lähetetään sille vain, jos jatkat.\n\nJatka vain, jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu. Muussa tapauksessa sulje tämä ikkuna ja tarkista osoite.\n\n- Varmenne: `{certificate}`\n- SSH-avain: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Hälytyskoodi hylättiin yhdyskäytävän toimesta.",
-      "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui.",
-      "invalid_alarm_code": "Virheellinen hälytyskoodi (6 numeroa vaaditaan).",
-      "invalid_auth": "Virheellinen todennus.",
-      "no_site_configured": "Tässä yhdyskäytävässä ei ole määritetty sivustoa.",
-      "invalid_response": "Yhdyskäytävä vastasi pyyntöön {request} vastauksella, jota integraatio ei osaa lukea.",
-      "request_timeout": "Yhdyskäytävä hyväksyi yhteyden, mutta ei vastannut pyyntöön {request} {timeout} sekunnin kuluessa.",
-      "identity_changed": "Osoitteessa {host} oleva yhdyskäytävä esittää eri identiteetin kuin tallennettu. Jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu, hyväksy uusi identiteetti kohdassa Asetukset > Järjestelmä > Korjaukset."
+      "alarm_code_denied": "Yhdyskäytävä hylkäsi tämän hälytyskoodin. Tarkista koodi ja yritä uudelleen.",
+      "cannot_connect": "Yhdyskäytävään ei saada yhteyttä. Tarkista sen osoite ja varmista, että se on päällä ja yhdistetty verkkoosi.",
+      "invalid_alarm_code": "Hälytyskoodissa on oltava 6 numeroa.",
+      "invalid_auth": "Yhdyskäytävä hylkäsi tämän salasanan. Tarkista salasana ja yritä uudelleen.",
+      "no_site_configured": "Tässä yhdyskäytävässä ei ole vielä yhtään kohdetta. Palauta varmuuskopiosi yhdyskäytävään tai määritä kotisi Lifedomuksessa. Yritä sitten uudelleen.",
+      "invalid_response": "Yhdyskäytävä lähetti vastauksen, jota Home Assistant ei voi käyttää. Tarkista yhdyskäytävän osoite ja yritä sitten uudelleen. Jos ongelma jatkuu, käynnistä yhdyskäytävä uudelleen. (Pyyntö: {request})",
+      "request_timeout": "Yhdyskäytävä ei vastannut {timeout} sekunnin kuluessa. Yritä uudelleen. Jos ongelma jatkuu, käynnistä yhdyskäytävä uudelleen. (Pyyntö: {request})",
+      "identity_changed": "Osoitteessa {host} oleva yhdyskäytävä ei ole se, jonka Home Assistant tuntee. Jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu, hyväksy uusi yhdyskäytävä kohdassa Asetukset > Järjestelmä > Korjaukset."
     },
     "abort": {
-      "already_configured": "Tämä sivusto on jo määritetty. Jos sen yhdyskäytävä on vaihdettu, määritä sen sijaan olemassa oleva tietue uudelleen.",
-      "already_in_progress": "Tämän yhdyskäytävän määritys on jo käynnissä.",
-      "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui.",
-      "no_user_configured": "Tälle sivustolle ei ole määritetty käyttäjää.",
-      "reauth_successful": "Uudelleentodennus valmis.",
-      "reconfigure_successful": "Uudelleenkonfigurointi valmis. Tietue päivitettiin.",
-      "site_in_use": "Toinen tietue käyttää jo tätä sivustoa uudessa yhdyskäytävässä.\n\nPoista kyseinen toinen tietue ja määritä sitten tämä tietue uudelleen.",
-      "unique_id_mismatch": "Tämän isännän yhdyskäytävä ei sisällä tämän tietueen sivustoa ja käyttäjää.\n\nTarkista isäntä. Jos yhdyskäytävä on vaihdettu, palauta ensin varmuuskopiosi uuteen yhdyskäytävään.\n\nJos sinulla ei ole varmuuskopiota tai jos käyttäjä on poistettu, poista tämä tietue ja lisää yhdyskäytävä uudelleen."
+      "already_configured": "Tämä kohde on jo Home Assistantissa.\n\nJos sen yhdyskäytävä on vaihdettu, valitse sen sijaan **Uudelleenmääritä** olemassa olevan Lifedomus-merkinnän valikosta.",
+      "already_in_progress": "Tätä yhdyskäytävää lisätään jo.",
+      "cannot_connect": "Yhdyskäytävään ei saada yhteyttä. Varmista, että se on päällä ja yhdistetty verkkoosi, ja yritä sitten uudelleen.",
+      "no_user_configured": "Tällä kohteella ei ole käyttäjää. Luo käyttäjä Lifedomuksessa ja yritä sitten uudelleen.",
+      "reauth_successful": "Uusi salasana on tallennettu.",
+      "reconfigure_successful": "Muutoksesi on tallennettu.",
+      "site_in_use": "Tämä kohde on jo Home Assistantissa uuden yhdyskäytävän kanssa, toisessa Lifedomus-merkinnässä.\n\nPoista tämä toinen merkintä ja aloita sitten alusta.",
+      "unique_id_mismatch": "Tässä osoitteessa oleva yhdyskäytävä ei sisällä Home Assistantiin tallennettua kohdetta ja käyttäjää.\n\nTarkista osoite. Jos yhdyskäytävä on vaihdettu, palauta ensin varmuuskopiosi uuteen yhdyskäytävään.\n\nJos sinulla ei ole varmuuskopiota tai jos käyttäjä on poistettu, poista tämä Lifedomus-merkintä ja lisää yhdyskäytävä uudelleen."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Toiminnon {action} suorittaminen kohteessa {entity} epäonnistui: {error}"
+    "cannot_connect": {
+      "message": "Osoitteessa {host} olevaan yhdyskäytävään ei saada yhteyttä. Varmista, että se on päällä ja yhdistetty verkkoosi."
     },
     "identity_changed": {
-      "message": "Osoitteessa {host} oleva yhdyskäytävä esittää eri identiteetin kuin tallennettu. Jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu, hyväksy uusi identiteetti kohdassa Asetukset > Järjestelmä > Korjaukset."
+      "message": "Osoitteessa {host} oleva yhdyskäytävä ei ole se, jonka Home Assistant tuntee. Jos yhdyskäytävä on nollattu, päivitetty tai vaihdettu, hyväksy uusi yhdyskäytävä kohdassa Asetukset > Järjestelmä > Korjaukset."
+    },
+    "invalid_auth": {
+      "message": "Osoitteessa {host} oleva yhdyskäytävä hylkäsi tallennetun salasanan. Anna nykyinen salasana kohdassa Asetukset > Laitteet & palvelut > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "Osoitteessa {host} oleva yhdyskäytävä lähetti vastauksen, jota Home Assistant ei voi käyttää. Jos ongelma jatkuu, käynnistä yhdyskäytävä uudelleen. (Pyyntö: {request})"
+    },
+    "request_timeout": {
+      "message": "Osoitteessa {host} oleva yhdyskäytävä ei vastannut {timeout} sekunnin kuluessa. Jos ongelma jatkuu, käynnistä yhdyskäytävä uudelleen. (Pyyntö: {request})"
     },
     "setpoint_unknown": {
       "message": "Kohdetta {entity} ei voi kytkeä päälle, koska viimeksi asetettu lämpötila ei ole tiedossa. Kytke se päälle asettamalla lämpötila esimerkiksi Lifedomus-sovelluksessa."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Yhteyden muodostaminen yhdyskäytävään epäonnistui. Varmista, että se on päällä ja tavoitettavissa, ja yritä uudelleen.",
-          "other_installation": "Tämä yhdyskäytävä ei sisällä tämän tietueen sivustoa ja käyttäjää.\n\nJos se korvaa oman yhdyskäytäväsi, palauta varmuuskopiosi tähän yhdyskäytävään ja yritä sitten uudelleen. Jos sinulla ei ole varmuuskopiota, poista tämä tietue ja lisää yhdyskäytävä uudelleen.\n\nMuussa tapauksessa älä muuta tätä yhdyskäytävää, vaan määritä tämä tietue uudelleen oman yhdyskäytäväsi osoitteella."
+          "other_installation": "Tämä yhdyskäytävä ei sisällä tämän Lifedomus-merkinnän kohdetta ja käyttäjää.\n\nJos se korvaa oman yhdyskäytäväsi, palauta varmuuskopiosi tähän yhdyskäytävään ja yritä sitten uudelleen. Jos sinulla ei ole varmuuskopiota, poista tämä merkintä ja lisää yhdyskäytävä uudelleen.\n\nMuussa tapauksessa älä muuta tätä yhdyskäytävää, vaan määritä tämä merkintä uudelleen oman yhdyskäytäväsi osoitteella."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Syötä isäntä manuaalisesti"
+        "manual": "Anna osoite"
       }
     }
   }

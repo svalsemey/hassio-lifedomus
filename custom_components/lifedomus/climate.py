@@ -490,6 +490,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
             else [HVACMode.HEAT]
         )
         self._attr_supported_features = self._supported_features(device)
+        self._hide_setpoint_while_off()
 
         # HVAC action is only known when both the regulation flag and the
         # heating demand flag are reported (virtual thermostats).
@@ -512,6 +513,15 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
                 if device.preset_raw
                 else None
             )
+
+    def _hide_setpoint_while_off(self) -> None:
+        """Hide the setpoint of a stopped device that a setpoint would switch on.
+
+        Home Assistant restores the temperature of a scene after its mode: the
+        device saved as stopped would resume heating.
+        """
+        if self._attr_hvac_mode is HVACMode.OFF and not self._device.can_turn_on:
+            self._attr_native_target_temperature = None
 
     @staticmethod
     def _supported_features(device: LdClimateDevice) -> ClimateEntityFeature:
@@ -657,6 +667,7 @@ class LifedomusClimate(LifedomusEntity[LdClimateDevice], ClimateEntity):
                 self._valid_mode_or_raise("hvac", hvac_mode, [HVACMode.HEAT])
                 return
             self._attr_hvac_mode = HVACMode.OFF
+            self._hide_setpoint_while_off()
             self.async_write_ha_state()
             await self._async_execute_action(prop_clsid, action_clsid)
             return

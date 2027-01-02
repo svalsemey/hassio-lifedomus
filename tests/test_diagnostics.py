@@ -87,7 +87,9 @@ async def test_raw_responses_redacted(
     assert REDACTED in raw["AUTOMATION_IO"]
     lights = diagnostics["coordinators"]["Lifedomus light coordinator"]
     assert not lights["last_update_success"]
-    assert REDACTED in lights["last_exception"]
+    assert lights["last_exception"] == (
+        f"HTTP 503 returned by Mobile/GetDevicesFromCatg on {REDACTED}"
+    )
 
 
 async def test_device_diagnostics(

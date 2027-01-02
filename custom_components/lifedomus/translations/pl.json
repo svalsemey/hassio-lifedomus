@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Wykryj bramki Lifedomus",
-        "description": "Wybierz bramkę lub wprowadź hosta ręcznie.",
+        "title": "Wybierz swoją bramkę",
+        "description": "Wybierz bramkę znalezioną w Twojej sieci lub samodzielnie wpisz adres swojej bramki.",
         "data": {
           "host": "Bramka"
         },
         "data_description": {
-          "host": "Bramka znaleziona w sieci lokalnej lub opcja ręcznego wprowadzenia."
+          "host": "Jeśli na liście nie ma Twojej bramki, wybierz opcję wpisania adresu."
         }
       },
       "gateway_manual": {
-        "title": "Ręczne wprowadzenie hosta",
-        "description": "Wprowadź hosta (adres IP lub nazwę hosta) swojej bramki Lifedomus.",
+        "title": "Wpisz adres swojej bramki",
+        "description": "Wpisz adres swojej bramki Lifedomus w sieci domowej.",
         "data": {
-          "host": "Host"
+          "host": "Adres"
         },
         "data_description": {
-          "host": "Adres IP lub nazwa hosta bramki; używany jest port 8443."
+          "host": "Adres IP lub nazwa bramki, na przykład 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Wykryto bramkę Lifedomus",
-        "description": "Czy chcesz skonfigurować bramkę {name} ({host})? Następnie wybierzesz witrynę i użytkownika."
+        "title": "Znaleziono bramkę Lifedomus",
+        "description": "Czy chcesz dodać bramkę {name} ({host})?\n\nNastępnie wybierzesz lokalizację i użytkownika oraz wpiszesz hasło tego użytkownika."
       },
       "site_select": {
-        "title": "Wybierz witrynę",
-        "description": "Wybierz witrynę do skonfigurowania na tej bramce.",
+        "title": "Wybierz lokalizację",
+        "description": "Wybierz lokalizację, którą chcesz dodać do Home Assistant.",
         "data": {
-          "site_key": "Witryna"
+          "site_key": "Lokalizacja"
         },
         "data_description": {
-          "site_key": "Instalacja skonfigurowana na bramce; każda witryna staje się jednym wpisem."
+          "site_key": "Lokalizacja to dom lub mieszkanie skonfigurowane na bramce. Każdą lokalizację dodaje się osobno."
         }
       },
       "user_select": {
         "title": "Wybierz użytkownika",
-        "description": "Wybierz użytkownika dla tej witryny.",
+        "description": "Wybierz użytkownika Lifedomus dla Home Assistant.",
         "data": {
           "user_key": "Użytkownik"
         },
         "data_description": {
-          "user_key": "Użytkownik bramki, którego uprawnień użyje Home Assistant."
+          "user_key": "Home Assistant będzie mieć takie same uprawnienia jak ten użytkownik."
         }
       },
       "password": {
-        "title": "Uwierzytelnianie",
-        "description": "Wprowadź hasło wybranego użytkownika.",
+        "title": "Wpisz hasło",
+        "description": "Wpisz hasło Lifedomus tego użytkownika: **{user}**",
         "data": {
           "password": "Hasło"
         },
         "data_description": {
-          "password": "Hasło użytkownika zdefiniowane w konfiguracji Lifedomus."
+          "password": "Home Assistant zapamięta to hasło, aby łączyć się z bramką."
         }
       },
       "alarm_code": {
-        "title": "Wykryto panel alarmowy",
-        "description": "Na tej witrynie wykryto panel alarmowy. Wprowadź teraz 6-cyfrowy kod dostępu lub pozostaw pole puste, aby pominąć. Podczas rekonfiguracji możesz także wyczyścić zapisany kod.",
+        "title": "Kod alarmu",
+        "description": "Wpisz 6-cyfrowy kod swojego alarmu, aby sterować nim z Home Assistant.\n\nPozostaw to pole puste, jeśli nie masz alarmu lub chcesz zachować zapisany już kod. Bez kodu przyciski alarmu i przełączniki stref są niedostępne.",
         "data": {
           "alarm_code": "Kod alarmu",
-          "clear_alarm_code": "Wyczyść zapisany kod alarmu"
+          "clear_alarm_code": "Usuń zapisany kod"
         },
         "data_description": {
-          "alarm_code": "6-cyfrowy kod zapewniający użytkownikowi dostęp do panelu; wymagany do uzbrajania, zatrzymywania, potwierdzania zdarzeń i przełączania stref.",
-          "clear_alarm_code": "Zapomnij zapisany kod; akcje alarmu staną się niedostępne."
+          "alarm_code": "Każdy, kto może korzystać z Home Assistant, będzie mógł rozbroić alarm.",
+          "clear_alarm_code": "Przyciski alarmu i przełączniki stref będą niedostępne."
         }
       },
       "reauth_confirm": {
-        "title": "Ponowne uwierzytelnienie",
-        "description": "Bramka pod adresem {host} odrzuciła zapisane hasło. Wprowadź aktualne hasło skonfigurowanego użytkownika.",
+        "title": "Wpisz nowe hasło",
+        "description": "Bramka pod adresem {host} odrzuciła zapisane hasło.\n\nWpisz aktualne hasło Lifedomus tego użytkownika: **{user}**",
         "data": {
           "password": "Hasło"
         },
         "data_description": {
-          "password": "Aktualne hasło użytkownika skonfigurowanego dla tego wpisu."
+          "password": "Zastąpi ono zapisane hasło."
         }
       },
       "reconfigure": {
-        "title": "Rekonfiguracja bramki",
-        "description": "Wprowadź aktualnego hosta (adres IP lub nazwę hosta) bramki. Następnie będzie można sprawdzić kod alarmu.",
+        "title": "Zmień ustawienia bramki",
+        "description": "Sprawdź adres swojej bramki. Jeśli masz alarm, możesz następnie zmienić jego kod.\n\nJeśli bramka została wymieniona, najpierw przywróć swoją kopię zapasową na nowej bramce.",
         "data": {
-          "host": "Host"
+          "host": "Adres"
         },
         "data_description": {
-          "host": "Jeśli bramka została wymieniona, najpierw przywróć swoją kopię zapasową na nowej bramce."
+          "host": "Adres IP lub nazwa bramki, na przykład 192.168.1.20."
         }
       },
       "identity": {
         "title": "Bramka się zmieniła",
-        "description": "Bramka pod adresem {host} nie przedstawia tożsamości zapisanej dla tego wpisu. Twoje hasło zostanie wysłane do tej bramki tylko wtedy, gdy będziesz kontynuować.\n\nKontynuuj tylko wtedy, gdy bramka została zresetowana, zaktualizowana lub wymieniona. W przeciwnym razie zamknij to okno i sprawdź hosta.\n\n- Certyfikat: `{certificate}`\n- Klucz SSH: `{ssh_host_key}`"
+        "description": "Bramka pod adresem {host} nie jest tą, którą zna Home Assistant. Twoje hasło zostanie do niej wysłane tylko wtedy, gdy przejdziesz dalej.\n\nPrzejdź dalej tylko wtedy, gdy bramka została zresetowana, zaktualizowana lub wymieniona. W przeciwnym razie zamknij to okno i sprawdź adres.\n\n- Certyfikat: `{certificate}`\n- Klucz SSH: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Kod alarmu został odrzucony przez bramkę.",
-      "cannot_connect": "Nie udało się połączyć z bramką.",
-      "invalid_alarm_code": "Nieprawidłowy kod alarmu (wymagane 6 cyfr).",
-      "invalid_auth": "Nieprawidłowe uwierzytelnienie.",
-      "no_site_configured": "Na tej bramce nie skonfigurowano żadnej witryny.",
-      "invalid_response": "Bramka odpowiedziała na żądanie {request} odpowiedzią, której integracja nie potrafi odczytać.",
-      "request_timeout": "Bramka przyjęła połączenie, ale nie odpowiedziała na żądanie {request} w ciągu {timeout} s.",
-      "identity_changed": "Bramka pod adresem {host} przedstawia inną tożsamość niż zapisana. Jeśli bramka została zresetowana, zaktualizowana lub wymieniona, zaakceptuj nową tożsamość w menu Ustawienia > System > Naprawy."
+      "alarm_code_denied": "Bramka odrzuciła ten kod alarmu. Sprawdź go i spróbuj ponownie.",
+      "cannot_connect": "Nie można połączyć się z bramką. Sprawdź jej adres oraz to, czy jest włączona i podłączona do Twojej sieci.",
+      "invalid_alarm_code": "Kod alarmu musi mieć 6 cyfr.",
+      "invalid_auth": "Bramka odrzuciła to hasło. Sprawdź je i spróbuj ponownie.",
+      "no_site_configured": "Na tej bramce nie ma jeszcze żadnej lokalizacji. Przywróć na niej swoją kopię zapasową lub skonfiguruj swój dom w Lifedomus, a następnie spróbuj ponownie.",
+      "invalid_response": "Bramka wysłała odpowiedź, której Home Assistant nie może użyć. Sprawdź adres bramki i spróbuj ponownie. Jeśli problem nie ustąpi, uruchom bramkę ponownie. (Żądanie: {request})",
+      "request_timeout": "Bramka nie odpowiedziała w ciągu {timeout} s. Spróbuj ponownie. Jeśli problem nie ustąpi, uruchom bramkę ponownie. (Żądanie: {request})",
+      "identity_changed": "Bramka pod adresem {host} nie jest tą, którą zna Home Assistant. Jeśli została zresetowana, zaktualizowana lub wymieniona, zaakceptuj nową w menu Ustawienia > System > Problemy."
     },
     "abort": {
-      "already_configured": "Ta witryna jest już skonfigurowana. Jeśli jej bramka została wymieniona, zamiast tego skonfiguruj ponownie istniejący wpis.",
-      "already_in_progress": "Konfiguracja tej bramki jest już w toku.",
-      "cannot_connect": "Nie udało się połączyć z bramką.",
-      "no_user_configured": "Dla tej witryny nie skonfigurowano użytkownika.",
-      "reauth_successful": "Ponowne uwierzytelnienie zakończone.",
-      "reconfigure_successful": "Rekonfiguracja zakończona. Wpis został zaktualizowany.",
-      "site_in_use": "Inny wpis używa już tej witryny na nowej bramce.\n\nUsuń tamten wpis, a następnie ponownie przeprowadź rekonfigurację tego wpisu.",
-      "unique_id_mismatch": "Bramka pod adresem tego hosta nie zawiera witryny i użytkownika tego wpisu.\n\nSprawdź hosta. Jeśli bramka została wymieniona, najpierw przywróć swoją kopię zapasową na nowej bramce.\n\nJeśli nie masz kopii zapasowej lub jeśli użytkownik został usunięty, usuń ten wpis i dodaj bramkę ponownie."
+      "already_configured": "Ta lokalizacja jest już w Home Assistant.\n\nJeśli jej bramka została wymieniona, użyj zamiast tego opcji **Rekonfiguracja** w istniejącym wpisie Lifedomus.",
+      "already_in_progress": "Ta bramka jest już dodawana.",
+      "cannot_connect": "Nie można połączyć się z bramką. Sprawdź, czy jest włączona i podłączona do Twojej sieci, a następnie spróbuj ponownie.",
+      "no_user_configured": "Ta lokalizacja nie ma żadnego użytkownika. Utwórz użytkownika w Lifedomus, a następnie spróbuj ponownie.",
+      "reauth_successful": "Nowe hasło zostało zapisane.",
+      "reconfigure_successful": "Twoje zmiany zostały zapisane.",
+      "site_in_use": "Ta lokalizacja jest już w Home Assistant z nową bramką, w innym wpisie Lifedomus.\n\nUsuń tamten wpis, a następnie zacznij od nowa.",
+      "unique_id_mismatch": "Na bramce pod tym adresem nie ma lokalizacji i użytkownika zapisanych w Home Assistant.\n\nSprawdź adres. Jeśli bramka została wymieniona, najpierw przywróć swoją kopię zapasową na nowej bramce.\n\nJeśli nie masz kopii zapasowej lub użytkownik został usunięty, usuń ten wpis Lifedomus i dodaj bramkę ponownie."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Nie udało się wykonać {action} na {entity}: {error}"
+    "cannot_connect": {
+      "message": "Nie można połączyć się z bramką pod adresem {host}. Sprawdź, czy jest włączona i podłączona do Twojej sieci."
     },
     "identity_changed": {
-      "message": "Bramka pod adresem {host} przedstawia inną tożsamość niż zapisana. Jeśli bramka została zresetowana, zaktualizowana lub wymieniona, zaakceptuj nową tożsamość w menu Ustawienia > System > Naprawy."
+      "message": "Bramka pod adresem {host} nie jest tą, którą zna Home Assistant. Jeśli została zresetowana, zaktualizowana lub wymieniona, zaakceptuj nową w menu Ustawienia > System > Problemy."
+    },
+    "invalid_auth": {
+      "message": "Bramka pod adresem {host} odrzuciła zapisane hasło. Wpisz aktualne hasło w menu Ustawienia > Urządzenia oraz usługi > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "Bramka pod adresem {host} wysłała odpowiedź, której Home Assistant nie może użyć. Jeśli problem nie ustąpi, uruchom bramkę ponownie. (Żądanie: {request})"
+    },
+    "request_timeout": {
+      "message": "Bramka pod adresem {host} nie odpowiedziała w ciągu {timeout} s. Jeśli problem nie ustąpi, uruchom bramkę ponownie. (Żądanie: {request})"
     },
     "setpoint_unknown": {
       "message": "Nie można włączyć {entity}, ponieważ ostatnio ustawiona temperatura jest nieznana. Aby włączyć, ustaw temperaturę, na przykład w aplikacji Lifedomus."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Nie udało się połączyć z bramką. Upewnij się, że jest włączona i osiągalna, a następnie spróbuj ponownie.",
-          "other_installation": "Ta bramka nie zawiera witryny i użytkownika tego wpisu.\n\nJeśli ta bramka zastępuje Twoją, przywróć na niej swoją kopię zapasową, a następnie spróbuj ponownie. Jeśli nie masz kopii zapasowej, usuń ten wpis i dodaj bramkę ponownie.\n\nW przeciwnym razie pozostaw tę bramkę bez zmian i skonfiguruj ponownie ten wpis, podając adres swojej bramki."
+          "other_installation": "Na tej bramce nie ma lokalizacji i użytkownika z tego wpisu.\n\nJeśli ta bramka zastępuje Twoją, przywróć na niej swoją kopię zapasową, a następnie spróbuj ponownie. Jeśli nie masz kopii zapasowej, usuń ten wpis i dodaj bramkę ponownie.\n\nW przeciwnym razie pozostaw tę bramkę bez zmian i skonfiguruj ponownie ten wpis, podając adres swojej bramki."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Wprowadź hosta ręcznie"
+        "manual": "Wpisz adres"
       }
     }
   }

@@ -239,6 +239,14 @@ class LdAlarmDevice:
     # Detail items of the active states: state_clsid -> items
     items: dict[str, list[LdAlarmItem]] = field(default_factory=dict)
 
+    @property
+    def is_panel(self) -> bool:
+        """Return True for a panel, which an access code controls.
+
+        The category also holds keypads and status devices, without these actions.
+        """
+        return any((self.prop_operating_mode, self.prop_zone_sw, self.prop_ack_events))
+
 
 def _parse_alarm_zone_status(api: LifedomusApi, st_el: Element) -> list[AlarmZone]:
     """Parse the zones of a ZONESTATUS state; values without numeric index are skipped."""

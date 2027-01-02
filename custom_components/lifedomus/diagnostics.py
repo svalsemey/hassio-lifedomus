@@ -182,13 +182,17 @@ def _unsupported_device_types(
 def _coordinator_diagnostics(
     entry: LifedomusConfigEntry, coordinator: LifedomusCoordinator[Any]
 ) -> dict[str, Any]:
-    """Describe the refresh state of a coordinator."""
+    """Describe the refresh state of a coordinator.
+
+    The cause of a translated error is given instead: it has the technical details.
+    """
+    error = coordinator.last_exception
     return {
         "last_update_success": coordinator.last_update_success,
         "last_exception": (
             None
-            if coordinator.last_exception is None
-            else _redact_text(entry, str(coordinator.last_exception))
+            if error is None
+            else _redact_text(entry, str(error.__cause__ or error))
         ),
     }
 

@@ -163,13 +163,13 @@ class IdentityChangedRepairFlow(RepairsFlow):
         api = LifedomusApi(self.hass, self._data[CONF_HOST])
         try:
             self._fingerprint = await api.async_pin_certificate()
-            has_user = await api.async_has_user(
+            user = await api.async_get_user(
                 self._data[CONF_SITE_KEY], self._data[CONF_USER_KEY]
             )
         except LifedomusApiError as err:
             _LOGGER.debug("Cannot read the identity of the gateway: %s", err)
             return "cannot_connect"
-        return None if has_user else "other_installation"
+        return "other_installation" if user is None else None
 
     def _reload_entry(self) -> RepairsFlowResult:
         """Reload the entry and close the issue."""

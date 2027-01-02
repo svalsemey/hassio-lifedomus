@@ -4,123 +4,132 @@
     "flow_title": "{name} ({host})",
     "step": {
       "user": {
-        "title": "Oppdag Lifedomus-gatewayer",
-        "description": "Velg en gateway eller skriv inn en vert manuelt.",
+        "title": "Velg gatewayen din",
+        "description": "Velg en gateway som er funnet på nettverket ditt, eller skriv inn adressen selv.",
         "data": {
           "host": "Gateway"
         },
         "data_description": {
-          "host": "Gateway funnet på det lokale nettverket, eller alternativet for manuell innskriving."
+          "host": "Hvis gatewayen din ikke er på listen, velger du å skrive inn adressen."
         }
       },
       "gateway_manual": {
-        "title": "Manuell vertsinnskriving",
-        "description": "Angi verten (IP-adresse eller vertsnavn) for Lifedomus-gatewayen.",
+        "title": "Skriv inn adressen til gatewayen din",
+        "description": "Skriv inn adressen til Lifedomus-gatewayen på hjemmenettverket ditt.",
         "data": {
-          "host": "Vert"
+          "host": "Adresse"
         },
         "data_description": {
-          "host": "IP-adresse eller vertsnavn for gatewayen; port 8443 brukes."
+          "host": "Gatewayens IP-adresse eller navn, for eksempel 192.168.1.20."
         }
       },
       "discovery_confirm": {
-        "title": "Lifedomus-gateway oppdaget",
-        "description": "Vil du konfigurere gatewayen {name} ({host})? Du velger deretter et område og en bruker."
+        "title": "Lifedomus-gateway funnet",
+        "description": "Vil du legge til gatewayen {name} ({host})?\n\nDeretter velger du et sted og en bruker og skriver inn passordet til denne brukeren."
       },
       "site_select": {
-        "title": "Velg et område",
-        "description": "Velg området som skal konfigureres på denne gatewayen.",
+        "title": "Velg et sted",
+        "description": "Velg stedet du vil legge til i Home Assistant.",
         "data": {
-          "site_key": "Område"
+          "site_key": "Sted"
         },
         "data_description": {
-          "site_key": "Installasjon konfigurert på gatewayen; hvert område blir én oppføring."
+          "site_key": "Et sted er en bolig som er satt opp på gatewayen. Hvert sted legges til for seg."
         }
       },
       "user_select": {
         "title": "Velg en bruker",
-        "description": "Velg brukeren for dette området.",
+        "description": "Velg Lifedomus-brukeren som Home Assistant skal bruke.",
         "data": {
           "user_key": "Bruker"
         },
         "data_description": {
-          "user_key": "Gateway-bruker hvis rettigheter Home Assistant vil bruke."
+          "user_key": "Home Assistant får de samme rettighetene som denne brukeren."
         }
       },
       "password": {
-        "title": "Autentisering",
-        "description": "Skriv inn passordet for den valgte brukeren.",
+        "title": "Skriv inn passordet",
+        "description": "Skriv inn Lifedomus-passordet til denne brukeren: **{user}**",
         "data": {
           "password": "Passord"
         },
         "data_description": {
-          "password": "Brukerens passord som definert i Lifedomus-konfigurasjonen."
+          "password": "Home Assistant lagrer passordet for å kunne koble til gatewayen."
         }
       },
       "alarm_code": {
-        "title": "Alarmpanel oppdaget",
-        "description": "Et alarmpanel ble oppdaget på dette området. Skriv inn den 6-sifrede tilgangskoden nå, eller la feltet stå tomt for å hoppe over. Under rekonfigurering kan du også slette den lagrede koden.",
+        "title": "Alarmkode",
+        "description": "Skriv inn den 6-sifrede koden til alarmen din for å styre den fra Home Assistant.\n\nLa feltet stå tomt hvis du ikke har alarm, eller hvis du vil beholde koden som allerede er lagret. Uten kode er alarmknappene og sonebryterne utilgjengelige.",
         "data": {
           "alarm_code": "Alarmkode",
-          "clear_alarm_code": "Slett lagret alarmkode"
+          "clear_alarm_code": "Slett den lagrede koden"
         },
         "data_description": {
-          "alarm_code": "6-sifret kode som gir brukeren tilgang til panelet; kreves for aktivering, stopp, kvittering av hendelser og bytte av soner.",
-          "clear_alarm_code": "Glem den lagrede koden; alarmhandlinger blir utilgjengelige."
+          "alarm_code": "Alle som kan bruke Home Assistant, vil kunne slå av alarmen.",
+          "clear_alarm_code": "Alarmknappene og sonebryterne blir utilgjengelige."
         }
       },
       "reauth_confirm": {
-        "title": "Autentiser på nytt",
-        "description": "Gatewayen på {host} avviste det lagrede passordet. Skriv inn gjeldende passord for den konfigurerte brukeren.",
+        "title": "Skriv inn det nye passordet",
+        "description": "Gatewayen på {host} avviste det lagrede passordet.\n\nSkriv inn det gjeldende Lifedomus-passordet til denne brukeren: **{user}**",
         "data": {
           "password": "Passord"
         },
         "data_description": {
-          "password": "Gjeldende passord for brukeren som er konfigurert for denne oppføringen."
+          "password": "Det erstatter det lagrede passordet."
         }
       },
       "reconfigure": {
-        "title": "Rekonfigurer gatewayen",
-        "description": "Angi gjeldende vert (IP-adresse eller vertsnavn) for gatewayen. Alarmkoden kan gjennomgås etterpå.",
+        "title": "Endre innstillingene for gatewayen",
+        "description": "Kontroller adressen til gatewayen din. Hvis du har alarm, kan du deretter endre alarmkoden.\n\nHvis gatewayen er skiftet ut, må du først gjenopprette sikkerhetskopien din på den nye.",
         "data": {
-          "host": "Vert"
+          "host": "Adresse"
         },
         "data_description": {
-          "host": "Hvis gatewayen er skiftet ut, må du først gjenopprette sikkerhetskopien din på den nye."
+          "host": "Gatewayens IP-adresse eller navn, for eksempel 192.168.1.20."
         }
       },
       "identity": {
         "title": "Gatewayen er endret",
-        "description": "Gatewayen på {host} presenterer ikke identiteten som er registrert for denne oppføringen. Passordet ditt sendes til gatewayen bare hvis du fortsetter.\n\nFortsett bare hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut. Ellers lukker du denne dialogen og kontrollerer verten.\n\n- Sertifikat: `{certificate}`\n- SSH-nøkkel: `{ssh_host_key}`"
+        "description": "Gatewayen på {host} er ikke den som Home Assistant kjenner. Passordet ditt sendes til den bare hvis du fortsetter.\n\nFortsett bare hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut. Ellers lukker du denne dialogen og kontrollerer adressen.\n\n- Sertifikat: `{certificate}`\n- SSH-nøkkel: `{ssh_host_key}`"
       }
     },
     "error": {
-      "alarm_code_denied": "Alarmkoden ble avvist av gatewayen.",
-      "cannot_connect": "Kunne ikke koble til gatewayen.",
-      "invalid_alarm_code": "Ugyldig alarmkode (6 sifre kreves).",
-      "invalid_auth": "Ugyldig autentisering.",
-      "no_site_configured": "Intet område konfigurert på denne gatewayen.",
-      "invalid_response": "Gatewayen svarte på forespørselen {request} med et svar som integrasjonen ikke kan lese.",
-      "request_timeout": "Gatewayen godtok tilkoblingen, men svarte ikke på forespørselen {request} innen {timeout} sekunder.",
-      "identity_changed": "Gatewayen på {host} presenterer en annen identitet enn den registrerte. Hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut, godtar du den nye identiteten under Innstillinger > System > Reparasjoner."
+      "alarm_code_denied": "Gatewayen avviste denne alarmkoden. Kontroller den, og prøv igjen.",
+      "cannot_connect": "Får ikke kontakt med gatewayen. Kontroller at adressen er riktig, og at gatewayen er slått på og koblet til nettverket ditt.",
+      "invalid_alarm_code": "Alarmkoden må ha 6 sifre.",
+      "invalid_auth": "Gatewayen avviste dette passordet. Kontroller det, og prøv igjen.",
+      "no_site_configured": "Det er ikke opprettet et sted på denne gatewayen ennå. Gjenopprett sikkerhetskopien din på den, eller sett opp boligen din i Lifedomus. Prøv deretter igjen.",
+      "invalid_response": "Gatewayen sendte et svar som Home Assistant ikke kan bruke. Kontroller adressen til gatewayen, og prøv igjen. Hvis problemet vedvarer, starter du gatewayen på nytt. (Forespørsel: {request})",
+      "request_timeout": "Gatewayen svarte ikke innen {timeout} sekunder. Prøv igjen. Hvis problemet vedvarer, starter du gatewayen på nytt. (Forespørsel: {request})",
+      "identity_changed": "Gatewayen på {host} er ikke den som Home Assistant kjenner. Hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut, godtar du den nye under Innstillinger > System > Reparasjoner."
     },
     "abort": {
-      "already_configured": "Dette området er allerede konfigurert. Hvis gatewayen for området er skiftet ut, må du i stedet rekonfigurere den eksisterende oppføringen.",
-      "already_in_progress": "En konfigurasjon av denne gatewayen pågår allerede.",
-      "cannot_connect": "Kunne ikke koble til gatewayen.",
-      "no_user_configured": "Ingen bruker konfigurert for dette området.",
-      "reauth_successful": "Ny autentisering fullført.",
-      "reconfigure_successful": "Rekonfigurering fullført. Oppføringen ble oppdatert.",
-      "site_in_use": "En annen oppføring bruker allerede dette området på den nye gatewayen.\n\nSlett den andre oppføringen, og rekonfigurer deretter denne oppføringen på nytt.",
-      "unique_id_mismatch": "Gatewayen på denne verten inneholder ikke området og brukeren for denne oppføringen.\n\nKontroller verten. Hvis gatewayen er skiftet ut, må du først gjenopprette sikkerhetskopien din på den nye.\n\nHvis du ikke har en sikkerhetskopi, eller hvis brukeren er slettet, sletter du denne oppføringen og legger til gatewayen på nytt."
+      "already_configured": "Dette stedet er allerede lagt til i Home Assistant.\n\nHvis gatewayen er skiftet ut, bruker du i stedet **Rekonfigurer** på den eksisterende Lifedomus-oppføringen.",
+      "already_in_progress": "Denne gatewayen er allerede i ferd med å bli lagt til.",
+      "cannot_connect": "Får ikke kontakt med gatewayen. Kontroller at den er slått på og koblet til nettverket ditt, og prøv igjen.",
+      "no_user_configured": "Dette stedet har ingen bruker. Opprett en i Lifedomus, og prøv igjen.",
+      "reauth_successful": "Det nye passordet er lagret.",
+      "reconfigure_successful": "Endringene dine er lagret.",
+      "site_in_use": "Dette stedet er allerede lagt til i Home Assistant med den nye gatewayen, i en annen Lifedomus-oppføring.\n\nSlett den andre oppføringen, og start på nytt.",
+      "unique_id_mismatch": "Gatewayen på denne adressen inneholder ikke stedet og brukeren som er lagret i Home Assistant.\n\nKontroller adressen. Hvis gatewayen er skiftet ut, må du først gjenopprette sikkerhetskopien din på den nye.\n\nHvis du ikke har en sikkerhetskopi, eller hvis brukeren er slettet, sletter du denne Lifedomus-oppføringen og legger til gatewayen på nytt."
     }
   },
   "exceptions": {
-    "action_failed": {
-      "message": "Kunne ikke utføre {action} på {entity}: {error}"
+    "cannot_connect": {
+      "message": "Får ikke kontakt med gatewayen på {host}. Kontroller at den er slått på og koblet til nettverket ditt."
     },
     "identity_changed": {
-      "message": "Gatewayen på {host} presenterer en annen identitet enn den registrerte. Hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut, godtar du den nye identiteten under Innstillinger > System > Reparasjoner."
+      "message": "Gatewayen på {host} er ikke den som Home Assistant kjenner. Hvis gatewayen er tilbakestilt, oppdatert eller skiftet ut, godtar du den nye under Innstillinger > System > Reparasjoner."
+    },
+    "invalid_auth": {
+      "message": "Gatewayen på {host} avviste det lagrede passordet. Skriv inn det gjeldende passordet under Innstillinger > Enheter og tjenester > Lifedomus."
+    },
+    "invalid_response": {
+      "message": "Gatewayen på {host} sendte et svar som Home Assistant ikke kan bruke. Hvis problemet vedvarer, starter du gatewayen på nytt. (Forespørsel: {request})"
+    },
+    "request_timeout": {
+      "message": "Gatewayen på {host} svarte ikke innen {timeout} sekunder. Hvis problemet vedvarer, starter du gatewayen på nytt. (Forespørsel: {request})"
     },
     "setpoint_unknown": {
       "message": "{entity} kan ikke slås på fordi den sist innstilte temperaturen er ukjent. Still inn en temperatur, for eksempel i Lifedomus-appen, for å slå på."
@@ -266,7 +275,7 @@
         },
         "abort": {
           "cannot_connect": "Kunne ikke koble til gatewayen. Kontroller at den er slått på og tilgjengelig, og prøv igjen.",
-          "other_installation": "Denne gatewayen inneholder ikke området og brukeren for denne oppføringen.\n\nHvis den erstatter gatewayen din, gjenoppretter du sikkerhetskopien din på den og prøver igjen. Hvis du ikke har en sikkerhetskopi, sletter du denne oppføringen og legger til gatewayen på nytt.\n\nEllers lar du denne gatewayen være uendret og rekonfigurerer denne oppføringen med adressen til gatewayen din."
+          "other_installation": "Denne gatewayen inneholder ikke stedet og brukeren for denne oppføringen.\n\nHvis den erstatter gatewayen din, gjenoppretter du sikkerhetskopien din på den og prøver igjen. Hvis du ikke har en sikkerhetskopi, sletter du denne oppføringen og legger til gatewayen på nytt.\n\nEllers lar du denne gatewayen være uendret og rekonfigurerer denne oppføringen med adressen til gatewayen din."
         }
       }
     },
@@ -288,7 +297,7 @@
   "selector": {
     "gateway": {
       "options": {
-        "manual": "Skriv inn vert manuelt"
+        "manual": "Skriv inn adressen"
       }
     }
   }
